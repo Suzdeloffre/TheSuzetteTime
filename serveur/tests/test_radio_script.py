@@ -1,0 +1,57 @@
+from datetime import date
+
+from conftest import FakeLLM, make_article
+from suzette import script as scr
+from suzette.llm import GeminiLLM, LLMError, NoLLM
+import pytest
+
+DAY = date(2026, 12, 3)
+WEATHER = {"place": "Besançon", "summary_fr": "Pluie faible", "t_min": 2.0, "t_max": 8.5, "precip_mm": 3.2,
+           "weather_code": 61}
+
+
+def test_without_api_key_uses_template(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    llm = GeminiLLM("gemini-flash-latest")
+    assert not llm.available
+    with pytest.raises(LLMError):
+        llm.ask_json("bonjour")
+    assert llm.calls == 0
+    text = scr.template_script(DAY, [make_article("Titre un", excerpt="Extrait un.")], WEATHER, False)
+    assert set(text) == {"intro", "meteo", "actualites", "cloture"}
+    assert "Titre un" in text["actualites"] and "Besançon" in text["meteo"]
+    assert not NoLLM().available
+
+
+def test_call_cap_is_enforced():
+    llm = GeminiLLM("m", max_calls=3, api_key="fake")
+    llm.calls = 3
+    assert not llm.available
+    with pytest.raises(LLMError):
+        llm.ask_json("x")
+
+
+def test_prompt_contains_only_allowed_data():
+    facts = {"date": "2026-12-03", "chinese": {"day": "Jia-Zi"}, "western": {"natal_sun_sign": "Capricorne"}}
+    prompt = scr.script_prompt(DAY, [make_article("Titre un")], WEATHER, facts)
+    low = prompt.lower()
+    assert "titre un" in low and "besançon" in low and "capricorne" in low
+    for forbidden in ("naissance", "1990", "latitude", "longitude"):
+        assert forbidden not in low
+    assert '"agenda"' not in low and '"taches"' not in low and '"tâches"' not in low
+
+
+def test_transient_error_is_retried_once_within_budget(monkeypatch):
+    llm = GeminiLLM("m", max_calls=3, api_key="fake")
+    llm.retry_delay_s = 0
+    answers = iter([RuntimeError("503 UNAVAILABLE"), '{"ok": 1}'])
+
+    def fake_generate(prompt):
+        a = next(answers)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(llm, "_generate", fake_generate)
+    assert llm.ask_json("x") == {"ok": 1}
+    assert llm.calls == 2

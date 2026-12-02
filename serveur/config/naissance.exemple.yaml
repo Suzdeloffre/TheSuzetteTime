@@ -1,0 +1,8 @@
+# Modèle des données de naissance (F23). Copier en naissance.yaml (ignoré par git) et remplir.
+# Cette personne est FICTIVE : ne jamais mettre de vraies données dans un fichier suivi par git.
+date: 1990-01-15        # AAAA-MM-JJ
+time: "10:30"           # HH:MM, heure locale
+place: Lieu fictif
+latitude: 48.0
+longitude: 2.0
+timezone: Europe/Paris

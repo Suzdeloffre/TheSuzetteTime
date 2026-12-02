@@ -1,0 +1,85 @@
+from datetime import date, datetime, time, timezone
+
+import ephem
+import yaml
+
+from suzette import horoscope as h
+from suzette.config import CONFIG_DIR
+
+FICTIONAL = h.Birth(date(1990, 1, 15), time(10, 30), "Lieu fictif", 48.0, 2.0, "Europe/Paris")
+
+
+def _reference_day_pillar(day: date) -> tuple[str, str]:
+    """Independent computation: sexagenary day index from the Julian day number (0 = Jia-Zi)."""
+    jdn = day.toordinal() + 1721425  # Julian day number at noon of the Gregorian date
+    idx = (jdn + 49) % 60
+    return h.GAN[idx % 10][1], h.ZHI[idx % 12][1]
+
+
+def test_chinese_day_for_known_date():
+    day = h.chinese_day(date(2000, 1, 1))  # Wu-Wu day (Horse, earth) in published calendars
+    assert (day["stem"], day["branch"], day["animal"], day["element"]) == ("Wu", "Wu", "Cheval", "terre")
+    for d in (date(2026, 12, 3), date(1990, 1, 15), date(2024, 2, 10)):
+        assert (h.chinese_day(d)["stem"], h.chinese_day(d)["branch"]) == _reference_day_pillar(d)
+    # Chinese year of birth: 15 January 1990 is still in the Snake year (new year on 27 January)
+    assert h.chinese_birth(date(1990, 1, 15))["animal"] == "Serpent"
+    assert h.chinese_birth(date(1990, 2, 15))["animal"] == "Cheval"
+
+
+def test_animal_relations():
+    assert h.animal_relation(0, 0) == "même animal"
+    assert h.animal_relation(0, 1).startswith("harmonie")      # Rat-Buffle
+    assert h.animal_relation(0, 4).startswith("harmonie")      # Rat-Dragon
+    assert h.animal_relation(0, 6).startswith("opposition")    # Rat-Cheval
+
+
+def test_transits_against_natal_chart():
+    # Reference positions from Meeus, Astronomical Algorithms (examples 25.a and 47.a), tolerance 1 degree
+    sun = h.planet_longitudes(datetime(1992, 10, 13, tzinfo=timezone.utc))["Soleil"]
+    moon = h.planet_longitudes(datetime(1992, 4, 12, tzinfo=timezone.utc))["Lune"]
+    assert abs(sun - 199.906) < 1 and abs(moon - 133.163) < 1
+    # At sunrise the Sun sits on the ascendant
+    obs = ephem.Observer()
+    obs.lat, obs.lon, obs.pressure = "47.2378", "6.0241", 0
+    obs.date = "2026/6/21 00:00"
+    rise = obs.next_rising(ephem.Sun()).datetime().replace(tzinfo=timezone.utc)
+    asc = h.ascendant(rise, 47.2378, 6.0241)
+    assert abs(((asc - h.planet_longitudes(rise)["Soleil"] + 180) % 360) - 180) < 2
+    # Transits for the fictional natal chart: on its birthday the Sun conjoins the natal Sun
+    natal = h.natal_chart(FICTIONAL)
+    assert h.sign_of(natal["Soleil"]) == "Capricorne"
+    today = h.planet_longitudes(datetime(2026, 1, 15, 6, tzinfo=timezone.utc))
+    found = h.find_transits(today, natal)
+    assert any(t["transit"] == "Soleil" and t["natal"] == "Soleil" and t["aspect"] == "conjonction" and t["orb"] < 1
+               for t in found)
+    assert h.find_transits({"Mars": 10.0}, {"Soleil": 130.0}) == [
+        {"transit": "Mars", "natal": "Soleil", "aspect": "trigone", "orb": 0.0}]
+
+
+def test_disclaimer_and_omitted_without_birth_data(tmp_path):
+    assert h.load_birth(tmp_path / "absent.yaml") is None
+    assert h.build_section(None) is None
+    facts = h.compute_facts(date(2026, 12, 3), FICTIONAL)
+    section = h.build_section(facts, {"western": "w", "chinese": "c"})  # texts written by Gemini
+    assert section["disclaimer"] == "Divertissement, rédigé par l'IA"
+    assert h.build_section(facts)["disclaimer"] == "Divertissement, calculé d'après les astres"
+    assert h.build_section(facts)["western"] and h.build_section(facts)["chinese"]
+    assert "1990" not in str(facts) and "Lieu fictif" not in str(facts)  # no raw birth data in the facts
+
+
+def test_example_birth_file_is_loadable_and_fictional():
+    text = (CONFIG_DIR / "naissance.exemple.yaml").read_text(encoding="utf-8")
+    assert "FICTIVE" in text
+    path = CONFIG_DIR / "naissance.exemple.yaml"
+    assert h.load_birth(path).place == yaml.safe_load(text)["place"]
+
+
+def test_template_disclaimer_does_not_claim_ai():
+    """Regression: without Gemini, the horoscope must not say it was written by the AI."""
+    from suzette.horoscope import build_section, DISCLAIMER, DISCLAIMER_TEMPLATE
+    facts = {"western": {"today_sun_sign": "Sagittaire", "today_moon_sign": "Taureau", "natal_sun_sign": "Lion",
+                         "natal_moon_sign": "Bélier", "natal_ascendant_sign": "Vierge", "transits": []},
+             "chinese": {"day": "Jia-Zi", "birth_animal": "Rat", "birth_element": "bois",
+                         "animal_relation": "neutre", "element_relation": "neutre"}}
+    assert build_section(facts)["disclaimer"] == DISCLAIMER_TEMPLATE
+    assert build_section(facts, {"western": "w", "chinese": "c"})["disclaimer"] == DISCLAIMER

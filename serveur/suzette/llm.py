@@ -1,0 +1,83 @@
+"""Gemini access (google-genai). At most ``max_calls`` calls per edition; the key stays in the environment."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from typing import Protocol
+
+
+class LLMError(Exception):
+    """Any problem with the AI call (no key, quota, network, invalid answer)."""
+
+
+class LLM(Protocol):
+    calls: int
+
+    @property
+    def available(self) -> bool: ...
+
+    def ask_json(self, prompt: str) -> dict: ...
+
+
+def parse_json_answer(text: str) -> dict:
+    text = text.strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise LLMError(f"Réponse IA illisible : {exc}") from exc
+    if not isinstance(data, dict):
+        raise LLMError("Réponse IA inattendue (objet JSON attendu)")
+    return data
+
+
+class GeminiLLM:
+    def __init__(self, model: str, max_calls: int = 3, api_key: str | None = None):
+        self.model = model
+        self.max_calls = max_calls
+        self.calls = 0
+        self.retry_delay_s = 8.0
+        self._key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
+
+    @property
+    def available(self) -> bool:
+        return bool(self._key) and self.calls < self.max_calls
+
+    def _generate(self, prompt: str) -> str:
+        from google import genai
+        from google.genai import types
+        client = genai.Client(api_key=self._key, http_options=types.HttpOptions(timeout=90_000, api_version="v1beta"))
+        resp = client.models.generate_content(
+            model=self.model, contents=prompt,
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.7))
+        return resp.text or ""
+
+    def ask_json(self, prompt: str) -> dict:
+        if not self._key:
+            raise LLMError("Clé GEMINI_API_KEY absente : script modèle sans IA")
+        if self.calls >= self.max_calls:
+            raise LLMError("Limite d'appels IA atteinte pour cette édition")
+        text = ""
+        for attempt in (1, 2):
+            self.calls += 1
+            try:
+                text = self._generate(prompt)
+                break
+            except Exception as exc:  # noqa: BLE001
+                transient = "503" in str(exc) or "429" in str(exc) or "UNAVAILABLE" in str(exc)
+                if attempt == 1 and transient and self.calls < self.max_calls:
+                    time.sleep(self.retry_delay_s)  # one retry, still inside the call budget
+                    continue
+                raise LLMError(f"Appel Gemini en échec ({type(exc).__name__}: {str(exc)[:120]})") from exc
+        return parse_json_answer(text)
+
+
+class NoLLM:
+    """Used when no key is configured."""
+    calls = 0
+    available = False
+
+    def ask_json(self, prompt: str) -> dict:
+        raise LLMError("Clé GEMINI_API_KEY absente : script modèle sans IA")

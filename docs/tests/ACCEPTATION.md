@@ -77,7 +77,7 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 |---|---|---|---|---|---|
 | A-39 | F22 | Calculer le jour chinois pour une date connue | Tronc céleste, branche terrestre et animal exacts (comparés à un calendrier de référence) | Auto: test_horoscope.py::test_chinese_day_for_known_date | V0b |
 | A-40 | F22 | Calculer les transits du jour pour un thème natal fictif | Positions planétaires et aspects aux planètes natales, cohérents avec une éphéméride de référence (à 1° près) | Auto: test_horoscope.py::test_transits_against_natal_chart | V0b |
-| A-41 | F22 | Générer l'horoscope | Le texte porte la mention « Divertissement, rédigé par l'IA » ; sans données de naissance, la rubrique est omise | Auto: test_horoscope.py::test_disclaimer_and_omitted_without_birth_data | V0b |
+| A-41 | F22 | Générer l'horoscope | Texte rédigé par Gemini : mention « Divertissement, rédigé par l'IA » ; sans Gemini : « Divertissement, calculé d'après les astres » ; sans données de naissance, la rubrique est omise | Auto: test_horoscope.py::test_disclaimer_and_omitted_without_birth_data, test_horoscope.py::test_template_disclaimer_does_not_claim_ai | V0b |
 | A-42 | F23 | Saisir date, heure et lieu de naissance dans les réglages | Données enregistrées sur le téléphone, jamais dans le dépôt Git | Auto: SettingsRepositoryTest#storesBirthData ; dépôt : `git grep` ne trouve aucune donnée de naissance réelle | V1 |
 
 ## Intégrations et confidentialité

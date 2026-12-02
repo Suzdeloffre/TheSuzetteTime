@@ -1,0 +1,202 @@
+"""Pipeline: python -m suzette.generate --date AAAA-MM-JJ"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time as clock
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Callable
+from zoneinfo import ZoneInfo
+
+from . import horoscope as horo
+from . import script as scr
+from . import voice as vox
+from .collect import Fetcher, collect, http_fetch
+from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources
+from .embed import Embedder, default_embedder
+from .filter import filter_sources, merge_duplicates
+from .history import load_history, record_edition
+from .llm import LLM, GeminiLLM, LLMError, NoLLM
+from .models import Article
+from .report import build_report, write_report
+from .scoring import apply_llm_importance, score_articles
+from .selection import select
+from .weather import JsonFetcher, fetch_weather, http_json
+
+PARIS = ZoneInfo("Europe/Paris")
+
+
+@dataclass
+class Deps:
+    """Everything that touches the outside world, replaceable in tests."""
+    fetch: Fetcher = http_fetch
+    weather_fetch: JsonFetcher = http_json
+    embedder: Embedder | None = None
+    llm: LLM | None = None
+    synthesizer: vox.Synthesizer | None = None
+    synth_factory: Callable[[], vox.Synthesizer] | None = None
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+
+
+def shortlist(articles: list[Article], settings: Settings) -> list[Article]:
+    """First automatic triage: best of each theme, then best overall up to ``shortlist_size``."""
+    ranked = sorted(articles, key=lambda a: (-a.score_raw, a.id))
+    chosen: list[Article] = []
+    per_theme: dict[str, int] = {}
+    for a in ranked:
+        if per_theme.get(a.theme, 0) < settings.max_per_theme + 1:
+            per_theme[a.theme] = per_theme.get(a.theme, 0) + 1
+            chosen.append(a)
+    for a in ranked:
+        if len(chosen) >= settings.shortlist_size:
+            break
+        if a not in chosen:
+            chosen.append(a)
+    return sorted(chosen, key=lambda a: (-a.score_raw, a.id))
+
+
+def _horoscope_facts(birth_path: Path | None, day: date, alerts: list[str]) -> dict | None:
+    try:
+        birth = horo.load_birth(birth_path)
+        return horo.compute_facts(day, birth) if birth else None
+    except Exception as exc:  # noqa: BLE001
+        alerts.append(f"Horoscope indisponible ({type(exc).__name__}: {str(exc)[:80]})")
+        return None
+
+
+def _build_radio(texts: dict[str, str], folder: Path, deps: Deps, settings: Settings, alerts: list[str]) -> list[dict]:
+    synth = deps.synthesizer
+    if synth is None:
+        try:
+            synth = deps.synth_factory() if deps.synth_factory else vox.PiperSynthesizer(settings.voice_model)
+        except Exception as exc:  # noqa: BLE001
+            alerts.append(f"Voix indisponible, rubriques sans audio ({type(exc).__name__}: {str(exc)[:80]})")
+    segments = []
+    for seg_id, title in scr.SEGMENTS:
+        if seg_id not in texts:
+            continue
+        text, audio_rel, duration = texts[seg_id], "", None
+        if synth is not None:
+            try:
+                audio_rel = f"audio/{seg_id}.ogg"
+                duration = vox.render_segment(text, folder / audio_rel, synth)
+            except Exception as exc:  # noqa: BLE001
+                alerts.append(f"Synthèse en échec pour « {seg_id} » ({type(exc).__name__}: {str(exc)[:80]})")
+                audio_rel, duration = "", None
+        if duration is None:
+            duration = vox.estimate_duration(text)
+        segments.append({"id": seg_id, "title": title, "audio": audio_rel, "duration_s": round(duration, 1),
+                         "subtitles": vox.subtitles(text, duration)})
+    return segments
+
+
+def _edition(day: date, fallback: bool, articles: list[Article], weather, horoscope, segments, alerts) -> dict:
+    return {
+        "schema_version": 1, "date": day.isoformat(),
+        "generated_at": datetime.now(PARIS).isoformat(timespec="seconds"), "fallback": fallback,
+        "articles": [a.to_contract() for a in articles], "weather": weather, "horoscope": horoscope,
+        "radio": {"segments": segments}, "report": {"json": "rapport.json", "markdown": "rapport.md"},
+        "alerts": list(alerts),
+    }
+
+
+def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weights: dict[str, float],
+        out_root: Path = OUTPUT_DIR, birth_path: Path | None = None) -> dict:
+    started = clock.monotonic()
+    folder = out_root / day.isoformat()
+    folder.mkdir(parents=True, exist_ok=True)
+    alerts: list[str] = []
+    llm = deps.llm or NoLLM()
+    funnel: dict = {}
+    selected: list[Article] = []
+    rejected: list[tuple[Article, str]] = []
+    try:
+        now = deps.now()
+        articles, feed_alerts, stats = collect(feeds, settings, now, deps.fetch)
+        alerts += feed_alerts
+        funnel.update(feeds=stats["feeds"], feeds_ok=stats["feeds_ok"], collected=len(articles))
+        articles, counts = filter_sources(articles, settings)
+        funnel.update(counts)
+        embedder = deps.embedder
+        if embedder is None:
+            embedder, alert = default_embedder(settings.embedding_model)
+            if alert:
+                alerts.append(alert)
+        articles, removed = merge_duplicates(articles, settings, embedder)
+        funnel["duplicates"] = len(removed)
+        funnel["scored"] = len(articles)
+        history = load_history(out_root / "historique.json")
+        score_articles(articles, theme_weights, history, settings, embedder, now, day)
+        candidates = shortlist(articles, settings)
+        funnel["shortlisted"] = len(candidates)
+        if llm.available and candidates:
+            try:
+                notes = llm.ask_json(scr.triage_prompt(candidates)).get("notes", {})
+                apply_llm_importance(candidates, {k: float(v) for k, v in notes.items()
+                                                  if isinstance(v, (int, float))}, settings)
+            except (LLMError, ValueError, AttributeError) as exc:
+                alerts.append(f"Tri final par l'IA indisponible : {exc}")
+        elif not llm.available:
+            alerts.append("IA non utilisée pour le tri (pas de clé ou quota) : importance par couverture seulement")
+        selected, rejected = select(candidates, settings, embedder)
+        funnel["kept"] = len(selected)
+
+        weather = None
+        try:
+            weather = fetch_weather(day, settings, deps.weather_fetch)
+        except Exception as exc:  # noqa: BLE001
+            alerts.append(f"Météo indisponible ({type(exc).__name__}: {str(exc)[:80]})")
+        facts = _horoscope_facts(birth_path, day, alerts)
+
+        texts = scr.template_script(day, selected, weather, facts is not None,
+                                    horo.template_texts(facts) if facts else None)
+        horo_texts = None
+        if llm.available:
+            try:
+                answer = llm.ask_json(scr.script_prompt(day, selected, weather, facts))
+                ai_script = answer.get("script", {})
+                texts.update({k: v for k, v in ai_script.items() if k in texts and isinstance(v, str) and v.strip()})
+                ht = answer.get("horoscope")
+                if facts and isinstance(ht, dict) and isinstance(ht.get("western"), str) \
+                        and isinstance(ht.get("chinese"), str):
+                    horo_texts = {"western": ht["western"], "chinese": ht["chinese"]}
+            except (LLMError, ValueError, AttributeError) as exc:
+                alerts.append(f"Script IA indisponible, script modèle utilisé : {exc}")
+        else:
+            alerts.append("Script radio sans IA (script modèle)")
+        horoscope = horo.build_section(facts, horo_texts)
+        segments = _build_radio(texts, folder, deps, settings, alerts)
+        edition = _edition(day, False, selected, weather, horoscope, segments, alerts)
+        record_edition(out_root / "historique.json", day, selected)
+    except Exception as exc:  # noqa: BLE001 - fallback edition (F5)
+        alerts.append(f"Échec de la génération, édition de secours : {type(exc).__name__}: {str(exc)[:120]}")
+        edition = _edition(day, True, selected, None, None, [], alerts)
+    report = build_report(day, settings, funnel, selected, rejected, alerts, getattr(llm, "calls", 0),
+                          clock.monotonic() - started)
+    write_report(folder, report)
+    (folder / "edition.json").write_text(json.dumps(edition, ensure_ascii=False, indent=1), encoding="utf-8")
+    return edition
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Génère l'édition quotidienne The Suzette Time")
+    parser.add_argument("--date", required=True, help="AAAA-MM-JJ")
+    parser.add_argument("--out", type=Path, default=OUTPUT_DIR)
+    args = parser.parse_args(argv)
+    day = date.fromisoformat(args.date)
+    settings = load_settings()
+    feeds, theme_weights = load_sources()
+    llm = GeminiLLM(settings.gemini_model, settings.max_llm_calls) if os.environ.get("GEMINI_API_KEY") else NoLLM()
+    t0 = clock.monotonic()
+    edition = run(day, settings, Deps(llm=llm), feeds, theme_weights, args.out)
+    print(f"Édition {edition['date']} écrite dans {args.out / edition['date']} en {clock.monotonic() - t0:.0f} s "
+          f"({len(edition['articles'])} articles, secours : {edition['fallback']}, alertes : {len(edition['alerts'])})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

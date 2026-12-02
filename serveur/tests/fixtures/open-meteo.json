@@ -1,0 +1,2 @@
+{"latitude": 47.25, "longitude": 6.0, "timezone": "Europe/Paris", "daily_units": {"time": "iso8601", "weather_code": "wmo code", "temperature_2m_max": "°C", "temperature_2m_min": "°C", "precipitation_sum": "mm"},
+ "daily": {"time": ["2026-12-03"], "weather_code": [61], "temperature_2m_max": [8.5], "temperature_2m_min": [2.0], "precipitation_sum": [3.2]}}
