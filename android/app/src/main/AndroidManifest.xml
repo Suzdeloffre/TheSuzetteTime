@@ -47,7 +47,8 @@
 
         <activity
             android:name=".ui.LetterActivity"
-            android:exported="false"
+            android:exported="true"
+            android:permission="com.example.thesuzettetime.permission.READ_EDITION"
             android:launchMode="singleTop"
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
