@@ -160,7 +160,10 @@ private fun MainScreen() {
         HorizontalDivider(color = Steampunk.Brass)
 
         Text("Essai", style = MaterialTheme.typography.titleLarge)
-        Button(onClick = { EnvelopeNotification.post(context, settings.wakeMode) }) { Text("Envoyer l'enveloppe maintenant") }
+        // Simulates the real alarm: envelope, and wake sequence (music then radio) when wake mode is on.
+        Button(onClick = { context.sendBroadcast(android.content.Intent(context, com.example.thesuzettetime.alarm.AlarmReceiver::class.java)) }) {
+            Text(if (settings.wakeMode) "Simuler le réveil maintenant" else "Envoyer l'enveloppe maintenant")
+        }
         OutlinedButton(onClick = { context.startActivity(LetterActivity.intent(context, false)) }) { Text("Ouvrir la lettre") }
     }
 }
