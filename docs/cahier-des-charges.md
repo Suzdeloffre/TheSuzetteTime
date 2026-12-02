@@ -298,7 +298,7 @@ Le code vit dans le dépôt GitHub `TheSuzetteTime`. Les scénarios d'acceptatio
 - [x] Budget : gratuit (Gemini Flash gratuit, Cloud Run, voix sur le serveur), alerte à 1 €.
 - [x] Agenda et tâches : lus localement par la voix du téléphone, jamais envoyés au cloud.
 - [x] Mode de développement : Android natif (Kotlin, Compose), développé avec un assistant IA.
-- [ ] Quelle version d'Android sur ton Samsung (One UI) ? Elle décide de la faisabilité de l'enveloppe et du réveil.
+- [x] Version d'Android : Samsung Galaxy A13 (SM-A137F), Android 14 (API 34). La permission plein écran est accordée à l'installation hors Play Store (vérifié le 2026-12-02).
 - [ ] Données de naissance (date, heure, lieu) : à saisir dans l'application (F23).
 - [ ] Quelle durée par défaut pour la musique d'intro (émission radio cible : 10 à 15 minutes) ?
 - [ ] L'API réutilisable pour un autre projet : quel projet, et quelles contraintes (utilisateurs, droits, authentification) ?
