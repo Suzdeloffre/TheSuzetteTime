@@ -16,7 +16,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.example.thesuzettetime.edition.DemoEdition
+import com.example.thesuzettetime.edition.EditionSources
 import com.example.thesuzettetime.radio.RadioController
 import com.example.thesuzettetime.radio.RadioService
 import com.example.thesuzettetime.settings.Settings
@@ -41,7 +41,10 @@ class LetterActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val wake = intent.getBooleanExtra(EXTRA_WAKE, false)
-        val edition = DemoEdition.load(this)
+        val source = EditionSources.get(this)
+        // Local read only (demo, cache or fallback): the download is done by the worker and the radio.
+        val edition = kotlinx.coroutines.runBlocking { source.loadLocal().edition }
+        source.markRead(edition.date)
         setContent {
             val settings by produceState(Settings()) { settingsRepository().settings.collect { value = it } }
             SuzetteTheme {
