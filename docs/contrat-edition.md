@@ -20,3 +20,22 @@ Fichier : `edition.json` (UTF-8). Accès V1 : `GET /v1/editions/{date}` (jeton F
 
 Les rubriques **agenda** et **tâches** ne viennent jamais du serveur : l'application les insère après `actualites`
 et les lit avec la voix du téléphone (ordre F6 : intro, météo, actualités, agenda, tâches, horoscope, clôture).
+
+## API du serveur (V1)
+
+Authentification : en-tête `Authorization: Bearer <jeton>`. Le jeton personnel est comparé à la variable
+d'environnement `SUZETTE_API_TOKEN` du serveur (Secret Manager sur Cloud Run) ; il est saisi une fois dans les
+réglages de l'application. Choix V1 : plus simple et gratuit que Firebase Authentication pour une seule utilisatrice.
+
+| Méthode et chemin | Rôle |
+|---|---|
+| `GET /v1/sante` | Sans jeton : `{"ok": true}` |
+| `GET /v1/editions/latest` | Dernière édition (`edition.json`), 404 s'il n'y en a pas |
+| `GET /v1/editions/{date}` | Édition du jour `date` |
+| `GET /v1/editions/{date}/fichiers/{chemin}` | Fichier de l'édition : audio (`audio/…`), `rapport.md`, `rapport.json` |
+| `GET /v1/rapports?jours=90` | Liste des dates disponibles avec le résumé de l'entonnoir |
+| `PUT /v1/profil` | Corps JSON : `naissance` (`date`, `heure`, `lieu`, `latitude`, `longitude`, `fuseau`) ou `null`, `meteo` (`lieu`, `latitude`, `longitude`), `nombre_articles`. Stocké côté serveur hors du dépôt Git ; remplace `config/naissance.yaml` |
+
+Dans `edition.json` servi par l'API, `radio.segments[].audio` et `report.*` restent des chemins relatifs :
+l'application les résout en `/v1/editions/{date}/fichiers/{chemin}`.
+Stockage : dossier local (`SUZETTE_STOCKAGE=/chemin`) ou compartiment Cloud Storage (`SUZETTE_STOCKAGE=gs://…`).
