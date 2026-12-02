@@ -41,12 +41,15 @@ def test_prompt_contains_only_allowed_data():
     assert '"agenda"' not in low and '"taches"' not in low and '"tâches"' not in low
 
 
-def test_transient_error_is_retried_once_within_budget(monkeypatch):
-    llm = GeminiLLM("m", max_calls=3, api_key="fake")
+def test_transient_error_is_retried_once_on_fallback_model(monkeypatch):
+    """Regression (real run 2026-12-02): an overloaded main model must fall back to the lighter model."""
+    llm = GeminiLLM("main", max_calls=3, api_key="fake", fallback_model="lite")
     llm.retry_delay_s = 0
     answers = iter([RuntimeError("503 UNAVAILABLE"), '{"ok": 1}'])
+    used = []
 
-    def fake_generate(prompt):
+    def fake_generate(prompt, model=None):
+        used.append(model)
         a = next(answers)
         if isinstance(a, Exception):
             raise a
@@ -54,4 +57,5 @@ def test_transient_error_is_retried_once_within_budget(monkeypatch):
 
     monkeypatch.setattr(llm, "_generate", fake_generate)
     assert llm.ask_json("x") == {"ok": 1}
-    assert llm.calls == 2
+    assert used == ["main", "lite"]
+    assert llm.calls == 1 and llm.attempts == 2  # only successful calls count in the budget

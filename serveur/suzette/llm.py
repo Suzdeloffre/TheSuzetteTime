@@ -34,10 +34,13 @@ def parse_json_answer(text: str) -> dict:
 
 
 class GeminiLLM:
-    def __init__(self, model: str, max_calls: int = 3, api_key: str | None = None):
+    def __init__(self, model: str, max_calls: int = 3, api_key: str | None = None,
+                 fallback_model: str | None = None):
         self.model = model
+        self.fallback_model = fallback_model or model
         self.max_calls = max_calls
-        self.calls = 0
+        self.calls = 0  # successful calls only (the free-tier budget)
+        self.attempts = 0  # every request sent, capped at twice the budget
         self.retry_delay_s = 8.0
         self._key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
 
@@ -45,12 +48,12 @@ class GeminiLLM:
     def available(self) -> bool:
         return bool(self._key) and self.calls < self.max_calls
 
-    def _generate(self, prompt: str) -> str:
+    def _generate(self, prompt: str, model: str | None = None) -> str:
         from google import genai
         from google.genai import types
         client = genai.Client(api_key=self._key, http_options=types.HttpOptions(timeout=90_000, api_version="v1beta"))
         resp = client.models.generate_content(
-            model=self.model, contents=prompt,
+            model=model or self.model, contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.7))
         return resp.text or ""
 
@@ -60,15 +63,17 @@ class GeminiLLM:
         if self.calls >= self.max_calls:
             raise LLMError("Limite d'appels IA atteinte pour cette édition")
         text = ""
-        for attempt in (1, 2):
-            self.calls += 1
+        for attempt, model in ((1, self.model), (2, self.fallback_model)):
+            self.attempts += 1
             try:
-                text = self._generate(prompt)
+                text = self._generate(prompt, model)
+                self.calls += 1
                 break
             except Exception as exc:  # noqa: BLE001
                 transient = "503" in str(exc) or "429" in str(exc) or "UNAVAILABLE" in str(exc)
-                if attempt == 1 and transient and self.calls < self.max_calls:
-                    time.sleep(self.retry_delay_s)  # one retry, still inside the call budget
+                if attempt == 1 and transient and self.attempts < 2 * self.max_calls:
+                    # Overloaded model: retry once on the lighter fallback model.
+                    time.sleep(self.retry_delay_s)
                     continue
                 raise LLMError(f"Appel Gemini en échec ({type(exc).__name__}: {str(exc)[:120]})") from exc
         return parse_json_answer(text)

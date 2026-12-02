@@ -50,6 +50,11 @@ class Birth:
     timezone: str
 
 
+def _coord(value) -> float:
+    """Accept French decimal commas ("47,24") as well as dots."""
+    return float(str(value).replace(",", ".").strip())
+
+
 def load_birth(path: Path | None = None) -> Birth | None:
     """Read naissance.yaml; None when the file is missing (no horoscope section then)."""
     path = path or CONFIG_DIR / "naissance.yaml"
@@ -58,8 +63,8 @@ def load_birth(path: Path | None = None) -> Birth | None:
     d = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     day = d["date"] if isinstance(d["date"], date) else date.fromisoformat(str(d["date"]))
     hh, mm = str(d.get("time", "12:00")).split(":")[:2]
-    return Birth(day, time(int(hh), int(mm)), str(d.get("place", "")), float(d["latitude"]),
-                 float(d["longitude"]), str(d.get("timezone", "Europe/Paris")))
+    return Birth(day, time(int(hh), int(mm)), str(d.get("place", "")), _coord(d["latitude"]),
+                 _coord(d["longitude"]), str(d.get("timezone", "Europe/Paris")))
 
 
 # ---------- Chinese calendar ----------

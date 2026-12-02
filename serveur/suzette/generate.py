@@ -168,6 +168,9 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
                 alerts.append(f"Script IA indisponible, script modèle utilisé : {exc}")
         else:
             alerts.append("Script radio sans IA (script modèle)")
+        if horo_texts:
+            # The radio reads the AI horoscope too, not the computed template.
+            texts["horoscope"] = f"{horo_texts['western']} {horo_texts['chinese']} {horo.DISCLAIMER}."
         horoscope = horo.build_section(facts, horo_texts)
         segments = _build_radio(texts, folder, deps, settings, alerts)
         edition = _edition(day, False, selected, weather, horoscope, segments, alerts)
@@ -190,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     day = date.fromisoformat(args.date)
     settings = load_settings()
     feeds, theme_weights = load_sources()
-    llm = GeminiLLM(settings.gemini_model, settings.max_llm_calls) if os.environ.get("GEMINI_API_KEY") else NoLLM()
+    llm = GeminiLLM(settings.gemini_model, settings.max_llm_calls, fallback_model=settings.gemini_fallback_model) if os.environ.get("GEMINI_API_KEY") else NoLLM()
     t0 = clock.monotonic()
     edition = run(day, settings, Deps(llm=llm), feeds, theme_weights, args.out)
     print(f"Édition {edition['date']} écrite dans {args.out / edition['date']} en {clock.monotonic() - t0:.0f} s "

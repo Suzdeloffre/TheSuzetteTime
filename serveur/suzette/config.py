@@ -47,6 +47,7 @@ class Settings:
     weather: dict[str, Any] = field(default_factory=lambda: {
         "place": "Besançon", "latitude": 47.2378, "longitude": 6.0241, "timezone": "Europe/Paris"})
     gemini_model: str = "gemini-flash-latest"
+    gemini_fallback_model: str = "gemini-flash-lite-latest"
     max_llm_calls: int = 3
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     voice_model: str = "fr_FR-siwis-medium"

@@ -83,3 +83,11 @@ def test_template_disclaimer_does_not_claim_ai():
                          "animal_relation": "neutre", "element_relation": "neutre"}}
     assert build_section(facts)["disclaimer"] == DISCLAIMER_TEMPLATE
     assert build_section(facts, {"western": "w", "chinese": "c"})["disclaimer"] == DISCLAIMER
+
+
+def test_birth_file_accepts_decimal_comma(tmp_path):
+    """Regression: a latitude typed as 47,24 (French style) must load."""
+    f = tmp_path / "naissance.yaml"
+    f.write_text("date: 1990-01-15\ntime: \"10:30\"\nplace: Fictif\nlatitude: 47,24\nlongitude: 6.02\n", encoding="utf-8")
+    b = h.load_birth(f)
+    assert abs(b.latitude - 47.24) < 1e-9 and abs(b.longitude - 6.02) < 1e-9

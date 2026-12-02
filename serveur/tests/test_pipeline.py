@@ -89,3 +89,24 @@ def test_voice_failure_degrades_to_text_only(feeds_and_fetch, tmp_path):
     edition = run(date(2026, 12, 3), Settings(), deps, feeds, tw, tmp_path)
     assert all(s["audio"] == "" and s["subtitles"] for s in edition["radio"]["segments"])
     assert any("Voix" in a for a in edition["alerts"])
+
+
+def test_radio_reads_ai_horoscope_not_template(feeds_and_fetch, tmp_path):
+    """Regression (real run 2026-12-02): Gemini returns the horoscope outside the script;
+    the radio segment must read that AI text, labelled as written by the AI."""
+    from datetime import date
+
+    class HoroscopeOutsideScript(FakeLLM):
+        def ask_json(self, prompt):
+            answer = super().ask_json(prompt)
+            if "script" in answer:
+                answer["script"].pop("horoscope", None)
+            return answer
+
+    feeds, tw, fetch = feeds_and_fetch
+    edition = run(date(2026, 12, 3), Settings(), _deps(fetch, HoroscopeOutsideScript()), feeds, tw, tmp_path,
+                  _birth(tmp_path))
+    seg = next(s for s in edition["radio"]["segments"] if s["id"] == "horoscope")
+    spoken = " ".join(t["text"] for t in seg["subtitles"])
+    assert "Texte occidental." in spoken and "Texte chinois." in spoken
+    assert "rédigé par l'IA" in spoken and "calculé d'après les astres" not in spoken

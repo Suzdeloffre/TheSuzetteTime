@@ -27,6 +27,7 @@ collect_workers: 16
 max_entries_per_feed: 30
 weather: {place: Besançon, latitude: 47.2378, longitude: 6.0241, timezone: Europe/Paris}
 gemini_model: gemini-flash-latest
+gemini_fallback_model: gemini-flash-lite-latest  # used once when the main model is overloaded (503)
 max_llm_calls: 3
 embedding_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 voice_model: fr_FR-siwis-medium
