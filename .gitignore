@@ -20,3 +20,6 @@ __pycache__/
 .venv/
 serveur/sortie/
 serveur/modeles/
+
+# Claude Code (worktrees des agents)
+.claude/

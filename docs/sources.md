@@ -5,7 +5,7 @@ Fichier généré par `serveur/scripts/gen_sources_md.py` depuis `serveur/config
 72 flux RSS ou Atom, 17 thèmes, vérifiés le 2 décembre 2026 (réponse correcte et article récent).
 Le poids est la priorité de départ du thème (0 à 1), réglable dans l'application. « Payant » : articles souvent réservés aux abonnés ; le journal affiche alors l'extrait du flux et le lien.
 
-Pas de flux utilisable trouvé : magazine GEO, National Geographic, Usbek & Rica, FashionNetwork, L'Hôtellerie Restauration, Routard, Lonely Planet, ici Besançon (ex-France Bleu).
+Pas de flux utilisable trouvé : AutoHebdo, Hospitality ON, The Business of Fashion (réponse 403), magazine GEO, National Geographic, Usbek & Rica, FashionNetwork, L'Hôtellerie Restauration, Routard, Lonely Planet, ici Besançon (ex-France Bleu).
 
 Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier chinois) puis rédigé par l'IA, en divertissement (exigence F22).
 
@@ -60,7 +60,7 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 
 | Source | Langue | Payant | Flux |
 | --- | --- | --- | --- |
-| Hospitality ON | FR |  | <https://www.hospitality-on.com/rss.xml> |
+| Hotel Management | EN |  | <https://www.hotelmanagement.net/rss.xml> |
 | Hotel Designs | EN |  | <https://www.hoteldesigns.net/feed/> |
 | Hospitality Net | EN |  | <https://www.hospitalitynet.org/rss/news.xml> |
 | Skift | EN | oui | <https://skift.com/feed/> |
@@ -143,7 +143,7 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | --- | --- | --- | --- |
 | Motor1 France | FR |  | <https://fr.motor1.com/rss/news/all/> |
 | Auto Plus | FR |  | <https://www.autoplus.fr/feed> |
-| AutoHebdo | FR |  | <https://www.autohebdo.fr/feed> |
+| Car and Driver | EN |  | <https://www.caranddriver.com/rss/all.xml/> |
 | Hackaday | EN |  | <https://hackaday.com/blog/feed/> |
 
 ## Mode (poids 0.4)
@@ -152,7 +152,7 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | --- | --- | --- | --- |
 | Vogue France | FR |  | <https://www.vogue.fr/feed/rss> |
 | Fashionista | EN |  | <https://www.fashionista.com/.rss/full/> |
-| The Business of Fashion | EN | oui | <https://www.businessoffashion.com/arc/outboundfeeds/rss/> |
+| Highsnobiety | EN |  | <https://www.highsnobiety.com/feed/> |
 | WWD | EN | oui | <https://wwd.com/feed/> |
 
 ## Couture, crochet et broderie (poids 0.4)

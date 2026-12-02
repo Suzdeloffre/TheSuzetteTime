@@ -34,6 +34,7 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | A-15 | F16 | Mode réveil activé, musique de 2 minutes | La musique démarre en fondu, la radio enchaîne après 2 minutes ; boutons arrêt et report | Auto: WakeSequenceTest#musicThenRadioAfterConfiguredMinutes | V0a |
 | A-16 | F16 | Mode réveil sur le téléphone, écran verrouillé | Écran plein écran, musique puis radio | Manuel | V0a |
 | A-17 | F17 | Changer la voix et la vitesse dans les réglages | La radio suivante utilise ces réglages | Manuel | V1 |
+| A-55 | F6 | Générer l'édition du jour (Auto + Manuel) puis écouter la radio | Radio de 10 à 15 minutes (au moins 1 200 mots), sans information absente des extraits ; alerte dans le rapport si le script est trop court | Auto: test_radio_script.py::test_prompt_demands_length_and_forbids_invention, test_short_script_raises_alert_and_long_one_does_not, test_template_script_covers_all_sections_with_full_excerpts_and_transitions ; durée et fidélité réelles : Manuel | V1 |
 
 ## Journal
 
@@ -91,3 +92,8 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | A-47 | F24 | Lire le ContentProvider de l'édition depuis une autre application | État de l'édition du jour (absente, non lue, lue) ; Retrofutur affiche l'enveloppe | Auto: EditionProviderTest#exposesTodayEditionState ; Retrofutur : Manuel | V1 |
 | A-48 | Secrets | Parcourir le dépôt | Aucune clé d'API, aucun mot de passe, aucune donnée de naissance réelle | Auto: test_repo_hygiene.py::test_no_secrets_committed | V0b |
 | A-49 | Style | Parcourir enveloppe, lettre, radio, une | Direction steampunk : laiton, papier vieilli, polices IM Fell English et Old Standard TT ; texte lisible avec la taille système | Manuel | V1 |
+| A-50 | API V1 | Appeler une route (hors `/v1/sante`) sans jeton, avec un faux jeton ou sans jeton configuré côté serveur | 401 ; `/v1/sante` répond sans jeton | Auto: test_api.py::test_missing_or_wrong_token_is_401, test_api.py::test_unconfigured_server_refuses_everything, test_api.py::test_health_needs_no_token | V1 |
+| A-51 | API V1 | Demander `/v1/editions/latest`, une édition par date, un fichier audio ou rapport, la liste des rapports | Dernière édition, édition du jour, fichier avec le bon type, 404 si absent | Auto: test_api.py::test_latest_edition_and_files, test_api.py::test_reports_list | V1 |
+| A-52 | API V1 | Demander un fichier avec `..` dans le chemin (y compris encodé) | Refusé (400 ou 404), aucun fichier hors de l'édition n'est lu | Auto: test_api.py::test_dotdot_paths_are_refused, test_storage.py::test_local_storage | V1 |
+| A-53 | F23 | `PUT /v1/profil` (naissance, météo, nombre d'articles), puis génération | Profil validé et stocké dans `profil.json` ; la génération suivante utilise sa météo, son nombre d'articles et son horoscope ; `naissance: null` retire l'horoscope | Auto: test_api.py::test_put_profile_validates_and_stores, test_api.py::test_generation_uses_the_stored_profile | V1 |
+| A-54 | Stockage | Écrire, lire, lister les dates avec le dossier local et avec un faux Cloud Storage | Même comportement des deux ; chemins dangereux refusés ; choix selon `SUZETTE_STOCKAGE` | Auto: test_storage.py | V1 |

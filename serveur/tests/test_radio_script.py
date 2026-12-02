@@ -59,3 +59,31 @@ def test_transient_error_is_retried_once_on_fallback_model(monkeypatch):
     assert llm.ask_json("x") == {"ok": 1}
     assert used == ["main", "lite"]
     assert llm.calls == 1 and llm.attempts == 2  # only successful calls count in the budget
+
+
+def test_prompt_demands_length_and_forbids_invention():
+    prompt = scr.script_prompt(DAY, [make_article("Titre un", excerpt="Court.")], WEATHER, None)
+    assert f"AU MOINS {scr.MIN_SCRIPT_WORDS} mots" in prompt and scr.MIN_SCRIPT_WORDS >= 1200
+    low = prompt.lower()
+    assert "uniquement à partir du titre et de l'extrait" in low
+    assert "n'invente aucun fait" in low
+    assert "120 à 200 mots" in low and "150 mots" in low
+    assert "présentés en français" in low
+
+
+def test_short_script_raises_alert_and_long_one_does_not():
+    short = {"intro": "Bonjour.", "actualites": "Peu de mots."}
+    alerts = scr.script_alerts(short)
+    assert len(alerts) == 1 and "trop court" in alerts[0]
+    long = {"actualites": " ".join(["mot"] * scr.MIN_SCRIPT_WORDS)}
+    assert scr.script_alerts(long) == []
+    assert scr.estimated_minutes(1500) == 10
+
+
+def test_template_script_covers_all_sections_with_full_excerpts_and_transitions():
+    arts = [make_article(f"Titre {i}", excerpt=f"Extrait complet numéro {i}, avec sa fin.") for i in range(3)]
+    text = scr.template_script(DAY, arts, WEATHER, True, {"western": "Texte ouest.", "chinese": "Texte chinois."})
+    assert set(text) == {"intro", "meteo", "actualites", "horoscope", "cloture"}
+    for i in range(3):
+        assert f"Extrait complet numéro {i}, avec sa fin." in text["actualites"]
+    assert scr.TRANSITIONS[0] in text["actualites"]

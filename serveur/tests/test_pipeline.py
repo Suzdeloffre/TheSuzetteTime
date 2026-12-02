@@ -110,3 +110,15 @@ def test_radio_reads_ai_horoscope_not_template(feeds_and_fetch, tmp_path):
     spoken = " ".join(t["text"] for t in seg["subtitles"])
     assert "Texte occidental." in spoken and "Texte chinois." in spoken
     assert "rédigé par l'IA" in spoken and "calculé d'après les astres" not in spoken
+
+
+def test_short_script_raises_alert_and_report_has_word_count(feeds_and_fetch, tmp_path):
+    from datetime import date
+    feeds, tw, fetch = feeds_and_fetch
+    edition = run(date(2026, 12, 3), Settings(), _deps(fetch, FakeLLM()), feeds, tw, tmp_path)
+    assert any("Script trop court" in a for a in edition["alerts"])
+    report = json.loads((tmp_path / "2026-12-03" / "rapport.json").read_text(encoding="utf-8"))
+    assert report["script_words"] > 0 and report["script_minutes"] >= 0
+    assert any("Script trop court" in a for a in report["alerts"])
+    md = (tmp_path / "2026-12-03" / "rapport.md").read_text(encoding="utf-8")
+    assert "Mots :" in md and "Script trop court" in md

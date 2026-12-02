@@ -5,12 +5,15 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import time as clock
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Callable
 from zoneinfo import ZoneInfo
+
+import yaml
 
 from . import horoscope as horo
 from . import script as scr
@@ -25,6 +28,7 @@ from .models import Article
 from .report import build_report, write_report
 from .scoring import apply_llm_importance, score_articles
 from .selection import select
+from .storage import LocalStorage, Storage, load_profile, open_storage
 from .weather import JsonFetcher, fetch_weather, http_json
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -112,6 +116,7 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
     alerts: list[str] = []
     llm = deps.llm or NoLLM()
     funnel: dict = {}
+    script_stats: dict = {}
     selected: list[Article] = []
     rejected: list[tuple[Article, str]] = []
     try:
@@ -171,6 +176,9 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
         if horo_texts:
             # The radio reads the AI horoscope too, not the computed template.
             texts["horoscope"] = f"{horo_texts['western']} {horo_texts['chinese']} {horo.DISCLAIMER}."
+        alerts.extend(scr.script_alerts(texts))
+        words = scr.word_count(texts)
+        script_stats = {"script_words": words, "script_minutes": round(scr.estimated_minutes(words), 1)}
         horoscope = horo.build_section(facts, horo_texts)
         segments = _build_radio(texts, folder, deps, settings, alerts)
         edition = _edition(day, False, selected, weather, horoscope, segments, alerts)
@@ -179,24 +187,73 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
         alerts.append(f"Échec de la génération, édition de secours : {type(exc).__name__}: {str(exc)[:120]}")
         edition = _edition(day, True, selected, None, None, [], alerts)
     report = build_report(day, settings, funnel, selected, rejected, alerts, getattr(llm, "calls", 0),
-                          clock.monotonic() - started)
+                          clock.monotonic() - started,
+                          extra=script_stats)
     write_report(folder, report)
+    if script_stats:  # report.py renders the markdown without these two lines
+        with (folder / "rapport.md").open("a", encoding="utf-8") as md:
+            md.write(f"\n## Script\n\n- Mots : {script_stats['script_words']}\n"
+                     f"- Durée estimée : {script_stats['script_minutes']} min\n")
     (folder / "edition.json").write_text(json.dumps(edition, ensure_ascii=False, indent=1), encoding="utf-8")
+    return edition
+
+
+def apply_profile(profile: dict | None, settings: Settings, workdir: Path) -> tuple[Settings, Path | None]:
+    """Profile saved by the API first, then ``config/naissance.yaml`` (birth_path None = default file).
+
+    A missing key keeps the file/default value; ``"naissance": null`` means no horoscope.
+    """
+    if not profile:
+        return settings, None
+    birth_path: Path | None = None
+    if "naissance" in profile:
+        b = profile["naissance"]
+        birth_path = workdir / "naissance-absente.yaml"  # never created: load_birth returns None
+        if isinstance(b, dict):
+            birth_path = workdir / "naissance-profil.yaml"
+            birth_path.write_text(yaml.safe_dump({
+                "date": str(b["date"]), "time": str(b.get("heure", "12:00")), "place": b.get("lieu", ""),
+                "latitude": b["latitude"], "longitude": b["longitude"],
+                "timezone": b.get("fuseau", "Europe/Paris")}, allow_unicode=True), encoding="utf-8")
+    changes: dict = {}
+    m = profile.get("meteo")
+    if isinstance(m, dict):
+        changes["weather"] = {"place": m["lieu"], "latitude": m["latitude"], "longitude": m["longitude"],
+                              "timezone": settings.weather.get("timezone", "Europe/Paris")}
+    if isinstance(profile.get("nombre_articles"), int):
+        changes["max_articles"] = profile["nombre_articles"]
+    return replace(settings, **changes), birth_path
+
+
+def run_stored(day: date, storage: Storage, settings: Settings, deps: Deps, feeds: list[Feed],
+               theme_weights: dict[str, float]) -> dict:
+    """Generate in a temporary folder, using the stored profile and history, then copy into the storage."""
+    with tempfile.TemporaryDirectory(prefix="suzette-") as tmp:
+        work = Path(tmp)
+        history = storage.read("historique.json")
+        if history is not None:
+            (work / "historique.json").write_bytes(history)
+        settings, birth_path = apply_profile(load_profile(storage), settings, work)
+        edition = run(day, settings, deps, feeds, theme_weights, work, birth_path)
+        for f in sorted(p for p in work.rglob("*") if p.is_file() and p.suffix != ".yaml"):
+            storage.write(f.relative_to(work).as_posix(), f.read_bytes())
     return edition
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Génère l'édition quotidienne The Suzette Time")
-    parser.add_argument("--date", required=True, help="AAAA-MM-JJ")
-    parser.add_argument("--out", type=Path, default=OUTPUT_DIR)
+    parser.add_argument("--date", required=True, help="AAAA-MM-JJ ou « today » (date de Paris)")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="dossier local (sinon SUZETTE_STOCKAGE : dossier ou gs://compartiment)")
     args = parser.parse_args(argv)
-    day = date.fromisoformat(args.date)
+    day = datetime.now(PARIS).date() if args.date == "today" else date.fromisoformat(args.date)
     settings = load_settings()
     feeds, theme_weights = load_sources()
     llm = GeminiLLM(settings.gemini_model, settings.max_llm_calls, fallback_model=settings.gemini_fallback_model) if os.environ.get("GEMINI_API_KEY") else NoLLM()
+    storage = LocalStorage(args.out) if args.out else open_storage()
     t0 = clock.monotonic()
-    edition = run(day, settings, Deps(llm=llm), feeds, theme_weights, args.out)
-    print(f"Édition {edition['date']} écrite dans {args.out / edition['date']} en {clock.monotonic() - t0:.0f} s "
+    edition = run_stored(day, storage, settings, Deps(llm=llm), feeds, theme_weights)
+    print(f"Édition {edition['date']} écrite dans le stockage en {clock.monotonic() - t0:.0f} s "
           f"({len(edition['articles'])} articles, secours : {edition['fallback']}, alertes : {len(edition['alerts'])})")
     return 0
 
