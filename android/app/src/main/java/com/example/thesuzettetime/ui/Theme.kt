@@ -22,6 +22,11 @@ object Steampunk {
     /** IM Fell English (titles) and Old Standard TT (text), both under the SIL Open Font License. */
     val TitleFont = FontFamily(Font(R.font.imfell))
     val BodyFont = FontFamily(Font(R.font.oldstandard), Font(R.font.oldstandard_bold, FontWeight.Bold))
+
+    /** Special Elite (typewriter, Apache 2.0 on google/fonts) for the selection reports. */
+    val ReportFont = FontFamily(Font(R.font.specialelite))
+    val AgedPaper = Color(0xFFE2D1AB)
+    val DeepBrass = Color(0xFF7D5A1E)
 }
 
 private val colors = lightColorScheme(

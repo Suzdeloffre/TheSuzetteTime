@@ -29,11 +29,11 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | A-10 | F6 | Construire la liste de lecture à partir d'une édition et des données locales | Ordre : générique, météo, actualités, agenda, tâches, horoscope, clôture | Auto: RadioPlaylistTest#segmentsInBroadcastOrder | V0a |
 | A-11 | F6, confidentialité | Construire les rubriques agenda et tâches | Elles sont lues par la voix du téléphone, jamais demandées au serveur | Auto: RadioPlaylistTest#agendaAndTasksUseLocalSpeech | V0a |
 | A-12 | F7 | Pause, reprise, rubrique suivante, vitesse 1,25 | L'état du lecteur suit chaque commande ; « suivante » passe au début de la rubrique d'après | Auto: RadioControllerTest#pauseResumeNextAndSpeed | V0a |
-| A-13 | F7 | Écouter avec les sous-titres | Le sous-titre affiché correspond au passage en cours | Manuel | V1 |
+| A-13 | F7 | Écouter avec les sous-titres | Le sous-titre affiché correspond au passage en cours | Auto: SubtitleTrackTest ; RadioScreenTest (affichage du cadran et des sous-titres à vérifier à l'œil) | V1 |
 | A-14 | F8 | Télécharger l'édition la nuit puis couper le réseau | Journal et audio restent lisibles hors ligne | Auto: EditionDownloadWorkerTest#downloadsEditionAndAudioToCache ; hors ligne réel : Manuel | V1 |
 | A-15 | F16 | Mode réveil activé, musique de 2 minutes | La musique démarre en fondu, la radio enchaîne après 2 minutes ; boutons arrêt et report | Auto: WakeSequenceTest#musicThenRadioAfterConfiguredMinutes | V0a |
 | A-16 | F16 | Mode réveil sur le téléphone, écran verrouillé | Écran plein écran, musique puis radio | Manuel | V0a |
-| A-17 | F17 | Changer la voix et la vitesse dans les réglages | La radio suivante utilise ces réglages | Manuel | V1 |
+| A-17 | F17 | Changer la voix et la vitesse dans les réglages | La radio suivante utilise ces réglages | Auto: LocalSpeechTest#usesConfiguredVoiceAndRate (voix entendue à vérifier sur le téléphone) | V1 |
 | A-55 | F6 | Générer l'édition du jour (Auto + Manuel) puis écouter la radio | Radio de 10 à 15 minutes (au moins 1 200 mots), sans information absente des extraits ; alerte dans le rapport si le script est trop court | Auto: test_radio_script.py::test_prompt_demands_length_and_forbids_invention, test_short_script_raises_alert_and_long_one_does_not, test_template_script_covers_all_sections_with_full_excerpts_and_transitions ; durée et fidélité réelles : Manuel | V1 |
 
 ## Journal
@@ -69,7 +69,7 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | ID | Exigence | Étapes | Résultat attendu | Type | Version |
 |---|---|---|---|---|---|
 | A-36 | F18, rapports | Générer une édition | Rapport JSON et Markdown : copie des réglages, entonnoir, retenus avec le détail des 7 termes du score, 10 meilleurs refusés avec raison, alertes | Auto: test_report.py::test_report_contains_funnel_components_and_rejected | V0b |
-| A-37 | F18 | Ouvrir l'écran Rapports, exporter | Rapports classés par date, partage du fichier | Manuel | V1 |
+| A-37 | F18 | Ouvrir l'écran Rapports, exporter | Rapports classés par date, partage du fichier | Auto: ReportsScreenTest#listsReportsByDateAndShares | V1 |
 | A-38 | V2 | Modifier un poids, générer l'édition du lendemain | Le rapport montre le changement de classement | Manuel | V2 |
 
 ## Horoscope (divertissement)

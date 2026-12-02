@@ -44,4 +44,21 @@ class SettingsRepositoryTest {
         repo.save(wanted)
         assertEquals(wanted, repo.current())
     }
+
+    @Test fun storesBirthData() = runBlocking { // A-42
+        val wanted = Settings(
+            birthDate = "1990-04-12", birthTime = "08:30", birthPlace = "Lieu d'essai",
+            birthLatitude = 12.5, birthLongitude = -3.25,
+        )
+        repo.save(wanted)
+        val read = repo.current()
+        assertEquals("1990-04-12", read.birthDate)
+        assertEquals("08:30", read.birthTime)
+        assertEquals("Lieu d'essai", read.birthPlace)
+        assertEquals(12.5, read.birthLatitude!!, 0.0)
+        assertEquals(-3.25, read.birthLongitude!!, 0.0)
+        // Clearing the fields removes them
+        repo.save(wanted.copy(birthDate = null, birthTime = null, birthPlace = null, birthLatitude = null, birthLongitude = null))
+        assertEquals(Settings(), repo.current())
+    }
 }
