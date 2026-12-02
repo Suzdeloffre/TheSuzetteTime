@@ -24,7 +24,7 @@ import com.example.thesuzettetime.R
 import com.example.thesuzettetime.alarm.AlarmScheduler
 import com.example.thesuzettetime.data.CalendarReader
 import com.example.thesuzettetime.data.TodoTodayReader
-import com.example.thesuzettetime.edition.DemoEdition
+import com.example.thesuzettetime.edition.EditionSources
 import com.example.thesuzettetime.settings.settingsRepository
 import com.example.thesuzettetime.wake.WakeOutput
 import com.example.thesuzettetime.wake.WakeSequence
@@ -145,7 +145,7 @@ class RadioService : MediaSessionService(), WakeOutput {
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true
             )
             val items = withContext(Dispatchers.IO) {
-                val edition = DemoEdition.load(this@RadioService)
+                val edition = EditionSources.get(this@RadioService).loadToday().edition
                 val events = runCatching { CalendarReader(this@RadioService).readToday() }.getOrDefault(emptyList())
                 val tasks = runCatching { TodoTodayReader(this@RadioService).readTop(3) }.getOrDefault(emptyList())
                 RadioPlaylist.build(edition, events, tasks)

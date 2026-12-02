@@ -10,7 +10,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="com.example.todotoday.permission.READ_TASKS" />
+
+    <!-- Read-only access to the state of the edition of the day (Retrofutur, F24) -->
+    <permission
+        android:name="com.example.thesuzettetime.permission.READ_EDITION"
+        android:description="@string/permission_read_edition"
+        android:label="@string/permission_read_edition"
+        android:protectionLevel="normal" />
 
     <!-- Package visibility: ToDoToday provider and the system TTS engine -->
     <queries>
@@ -19,6 +28,7 @@
     </queries>
 
     <application
+        android:name=".SuzetteApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -41,6 +51,12 @@
             android:launchMode="singleTop"
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
+
+        <provider
+            android:name=".provider.EditionProvider"
+            android:authorities="com.example.thesuzettetime.provider"
+            android:exported="true"
+            android:readPermission="com.example.thesuzettetime.permission.READ_EDITION" />
 
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
 

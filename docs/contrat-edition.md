@@ -39,3 +39,20 @@ réglages de l'application. Choix V1 : plus simple et gratuit que Firebase Authe
 Dans `edition.json` servi par l'API, `radio.segments[].audio` et `report.*` restent des chemins relatifs :
 l'application les résout en `/v1/editions/{date}/fichiers/{chemin}`.
 Stockage : dossier local (`SUZETTE_STOCKAGE=/chemin`) ou compartiment Cloud Storage (`SUZETTE_STOCKAGE=gs://…`).
+
+## ContentProvider pour Retrofutur (F24)
+
+L'application expose l'état de l'édition du jour en **lecture seule** (aucune écriture : `insert`, `update` et `delete` lèvent une exception).
+
+- URI : `content://com.example.thesuzettetime.provider/edition`
+- Permission de lecture : `com.example.thesuzettetime.permission.READ_EDITION`, de niveau `normal` (accordée à l'installation ; Retrofutur la déclare avec `<uses-permission>` et `<queries>` sur le paquet `com.example.thesuzettetime`).
+- Une seule ligne, colonnes :
+
+| Colonne | Type | Valeur |
+|---|---|---|
+| `state` | texte | `absente` (aucune édition du jour dans l'application), `non_lue` (téléchargée, lettre pas encore ouverte), `lue` (lettre ouverte) |
+| `date` | texte | `AAAA-MM-JJ`, jour concerné (aujourd'hui) |
+| `article_count` | entier | nombre d'articles de l'édition (0 si absente) |
+
+L'ouverture de l'écran Lettre passe l'état à `lue` ; le téléchargement d'une édition et l'ouverture notifient l'URI (`ContentResolver.notifyChange`).
+Sans serveur configuré, l'édition de démonstration compte comme présente.
