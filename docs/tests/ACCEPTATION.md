@@ -84,8 +84,8 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 
 | ID | Exigence | Étapes | Résultat attendu | Type | Version |
 |---|---|---|---|---|---|
-| A-43 | ToDoToday | Lire les tâches du jour depuis un curseur du ContentProvider | Tâches non terminées du jour (et en retard), triées par priorité | Auto: TodoTodayReaderTest#readsTodayTasksFromCursor | V0a |
-| A-44 | ToDoToday | Sur le téléphone, avec ToDoToday installée | Les vraies tâches du jour sont lues à la radio | Manuel | V0a |
+| A-43 | ToDoToday | Lire les tâches depuis un curseur du ContentProvider | Les 3 premières tâches non terminées, **quelle que soit leur échéance** (priorité ToDoToday, puis échéance la plus proche, puis ordre manuel), lues avec leur échéance (« échéance dépassée », « à faire aujourd'hui », « échéance le 9 décembre ») | Auto: TodoTodayReaderTest#readsTopThreeActiveTasksWhateverTheDeadline, TodoTodayReaderTest#tasksAreSpokenWithTheirDeadline | V0a |
+| A-44 | ToDoToday | Sur le téléphone, avec ToDoToday installée | Les 3 premières vraies tâches sont lues à la radio, même si leur échéance n'est pas aujourd'hui | Manuel | V0a |
 | A-45 | Agenda | Lire les événements du jour (CalendarContract simulé) | Événements du jour triés par heure, journées entières en premier | Auto: CalendarReaderTest#readsTodayEvents | V0a |
 | A-46 | F19 | Premier lancement | Chaque permission (notifications, alarmes exactes, agenda, tâches ToDoToday, plein écran) est demandée avec une phrase d'explication | Manuel | V0a |
 | A-47 | F24 | Lire le ContentProvider de l'édition depuis une autre application | État de l'édition du jour (absente, non lue, lue) ; Retrofutur affiche l'enveloppe | Auto: EditionProviderTest#exposesTodayEditionState ; Retrofutur : Manuel | V1 |

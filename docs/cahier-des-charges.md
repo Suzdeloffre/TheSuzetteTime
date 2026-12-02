@@ -4,7 +4,7 @@
 
 ## Vision et objectifs
 
-The Suzette Time est une application mobile, Android en premier, qui livre chaque matin, à l'heure choisie, un journal personnalisé en deux formats : un journal « papier » de 6 articles par jour par défaut (réglable de 5 à 10) et une émission de radio parlée (météo, grandes lignes de l'actualité, agenda et tâches du jour, horoscope), lancée automatiquement si l'option radio est activée.
+The Suzette Time est une application mobile, Android en premier, qui livre chaque matin, à l'heure choisie, un journal personnalisé en deux formats : un journal « papier » de 6 articles par jour par défaut (réglable de 5 à 10) et une émission de radio parlée (météo, grandes lignes de l'actualité, agenda du jour, 3 premières tâches, horoscope), lancée automatiquement si l'option radio est activée.
 
 Principes directeurs :
 
@@ -81,7 +81,7 @@ Les exigences ci-dessous reprennent ton texte et les décisions validées.
 
 | ID | Exigence |
 | --- | --- |
-| F6 | Une voix de style radio vintage lit dans l'ordre : météo, grandes lignes de l'actualité, agenda du jour, tâches du jour, horoscope (voir F22). |
+| F6 | Une voix de style radio vintage lit dans l'ordre : météo, grandes lignes de l'actualité, agenda du jour, les 3 premières tâches de ToDoToday (priorité, quelle que soit l'échéance, annoncée pour chacune), horoscope (voir F22). |
 | F7 | Contrôles : pause, reprise, rubrique suivante, vitesse ; sous-titres. |
 | F8 | L'audio est préparé à l'avance et mis en cache ; lisible hors ligne. |
 
@@ -278,7 +278,7 @@ Le critère de passage d'une version à l'autre est un test réel.
 
 | Version | Contenu | Critère d'acceptation |
 | --- | --- | --- |
-| V0a : faisabilité sur le téléphone | Alarme exacte ; notification enveloppe ; mode réveil (musique puis radio) ; lecture des tâches de ToDoToday et de l'agenda ; lecture d'une émission d'exemple | La notification arrive 7 matins de suite à l'heure, y compris écran verrouillé ; le mode réveil enchaîne musique puis voix ; les tâches du jour et l'agenda sont lus ; l'émission d'exemple se lit en entier ; ou l'impossibilité de l'un de ces points est documentée |
+| V0a : faisabilité sur le téléphone | Alarme exacte ; notification enveloppe ; mode réveil (musique puis radio) ; lecture des tâches de ToDoToday et de l'agenda ; lecture d'une émission d'exemple | La notification arrive 7 matins de suite à l'heure, y compris écran verrouillé ; le mode réveil enchaîne musique puis voix ; les 3 premières tâches et l'agenda sont lus ; l'émission d'exemple se lit en entier ; ou l'impossibilité de l'un de ces points est documentée |
 | V0b : faisabilité serveur | Collecte des 72 flux ; sélection ; script Gemini ; voix ; rapport JSON et Markdown ; une édition complète générée en local | Une édition complète (6 articles, script, audio, rapport) est produite en local sans erreur, avec la formule à 7 termes appliquée |
 | V1 : cœur du produit | Enveloppe, option radio, journal papier de 6 articles, sources françaises et anglaises, agenda, ToDoToday, horoscope et données de naissance (F22, F23), enveloppe sur Retrofutur (F24), réglages de base, rapports Markdown | Chaque matin : 6 articles, au moins 3 thèmes différents chaque jour, chaque article avec source et lien ; tout thème de poids supérieur à 0 apparu au moins une fois en 14 jours (cible indicative) ; un rapport lisible pour chaque journée |
 | V2 : affinage | Poids réglables, avis par article, export JSON, suggestions de réglages par l'IA | Tu modifies un poids, et le rapport du lendemain montre l'effet sur le classement |

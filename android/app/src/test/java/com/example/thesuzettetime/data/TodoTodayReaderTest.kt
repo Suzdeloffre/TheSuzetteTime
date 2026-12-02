@@ -37,17 +37,35 @@ class FakeTodoProvider : ContentProvider() {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class TodoTodayReaderTest {
-    @Test fun readsTodayTasksFromCursor() { // A-43
+    @Test fun readsTopThreeActiveTasksWhateverTheDeadline() { // A-43
         Robolectric.setupContentProvider(FakeTodoProvider::class.java, "com.example.todotoday.provider")
-        val tasks = TodoTodayReader(ApplicationProvider.getApplicationContext<Context>()).readToday(LocalDate.of(2026, 12, 2))
+        val tasks = TodoTodayReader(ApplicationProvider.getApplicationContext<Context>()).readTop(3)
+        // The task due in a week is kept: the deadline does not filter, it only orders within a priority.
         assertEquals(
-            listOf("Important et urgent en retard", "Urgent du jour", "Autre tâche", "Rapide"),
+            listOf("Important et urgent en retard", "Urgent du jour", "Dans une semaine"),
             tasks.map { it.title },
         )
     }
 
+    @Test fun tasksAreSpokenWithTheirDeadline() { // A-43
+        val today = LocalDate.of(2026, 12, 2)
+        val text = com.example.thesuzettetime.radio.LocalSpeechText.tasks(
+            listOf(
+                TodoTask(1, "Rendre le dossier", "IMPORTANT_URGENT", "2026-12-01"),
+                TodoTask(2, "Appeler la banque", "URGENT", "2026-12-02"),
+                TodoTask(3, "Réserver le train", "URGENT", "2026-12-09"),
+            ),
+            today,
+        )
+        assertEquals(
+            "Voici vos trois tâches les plus importantes. Rendre le dossier, échéance dépassée. " +
+                "Appeler la banque, à faire aujourd'hui. Réserver le train, échéance le 9 décembre.",
+            text,
+        )
+    }
+
     @Test fun withoutToDoTodayReturnsEmptyList() { // A-43
-        val tasks = TodoTodayReader(ApplicationProvider.getApplicationContext<Context>()).readToday()
+        val tasks = TodoTodayReader(ApplicationProvider.getApplicationContext<Context>()).readTop()
         assertEquals(emptyList<TodoTask>(), tasks)
     }
 }

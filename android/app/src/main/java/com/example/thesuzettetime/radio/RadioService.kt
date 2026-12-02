@@ -147,7 +147,7 @@ class RadioService : MediaSessionService(), WakeOutput {
             val items = withContext(Dispatchers.IO) {
                 val edition = DemoEdition.load(this@RadioService)
                 val events = runCatching { CalendarReader(this@RadioService).readToday() }.getOrDefault(emptyList())
-                val tasks = runCatching { TodoTodayReader(this@RadioService).readToday() }.getOrDefault(emptyList())
+                val tasks = runCatching { TodoTodayReader(this@RadioService).readTop(3) }.getOrDefault(emptyList())
                 RadioPlaylist.build(edition, events, tasks)
             }
             val mediaItems = items.mapNotNull { item ->

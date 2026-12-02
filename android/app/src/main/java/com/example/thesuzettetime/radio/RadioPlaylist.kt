@@ -50,10 +50,26 @@ object LocalSpeechText {
         return sb.toString().trim()
     }
 
-    fun tasks(tasks: List<TodoTask>): String {
-        if (tasks.isEmpty()) return "Aucune tâche n'est prévue pour aujourd'hui."
-        val sb = StringBuilder(if (tasks.size == 1) "Vous avez une tâche aujourd'hui. " else "Vous avez ${tasks.size} tâches aujourd'hui. ")
-        tasks.forEach { sb.append(it.title).append(". ") }
+    private val dayFormat = DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.FRENCH)
+
+    /** Top tasks with their deadline said aloud ("en retard", "aujourd'hui", "le 9 décembre"). */
+    fun tasks(tasks: List<TodoTask>, today: java.time.LocalDate = java.time.LocalDate.now()): String {
+        if (tasks.isEmpty()) return "Aucune tâche en cours dans votre liste."
+        val count = listOf("", "Voici votre tâche la plus importante.", "Voici vos deux tâches les plus importantes.",
+            "Voici vos trois tâches les plus importantes.")
+        val sb = StringBuilder(count.getOrNull(tasks.size) ?: "Voici vos ${tasks.size} tâches les plus importantes.").append(' ')
+        tasks.forEach { t ->
+            sb.append(t.title)
+            val d = t.deadline?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() }
+            when {
+                d == null -> {}
+                d.isBefore(today) -> sb.append(", échéance dépassée")
+                d == today -> sb.append(", à faire aujourd'hui")
+                d == today.plusDays(1) -> sb.append(", échéance demain")
+                else -> sb.append(", échéance le ").append(dayFormat.format(d))
+            }
+            sb.append(". ")
+        }
         return sb.toString().trim()
     }
 }
