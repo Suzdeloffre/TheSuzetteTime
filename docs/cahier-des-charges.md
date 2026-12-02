@@ -11,7 +11,7 @@ Principes directeurs :
 - **Sobre** : 6 articles par jour par défaut, variés, classés par importance pondérée.
 - **Transparent** : chaque choix d'article est expliqué dans un rapport (log) consultable et exportable.
 - **Contrôlable** : sources, centres d'intérêt, liste noire, heure, voix et mode réveil se règlent dans l'application.
-- **Vérifiable** : chaque article renvoie à sa source. Les articles ne sont pas réécrits : la une affiche le titre et l'extrait officiel du flux. L'IA rédige seulement le script de la radio.
+- **Vérifiable** : chaque article renvoie à sa source. Les articles ne sont pas réécrits : la une affiche le titre et l'extrait officiel du flux. L'IA rédige seulement le script de la radio, qui s'appuie sur le texte complet des articles gratuits.
 
 Le nom du projet est « The Suzette Time » (anciennement « Prompt Journal »).
 
@@ -185,7 +185,7 @@ Boucle d'affinage : tu lis le rapport, tu ajustes poids, sources et liste noire 
 
 L'émission est générée la nuit sur le serveur, puis mise en cache sur le téléphone : au réveil, aucune attente réseau n'est nécessaire.
 
-- **Script** : la radio est la seule partie rédigée par l'IA (Gemini Flash). Elle écrit le script en français, y compris pour les articles anglais, à partir de données structurées (météo, titres retenus, horoscope). Structure : générique, météo, actualités, agenda, tâches, horoscope, clôture. Durée cible : 10 à 15 minutes.
+- **Script** : la radio est la seule partie rédigée par l'IA (Gemini Flash). Elle écrit le script en français, y compris pour les articles anglais, à partir de données structurées (météo, horoscope, et pour chaque article retenu : titre, extrait et, s'il est gratuit, texte complet, récupéré après la sélection, au plus 6 pages, environ 6 000 caractères par article ; échec = repli sur l'extrait, avec alerte). Les articles payants ne sont jamais récupérés. Le script est un résumé fidèle, sans rien ajouter d'absent du texte. Structure : générique, météo, actualités, agenda, tâches, horoscope, clôture. Durée : celle que demande le contenu, sans minimum ni objectif fixe. Le texte complet sert à la radio seulement : il n'est ni affiché, ni écrit dans l'édition ou les rapports.
 - **Voix** : synthèse vocale gratuite sur le serveur (Kokoro, licence Apache 2.0, ou Piper), puis un filtre ffmpeg « radio années 50 » : passe-bande de 300 à 3 400 Hz, compression, léger souffle. Voix de secours : voix système du téléphone. Vigilance : ne pas imiter la voix d'une personne réelle identifiable.
 - **Confidentialité** : l'agenda et les tâches sont lus localement par la voix du téléphone (Android TextToSpeech). Ils ne sont jamais envoyés au cloud.
 - **Mode réveil** : réglage oui ou non. Si oui, la musique d'intro dure N minutes (réglable), avec fondu d'entrée, puis la radio démarre ; boutons arrêt et report. Si non, seule l'enveloppe est envoyée, et la radio démarre à l'ouverture de la lettre si l'option radio est activée. La faisabilité est testée en V0a.
@@ -205,7 +205,7 @@ L'émission est générée la nuit sur le serveur, puis mise en cache sur le té
 | Éphémérides et calendrier chinois | Positions planétaires, transits, jour du calendrier chinois | Bibliothèque d'éphémérides et `lunar_python` (MIT), côté serveur | Choisi |
 | Synthèse vocale | Audio de l'émission | Kokoro ou Piper sur le serveur, filtre ffmpeg ; voix du téléphone pour agenda et tâches | Choisi |
 
-Comme les articles ne sont pas reproduits (seulement titre, extrait officiel et lien), les droits de reproduction ne posent plus de problème.
+Le journal ne reproduit pas les articles (titre, extrait officiel et lien seulement). Le texte complet des articles gratuits n'est lu que par le serveur, pour écrire un résumé radio ; il n'est ni republié ni conservé. Bibliothèque d'extraction : trafilatura (Apache 2.0).
 
 ## Direction artistique steampunk
 
@@ -267,7 +267,7 @@ Le téléphone envoie ses réglages et ses avis au serveur, et reçoit le journa
 | --- | --- |
 | Fiabilité | Génération planifiée avec marge avant l'heure d'envoi ; contenu de secours si échec ; une source en erreur n'arrête pas le journal. |
 | Confidentialité | Agenda et tâches lus localement et jamais envoyés au cloud. Les données de naissance restent sur le téléphone et sur le serveur privé, jamais dans le dépôt Git. |
-| Droits des contenus | Aucune reproduction : titre, extrait officiel du flux, source et lien seulement. |
+| Droits des contenus | Le journal ne reproduit rien : titre, extrait officiel du flux, source et lien. Le texte complet des articles gratuits sert seulement à écrire le résumé radio (jamais stocké ni publié). |
 | Coûts | Gratuit : offre gratuite de Gemini, voix sur le serveur, Open-Meteo sans clé. Alerte budgétaire à 1 €. |
 | Hors ligne | Journal, audio et rapport du jour consultables sans réseau. |
 | Données locales | Réglages, sources, liste noire, avis et rapports stockés sur le téléphone ; sauvegarde à décider. |
@@ -300,6 +300,6 @@ Le code vit dans le dépôt GitHub `TheSuzetteTime`. Les scénarios d'acceptatio
 - [x] Mode de développement : Android natif (Kotlin, Compose), développé avec un assistant IA.
 - [x] Version d'Android : Samsung Galaxy A13 (SM-A137F), Android 14 (API 34). La permission plein écran est accordée à l'installation hors Play Store (vérifié le 2026-12-02).
 - [ ] Données de naissance (date, heure, lieu) : à saisir dans l'application (F23).
-- [ ] Quelle durée par défaut pour la musique d'intro (émission radio cible : 10 à 15 minutes) ?
+- [ ] Quelle durée par défaut pour la musique d'intro (durée de la radio variable selon le contenu) ?
 - [ ] L'API réutilisable pour un autre projet : quel projet, et quelles contraintes (utilisateurs, droits, authentification) ?
 - [ ] Comportement en voyage : fuseau horaire et lieu de la météo ?

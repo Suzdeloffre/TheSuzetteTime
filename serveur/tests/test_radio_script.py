@@ -61,22 +61,22 @@ def test_transient_error_is_retried_once_on_fallback_model(monkeypatch):
     assert llm.calls == 1 and llm.attempts == 2  # only successful calls count in the budget
 
 
-def test_prompt_demands_length_and_forbids_invention():
-    prompt = scr.script_prompt(DAY, [make_article("Titre un", excerpt="Court.")], WEATHER, None)
-    assert f"AU MOINS {scr.MIN_SCRIPT_WORDS} mots" in prompt and scr.MIN_SCRIPT_WORDS >= 1200
+def test_prompt_gives_full_text_and_forbids_adding():
+    art = make_article("Titre un", excerpt="Court.")
+    prompt = scr.script_prompt(DAY, [art], WEATHER, None, {art.id: "Texte complet MARQUEUR_TEXTE de l'article."})
     low = prompt.lower()
-    assert "uniquement à partir du titre et de l'extrait" in low
-    assert "n'invente aucun fait" in low
-    assert "120 à 200 mots" in low and "150 mots" in low
+    assert "MARQUEUR_TEXTE" in prompt and '"texte"' in prompt
+    assert "résumé radio fidèle" in low and "n'ajoute rien qui soit absent du texte" in low
+    assert "aucun fait, chiffre, nom, citation ni contexte inventé" in low
     assert "présentés en français" in low
 
 
-def test_short_script_raises_alert_and_long_one_does_not():
-    short = {"intro": "Bonjour.", "actualites": "Peu de mots."}
-    alerts = scr.script_alerts(short)
-    assert len(alerts) == 1 and "trop court" in alerts[0]
-    long = {"actualites": " ".join(["mot"] * scr.MIN_SCRIPT_WORDS)}
-    assert scr.script_alerts(long) == []
+def test_prompt_without_full_text_falls_back_to_excerpt_and_has_no_fixed_length():
+    prompt = scr.script_prompt(DAY, [make_article("Titre un", excerpt="Court.")], WEATHER, None)
+    low = prompt.lower()
+    assert '"texte"' not in prompt and "court." in low
+    assert "celle que demande le contenu" in low and "au moins" not in low and "10 à 15" not in low
+    assert not hasattr(scr, "MIN_SCRIPT_WORDS") and not hasattr(scr, "script_alerts")
     assert scr.estimated_minutes(1500) == 10
 
 

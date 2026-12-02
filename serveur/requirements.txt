@@ -1,6 +1,7 @@
 # Runtime
 feedparser>=6.0
 requests>=2.31
+trafilatura>=2.0  # Apache-2.0
 pyyaml>=6.0
 numpy>=1.26
 scipy>=1.11

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from conftest import NOW, FakeLLM, FakeSynth, LexiconEmbedder
+from conftest import FIXTURES, NOW, FakeLLM, FakeSynth, LexiconEmbedder
 from suzette.config import Settings
 from suzette.generate import Deps, run
 
@@ -12,7 +12,13 @@ def _weather(url, params, timeout):
                       "precipitation_sum": [0.0]}}
 
 
+def _page(url, timeout):
+    return (FIXTURES / "article-gratuit.html").read_bytes()
+
+
 def _deps(fetch, llm, **kw):
+    kw.setdefault("page_fetch", _page)
+    kw.setdefault("page_delay_s", 0)
     return Deps(fetch=fetch, weather_fetch=_weather, embedder=LexiconEmbedder(), llm=llm,
                 synthesizer=FakeSynth(), now=lambda: NOW, **kw)
 
@@ -112,13 +118,41 @@ def test_radio_reads_ai_horoscope_not_template(feeds_and_fetch, tmp_path):
     assert "rédigé par l'IA" in spoken and "calculé d'après les astres" not in spoken
 
 
-def test_short_script_raises_alert_and_report_has_word_count(feeds_and_fetch, tmp_path):
+def test_short_script_is_not_an_alert_and_report_has_word_count(feeds_and_fetch, tmp_path):
     from datetime import date
     feeds, tw, fetch = feeds_and_fetch
     edition = run(date(2026, 12, 3), Settings(), _deps(fetch, FakeLLM()), feeds, tw, tmp_path)
-    assert any("Script trop court" in a for a in edition["alerts"])
+    assert not any("trop court" in a for a in edition["alerts"])
     report = json.loads((tmp_path / "2026-12-03" / "rapport.json").read_text(encoding="utf-8"))
     assert report["script_words"] > 0 and report["script_minutes"] >= 0
-    assert any("Script trop court" in a for a in report["alerts"])
-    md = (tmp_path / "2026-12-03" / "rapport.md").read_text(encoding="utf-8")
-    assert "Mots :" in md and "Script trop court" in md
+    assert not any("trop court" in a for a in report["alerts"])
+    assert "Mots :" in (tmp_path / "2026-12-03" / "rapport.md").read_text(encoding="utf-8")
+
+
+def test_full_text_reaches_the_prompt_but_never_edition_or_reports(feeds_and_fetch, tmp_path):
+    from datetime import date
+    feeds, tw, fetch = feeds_and_fetch
+    llm = FakeLLM()
+    edition = run(date(2026, 12, 3), Settings(), _deps(fetch, llm), feeds, tw, tmp_path)
+    script_prompt = llm.prompts[-1]
+    assert "quais du Doubs" in script_prompt  # sent to Gemini for the radio
+    folder = tmp_path / "2026-12-03"
+    for name in ("edition.json", "rapport.json", "rapport.md"):
+        assert "quais du Doubs" not in (folder / name).read_text(encoding="utf-8"), name
+    assert all("quais" not in a["excerpt"] for a in edition["articles"])
+    report = json.loads((folder / "rapport.json").read_text(encoding="utf-8"))
+    assert report["fulltext_articles"] == 6 and report["fulltext_chars"] > 6 * 200
+
+
+def test_page_fetch_failure_keeps_excerpt_with_non_blocking_alert(feeds_and_fetch, tmp_path):
+    from datetime import date
+    feeds, tw, fetch = feeds_and_fetch
+
+    def broken(url, timeout):
+        raise ConnectionError("page inaccessible")
+
+    llm = FakeLLM()
+    edition = run(date(2026, 12, 3), Settings(), _deps(fetch, llm, page_fetch=broken), feeds, tw, tmp_path)
+    assert edition["fallback"] is False and edition["radio"]["segments"]
+    assert any("Texte complet indisponible" in a for a in edition["alerts"])
+    assert '"texte"' not in llm.prompts[-1] and "Extrait " in llm.prompts[-1]

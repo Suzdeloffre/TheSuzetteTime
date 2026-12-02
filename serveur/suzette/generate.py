@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from . import fulltext
 from . import horoscope as horo
 from . import script as scr
 from . import voice as vox
@@ -38,6 +39,8 @@ PARIS = ZoneInfo("Europe/Paris")
 class Deps:
     """Everything that touches the outside world, replaceable in tests."""
     fetch: Fetcher = http_fetch
+    page_fetch: Fetcher = http_fetch  # article pages (full text for the radio)
+    page_delay_s: float = fulltext.PAGE_DELAY_S
     weather_fetch: JsonFetcher = http_json
     embedder: Embedder | None = None
     llm: LLM | None = None
@@ -157,12 +160,20 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
             alerts.append(f"Météo indisponible ({type(exc).__name__}: {str(exc)[:80]})")
         facts = _horoscope_facts(birth_path, day, alerts)
 
+        full_texts: dict[str, str] = {}
+        if llm.available:  # the full text only feeds the AI script
+            full_texts, text_alerts = fulltext.fetch_full_texts(selected, settings, deps.page_fetch,
+                                                                delay_s=deps.page_delay_s)
+            alerts += text_alerts
+        script_stats["fulltext_articles"] = len(full_texts)
+        script_stats["fulltext_chars"] = sum(len(t) for t in full_texts.values())
+
         texts = scr.template_script(day, selected, weather, facts is not None,
                                     horo.template_texts(facts) if facts else None)
         horo_texts = None
         if llm.available:
             try:
-                answer = llm.ask_json(scr.script_prompt(day, selected, weather, facts))
+                answer = llm.ask_json(scr.script_prompt(day, selected, weather, facts, full_texts))
                 ai_script = answer.get("script", {})
                 texts.update({k: v for k, v in ai_script.items() if k in texts and isinstance(v, str) and v.strip()})
                 ht = answer.get("horoscope")
@@ -176,9 +187,8 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
         if horo_texts:
             # The radio reads the AI horoscope too, not the computed template.
             texts["horoscope"] = f"{horo_texts['western']} {horo_texts['chinese']} {horo.DISCLAIMER}."
-        alerts.extend(scr.script_alerts(texts))
         words = scr.word_count(texts)
-        script_stats = {"script_words": words, "script_minutes": round(scr.estimated_minutes(words), 1)}
+        script_stats.update(script_words=words, script_minutes=round(scr.estimated_minutes(words), 1))
         horoscope = horo.build_section(facts, horo_texts)
         segments = _build_radio(texts, folder, deps, settings, alerts)
         edition = _edition(day, False, selected, weather, horoscope, segments, alerts)
@@ -190,10 +200,12 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
                           clock.monotonic() - started,
                           extra=script_stats)
     write_report(folder, report)
-    if script_stats:  # report.py renders the markdown without these two lines
+    if "script_words" in script_stats:  # report.py renders the markdown without these two lines
         with (folder / "rapport.md").open("a", encoding="utf-8") as md:
             md.write(f"\n## Script\n\n- Mots : {script_stats['script_words']}\n"
-                     f"- Durée estimée : {script_stats['script_minutes']} min\n")
+                     f"- Durée estimée : {script_stats['script_minutes']} min\n"
+                     f"- Textes complets utilisés : {script_stats['fulltext_articles']} article(s), "
+                     f"{script_stats['fulltext_chars']} caractères\n")
     (folder / "edition.json").write_text(json.dumps(edition, ensure_ascii=False, indent=1), encoding="utf-8")
     return edition
 
