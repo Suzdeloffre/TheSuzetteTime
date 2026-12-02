@@ -62,9 +62,10 @@ gcloud run deploy suzette-api --image "$IMAGE" --region "$REGION" \
 # --allow-unauthenticated : l'accès Google est ouvert, c'est le jeton Bearer de l'API qui protège les données.
 
 echo "== 6. Job Cloud Run : la génération de l'édition"
+# 4 Go : pic de mémoire mesuré à 2,3 Go (embeddings et voix) ; 2 Go provoquait un arrêt (signal 9).
 gcloud run jobs deploy suzette-generation --image "$IMAGE" --region "$REGION" \
   --command=python --args=-m,suzette.generate,--date,today \
-  --memory=2Gi --cpu=1 --task-timeout=20m --max-retries=1 \
+  --memory=4Gi --cpu=1 --task-timeout=20m --max-retries=1 \
   --set-env-vars="SUZETTE_STOCKAGE=gs://${COMPARTIMENT}" \
   --set-secrets="GEMINI_API_KEY=GEMINI_API_KEY:latest"
 
