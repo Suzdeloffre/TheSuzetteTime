@@ -1,0 +1,92 @@
+# The Suzette Time — sources RSS vérifiées le 2026-12-02 (réponse OK, article récent)
+# weight : priorité du thème (0 à 1), à régler dans l'application. paywall : articles souvent payants.
+themes:
+  voyage: {weight: 1.0, feeds: [
+    {name: Le Figaro Voyages, url: "https://www.lefigaro.fr/rss/figaro_voyages.xml", lang: fr},
+    {name: Le Monde M Voyage, url: "https://www.lemonde.fr/m-voyage/rss_full.xml", lang: fr},
+    {name: Air Journal, url: "https://www.air-journal.fr/feed/", lang: fr},
+    {name: TourMaG, url: "https://www.tourmag.com/xml/syndication.rss", lang: fr},
+    {name: 20 Minutes Voyage, url: "https://www.20minutes.fr/feeds/rss-voyage.xml", lang: fr},
+    {name: Condé Nast Traveler, url: "https://www.cntraveler.com/feed/rss", lang: en},
+    {name: Atlas Obscura, url: "https://www.atlasobscura.com/feeds/latest", lang: en},
+    {name: The Guardian Travel, url: "https://www.theguardian.com/travel/rss", lang: en},
+    {name: BBC Travel, url: "https://www.bbc.com/travel/feed.rss", lang: en}]}
+  region_bfc: {weight: 0.8, feeds: [
+    {name: France 3 BFC, url: "https://france3-regions.franceinfo.fr/bourgogne-franche-comte/rss", lang: fr},
+    {name: L'Est Républicain Besançon, url: "https://www.estrepublicain.fr/edition-besancon/rss", lang: fr, paywall: true},
+    {name: macommune.info, url: "https://www.macommune.info/feed/", lang: fr},
+    {name: Le Bien Public, url: "https://www.bienpublic.com/rss", lang: fr, paywall: true},
+    {name: Le Trois, url: "https://www.letrois.info/feed/", lang: fr}]}
+  france: {weight: 0.7, feeds: [
+    {name: franceinfo, url: "https://www.francetvinfo.fr/titres.rss", lang: fr},
+    {name: Le Monde à la une, url: "https://www.lemonde.fr/rss/une.xml", lang: fr, paywall: true}]}
+  international_geo: {weight: 0.6, feeds: [
+    {name: Courrier international, url: "https://www.courrierinternational.com/feed/all/rss.xml", lang: fr, paywall: true},
+    {name: Le Grand Continent, url: "https://legrandcontinent.eu/fr/feed/", lang: fr, paywall: true},
+    {name: Le Monde diplomatique, url: "https://www.monde-diplomatique.fr/rss", lang: fr, paywall: true},
+    {name: Diploweb, url: "https://www.diploweb.com/spip.php?page=backend", lang: fr},
+    {name: The Conversation International, url: "https://theconversation.com/fr/international/articles.atom", lang: fr}]}
+  sciences_nature: {weight: 0.6, feeds: [
+    {name: Nature, url: "https://www.nature.com/nature.rss", lang: en}]}
+  f1: {weight: 0.5, feeds: [
+    {name: Motorsport.com F1, url: "https://fr.motorsport.com/rss/f1/news/", lang: fr},
+    {name: Nextgen-Auto, url: "https://www.nextgen-auto.com/spip.php?page=backend", lang: fr},
+    {name: F1i, url: "https://f1i.autojournal.fr/feed", lang: fr},
+    {name: Formula 1, url: "https://www.formula1.com/en/latest/all.xml", lang: en}]}
+  moto: {weight: 0.5, feeds: [
+    {name: Motorsport.com MotoGP, url: "https://fr.motorsport.com/rss/motogp/news/", lang: fr},
+    {name: Le Repaire des Motards, url: "https://www.lerepairedesmotards.com/rss/actu.xml", lang: fr}]}
+  mecanique: {weight: 0.4, feeds: [
+    {name: Motor1 France, url: "https://fr.motor1.com/rss/news/all/", lang: fr},
+    {name: Auto Plus, url: "https://www.autoplus.fr/feed", lang: fr},
+    {name: AutoHebdo, url: "https://www.autohebdo.fr/feed", lang: fr},
+    {name: Hackaday, url: "https://hackaday.com/blog/feed/", lang: en}]}
+  informatique: {weight: 0.5, feeds: [
+    {name: Next, url: "https://next.ink/feed/", lang: fr},
+    {name: Numerama, url: "https://www.numerama.com/feed/", lang: fr},
+    {name: Korben, url: "https://korben.info/feed", lang: fr},
+    {name: 01net, url: "https://www.01net.com/feed/", lang: fr},
+    {name: Ars Technica, url: "https://feeds.arstechnica.com/arstechnica/index", lang: en},
+    {name: Hacker News, url: "https://hnrss.org/frontpage", lang: en}]}
+  innovation: {weight: 0.5, feeds: [
+    {name: Maddyness, url: "https://www.maddyness.com/feed/", lang: fr},
+    {name: FrenchWeb, url: "https://www.frenchweb.fr/feed", lang: fr},
+    {name: MIT Technology Review, url: "https://www.technologyreview.com/feed", lang: en},
+    {name: Wired, url: "https://www.wired.com/feed/rss", lang: en}]}
+  economie_alternative: {weight: 0.5, feeds: [
+    {name: Alternatives économiques, url: "https://www.alternatives-economiques.fr/rss.xml", lang: fr, paywall: true},
+    {name: Basta!, url: "https://basta.media/spip.php?page=backend", lang: fr},
+    {name: The Conversation Économie, url: "https://theconversation.com/fr/economie/articles.atom", lang: fr},
+    {name: Le Monde Économie, url: "https://www.lemonde.fr/economie/rss_full.xml", lang: fr, paywall: true}]}
+  psychologie: {weight: 0.5, feeds: [
+    {name: Cerveau & Psycho, url: "https://www.cerveauetpsycho.fr/rss", lang: fr, paywall: true},
+    {name: Psychologies, url: "https://www.psychologies.com/rss", lang: fr},
+    {name: PsyPost, url: "https://www.psypost.org/feed/", lang: en}]}
+  luxe: {weight: 0.5, feeds: [
+    {name: Journal du Luxe, url: "https://www.journalduluxe.fr/rss", lang: fr},
+    {name: Luxus+, url: "https://luxus-plus.com/feed/", lang: fr},
+    {name: Robb Report, url: "https://robbreport.com/feed", lang: en},
+    {name: Luxury Daily, url: "https://www.luxurydaily.com/feed/", lang: en}]}
+  hotellerie_luxe: {weight: 0.6, feeds: [
+    {name: Hospitality ON, url: "https://www.hospitality-on.com/rss.xml", lang: fr},
+    {name: Hotel Designs, url: "https://www.hoteldesigns.net/feed/", lang: en},
+    {name: Hospitality Net, url: "https://www.hospitalitynet.org/rss/news.xml", lang: en},
+    {name: Skift, url: "https://skift.com/feed/", lang: en, paywall: true}]}
+  mode: {weight: 0.4, feeds: [
+    {name: Vogue France, url: "https://www.vogue.fr/feed/rss", lang: fr},
+    {name: Fashionista, url: "https://www.fashionista.com/.rss/full/", lang: en},
+    {name: The Business of Fashion, url: "https://www.businessoffashion.com/arc/outboundfeeds/rss/", lang: en, paywall: true},
+    {name: WWD, url: "https://wwd.com/feed/", lang: en, paywall: true}]}
+  couture_crochet_broderie: {weight: 0.4, feeds: [
+    {name: Modes et Travaux, url: "https://www.modesettravaux.fr/feed", lang: fr},
+    {name: Threads Magazine, url: "https://www.threadsmagazine.com/feed", lang: en},
+    {name: SewCanShe, url: "https://www.sewcanshe.com/feed", lang: en},
+    {name: Moogly, url: "https://www.mooglyblog.com/feed/", lang: en},
+    {name: Petals to Picots, url: "https://www.petalstopicots.com/feed/", lang: en},
+    {name: Needle'n Thread, url: "https://www.needlenthread.com/feed", lang: en}]}
+  art: {weight: 0.5, feeds: [
+    {name: Connaissance des Arts, url: "https://www.connaissancedesarts.com/feed/", lang: fr},
+    {name: Beaux Arts, url: "https://www.beauxarts.com/feed", lang: fr},
+    {name: The Art Newspaper, url: "https://www.theartnewspaper.com/rss.xml", lang: en},
+    {name: Hyperallergic, url: "https://hyperallergic.com/rss", lang: en},
+    {name: Artnet News, url: "https://news.artnet.com/feed", lang: en}]}

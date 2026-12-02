@@ -1,0 +1,22 @@
+# Secrets : jamais dans le dépôt
+.env
+*.env
+local.properties
+*.jks
+keystore.properties
+serveur/config/naissance.yaml
+serveur/config/*secret*
+*-firebase-adminsdk-*.json
+google-services.json
+# Build et caches
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/.kotlin/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+serveur/sortie/
+serveur/modeles/

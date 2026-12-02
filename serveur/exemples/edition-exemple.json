@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "generated_at": "2026-12-03T04:12:00+01:00",
+  "fallback": false,
+  "articles": [
+    {"id": "a1", "title": "Un train de nuit relie Paris à Berlin", "excerpt": "La ligne rouvre trois fois par semaine.", "source": "Le Figaro Voyages", "theme": "voyage", "url": "https://example.org/a1", "lang": "fr", "published_at": "2026-12-02T18:00:00+01:00", "paywall": false, "score": 0.82, "also_covered_by": ["Air Journal"]},
+    {"id": "a2", "title": "Besançon : la Citadelle prépare sa saison", "excerpt": "Nouvelles expositions au printemps.", "source": "macommune.info", "theme": "region_bfc", "url": "https://example.org/a2", "lang": "fr", "published_at": "2026-12-02T10:00:00+01:00", "paywall": false, "score": 0.74, "also_covered_by": []},
+    {"id": "a3", "title": "Coral reefs recover faster than expected", "excerpt": "A long-term study across the Pacific.", "source": "Nature", "theme": "sciences_nature", "url": "https://example.org/a3", "lang": "en", "published_at": "2026-12-01T16:00:00Z", "paywall": false, "score": 0.69, "also_covered_by": []}
+  ],
+  "weather": {"place": "Besançon", "summary_fr": "Ciel couvert, averses l'après-midi", "t_min": 2.0, "t_max": 8.5, "precip_mm": 3.2, "weather_code": 61},
+  "horoscope": {"western": "La Lune en Taureau adoucit votre Vénus natale…", "chinese": "Jour Jia-Zi, Rat de bois…", "disclaimer": "Divertissement, rédigé par l'IA"},
+  "radio": {"segments": [
+    {"id": "intro", "title": "Générique", "audio": "audio/intro.mp3", "duration_s": 20.0, "subtitles": [{"start_s": 0.0, "end_s": 6.0, "text": "Mesdames et messieurs, ici The Suzette Time."}]},
+    {"id": "meteo", "title": "La météo", "audio": "audio/meteo.mp3", "duration_s": 45.0, "subtitles": []},
+    {"id": "actualites", "title": "Les nouvelles", "audio": "audio/actualites.mp3", "duration_s": 300.0, "subtitles": []},
+    {"id": "horoscope", "title": "Les astres", "audio": "audio/horoscope.mp3", "duration_s": 60.0, "subtitles": []},
+    {"id": "cloture", "title": "Clôture", "audio": "audio/cloture.mp3", "duration_s": 15.0, "subtitles": []}
+  ]},
+  "report": {"json": "rapport.json", "markdown": "rapport.md"},
+  "alerts": []
+}
