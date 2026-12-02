@@ -29,7 +29,14 @@ object RadioPlaylist {
             when (id) {
                 "agenda" -> RadioItem(id, "L'agenda", null, LocalSpeechText.agenda(events, zone))
                 "taches" -> RadioItem(id, "Les tâches", null, LocalSpeechText.tasks(tasks))
-                else -> remote[id]?.let { RadioItem(id, it.title, DemoEdition.audioUri(it.audio), null) }
+                else -> remote[id]?.let { seg ->
+                    if (seg.audio.isNotBlank()) RadioItem(id, seg.title, DemoEdition.audioUri(seg.audio), null)
+                    else {
+                        // Contract: empty audio means the server's synthesis failed; read the subtitles with the phone's voice.
+                        val text = seg.subtitles.joinToString(" ") { it.text }.trim()
+                        if (text.isEmpty()) null else RadioItem(id, seg.title, null, text)
+                    }
+                }
             }
         }
     }

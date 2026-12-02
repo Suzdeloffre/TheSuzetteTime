@@ -1,56 +1,173 @@
 package com.example.thesuzettetime.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.thesuzettetime.edition.Article
 import com.example.thesuzettetime.edition.Edition
+import com.example.thesuzettetime.edition.Horoscope
+import com.example.thesuzettetime.edition.Weather
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-/** The front page: up to [maxArticles] articles (title, excerpt, source, theme) and the horoscope box. */
+/** Old-style French date: "Jeudi 3 décembre 2026". Unparsable values are returned as they are. */
+fun journalDate(iso: String): String = runCatching {
+    DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH).format(LocalDate.parse(iso))
+        .replaceFirstChar { it.uppercase() }
+}.getOrDefault(iso)
+
+/** Paper-like background: aged paper with darker edges. */
+private fun Modifier.agedPaper(): Modifier = this.background(Steampunk.Paper).drawBehind {
+    drawRect(
+        Brush.verticalGradient(listOf(Steampunk.AgedPaper.copy(alpha = 0.55f), Steampunk.Paper.copy(alpha = 0f), Steampunk.AgedPaper.copy(alpha = 0.45f))),
+        size = Size(size.width, size.height),
+    )
+    drawRect(Steampunk.DeepBrass.copy(alpha = 0.10f), topLeft = Offset(0f, 0f), size = Size(6f, size.height))
+}
+
+/**
+ * The front page, as a steampunk paper: masthead, old-style date, rubrics, ruled columns
+ * (two columns from 600 dp wide), weather box and horoscope box (entertainment notice).
+ * All sizes are in dp/sp and nothing has a fixed height, so it follows the system text size (A-49).
+ */
 @Composable
-fun JournalScreen(edition: Edition, maxArticles: Int = 6, modifier: Modifier = Modifier) {
+fun JournalScreen(
+    edition: Edition,
+    maxArticles: Int = 6,
+    modifier: Modifier = Modifier,
+    onArticleClick: (Article) -> Unit = {},
+) {
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val articles = edition.articles.take(maxArticles)
     LazyColumn(
-        modifier = modifier.fillMaxWidth().testTag("journal"),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        modifier = modifier.fillMaxWidth().agedPaper().testTag("journal"),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text("The Suzette Time", style = MaterialTheme.typography.headlineLarge)
-            Text(edition.date, style = MaterialTheme.typography.labelMedium)
-            HorizontalDivider(Modifier.padding(top = 8.dp), color = Steampunk.Brass, thickness = 2.dp)
-        }
-        items(edition.articles.take(maxArticles), key = { it.id }) { a ->
-            Column(Modifier.fillMaxWidth()) {
-                Text(a.theme.replace('_', ' ').uppercase(), style = MaterialTheme.typography.labelMedium, color = Steampunk.Copper)
-                Text(a.title, style = MaterialTheme.typography.titleLarge)
-                Text(a.excerpt, style = MaterialTheme.typography.bodyLarge)
-                Text(a.source, style = MaterialTheme.typography.labelMedium)
-                HorizontalDivider(Modifier.padding(top = 8.dp), color = Steampunk.Brass.copy(alpha = 0.5f))
+        item { Masthead(edition.date) }
+        articles.firstOrNull()?.let { lead -> item(key = lead.id) { ArticleBlock(lead, true, onArticleClick) } }
+        val rest = articles.drop(1)
+        if (wide) {
+            items2(rest.chunked(2)) { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEachIndexed { i, a ->
+                        if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Steampunk.Brass))
+                        Box(Modifier.weight(1f)) { ArticleBlock(a, false, onArticleClick) }
+                    }
+                    if (row.size == 1) Box(Modifier.weight(1f))
+                }
             }
+        } else {
+            items2(rest) { a -> ArticleBlock(a, false, onArticleClick) }
         }
-        edition.horoscope?.let { h ->
+        if (edition.weather != null || edition.horoscope != null) {
             item {
-                OutlinedCard(border = BorderStroke(2.dp, Steampunk.Brass)) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Horoscope", style = MaterialTheme.typography.titleMedium)
-                        if (h.western.isNotBlank()) Text(h.western, style = MaterialTheme.typography.bodyMedium)
-                        if (h.chinese.isNotBlank()) Text(h.chinese, style = MaterialTheme.typography.bodyMedium)
-                        Text(h.disclaimer, style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic)
+                if (wide) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        edition.weather?.let { Box(Modifier.weight(1f)) { WeatherBox(it) } }
+                        edition.horoscope?.let { Box(Modifier.weight(1f)) { HoroscopeBox(it) } }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        edition.weather?.let { WeatherBox(it) }
+                        edition.horoscope?.let { HoroscopeBox(it) }
                     }
                 }
             }
+        }
+    }
+}
+
+private fun <T> LazyListScope.items2(list: List<T>, content: @Composable (T) -> Unit) {
+    items(list.size) { content(list[it]) }
+}
+
+@Composable
+private fun Masthead(date: String) {
+    Column(Modifier.fillMaxWidth().testTag("masthead")) {
+        HorizontalDivider(color = Steampunk.Ink, thickness = 3.dp)
+        Text(
+            "The Suzette Time", Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
+        )
+        HorizontalDivider(color = Steampunk.Ink, thickness = 1.dp)
+        Text(
+            "${journalDate(date)}  ·  Édition du matin", Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, fontStyle = FontStyle.Italic,
+        )
+        HorizontalDivider(color = Steampunk.Brass, thickness = 2.dp)
+    }
+}
+
+@Composable
+private fun ArticleBlock(a: Article, lead: Boolean, onClick: (Article) -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable { onClick(a) }.testTag("article_${a.id}")) {
+        Text(a.theme.replace('_', ' ').uppercase(), style = MaterialTheme.typography.labelMedium, color = Steampunk.Copper)
+        Text(a.title, style = if (lead) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
+        Text(a.excerpt, style = MaterialTheme.typography.bodyLarge)
+        Text(a.source + if (a.paywall) " · payant" else "", style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic)
+        HorizontalDivider(Modifier.padding(top = 8.dp), color = Steampunk.Brass.copy(alpha = 0.6f))
+    }
+}
+
+@Composable
+private fun Box2(content: @Composable () -> Unit) = Box(Modifier.border(BorderStroke(2.dp, Steampunk.Brass)).padding(12.dp)) { content() }
+
+@Composable
+private fun WeatherBox(w: Weather) {
+    Box2 {
+        Column(Modifier.fillMaxWidth().testTag("weather_box")) {
+            Text("Météo · ${w.place}", style = MaterialTheme.typography.titleMedium)
+            Text(w.summaryFr, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "De %.0f° à %.0f°".format(Locale.FRENCH, w.tMin, w.tMax) +
+                    if (w.precipMm > 0) ", pluie %.1f mm".format(Locale.FRENCH, w.precipMm) else "",
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HoroscopeBox(h: Horoscope) {
+    Box2 {
+        Column(Modifier.fillMaxWidth().testTag("horoscope_box")) {
+            Text("Horoscope", style = MaterialTheme.typography.titleMedium)
+            if (h.western.isNotBlank()) Text(h.western, style = MaterialTheme.typography.bodyMedium)
+            if (h.chinese.isNotBlank()) Text(h.chinese, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                h.disclaimer.ifBlank { "Divertissement, rédigé par l'IA" },
+                style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic,
+            )
         }
     }
 }
