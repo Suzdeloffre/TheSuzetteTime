@@ -123,3 +123,27 @@ def test_non_transient_error_is_not_retried(monkeypatch):
     with pytest.raises(LLMError):
         llm.ask_json("x")
     assert llm.attempts == 1 and llm.calls == 0
+
+
+def test_answer_with_trailing_text_is_still_read():
+    """Regression (server run 2026-12-03): 'Extra data' after the JSON made the whole script unusable."""
+    from suzette.llm import parse_json_answer
+    assert parse_json_answer('{"script": {"intro": "Bonjour"}}\n{"note": "fin"}') == {"script": {"intro": "Bonjour"}}
+    assert parse_json_answer('```json\n{"a": 1}\n```') == {"a": 1}
+    assert parse_json_answer('Voici : {"a": 1} merci') == {"a": 1}
+
+
+def test_deadline_exceeded_is_retried(monkeypatch):
+    """Regression (server run 2026-12-03): 504 DEADLINE_EXCEEDED was not retried."""
+    llm = GeminiLLM("main", max_calls=3, api_key="fake", fallback_model="lite")
+    llm.retry_delay_s = 0
+    answers = iter([RuntimeError("504 DEADLINE_EXCEEDED"), '{"ok": 1}'])
+
+    def fake_generate(prompt, model=None):
+        a = next(answers)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(llm, "_generate", fake_generate)
+    assert llm.ask_json("x") == {"ok": 1} and llm.attempts == 2

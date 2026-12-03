@@ -24,8 +24,13 @@ class LLM(Protocol):
 def parse_json_answer(text: str) -> dict:
     text = text.strip()
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    start = text.find("{")
+    if start < 0:
+        raise LLMError("Réponse IA illisible : aucun objet JSON")
     try:
-        data = json.loads(text)
+        # raw_decode keeps the first complete object and ignores trailing text
+        # (Gemini sometimes appends a second object or a comment after the JSON).
+        data, _ = json.JSONDecoder().raw_decode(text[start:])
     except ValueError as exc:
         raise LLMError(f"Réponse IA illisible : {exc}") from exc
     if not isinstance(data, dict):
@@ -74,7 +79,7 @@ class GeminiLLM:
                 self.calls += 1
                 break
             except Exception as exc:  # noqa: BLE001
-                transient = "503" in str(exc) or "429" in str(exc) or "UNAVAILABLE" in str(exc)
+                transient = any(code in str(exc) for code in ("503", "429", "504", "UNAVAILABLE", "DEADLINE_EXCEEDED"))
                 if transient and attempt < len(plan) and self.attempts < 4 * self.max_calls:
                     continue
                 raise LLMError(f"Appel Gemini en échec ({type(exc).__name__}: {str(exc)[:120]})") from exc
