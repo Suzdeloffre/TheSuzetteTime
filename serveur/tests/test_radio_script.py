@@ -147,3 +147,13 @@ def test_deadline_exceeded_is_retried(monkeypatch):
 
     monkeypatch.setattr(llm, "_generate", fake_generate)
     assert llm.ask_json("x") == {"ok": 1} and llm.attempts == 2
+
+
+def test_prompt_asks_for_english_tags():
+    prompt = scr.script_prompt(DAY, [make_article("Titre un")], WEATHER, None)
+    assert "<en>" in prompt and "</en>" in prompt and "PRONONCIATION" in prompt
+    assert "jamais dans les champs" in prompt  # horoscope texts stay untagged
+
+
+def test_word_count_ignores_tags():
+    assert scr.word_count({"a": "Selon <en>Nature</en> aujourd'hui"}) == 3

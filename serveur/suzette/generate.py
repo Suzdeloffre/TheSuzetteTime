@@ -179,7 +179,9 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
                 ht = answer.get("horoscope")
                 if facts and isinstance(ht, dict) and isinstance(ht.get("western"), str) \
                         and isinstance(ht.get("chinese"), str):
-                    horo_texts = {"western": ht["western"], "chinese": ht["chinese"]}
+                    # Shown as text in the edition: language tags must never leak there.
+                    horo_texts = {"western": vox.strip_tags(ht["western"]).strip(),
+                                  "chinese": vox.strip_tags(ht["chinese"]).strip()}
             except (LLMError, ValueError, AttributeError) as exc:
                 alerts.append(f"Script IA indisponible, script modèle utilisé : {exc}")
         else:
