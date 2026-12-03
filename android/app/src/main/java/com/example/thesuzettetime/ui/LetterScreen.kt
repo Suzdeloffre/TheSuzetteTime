@@ -104,14 +104,21 @@ private fun Envelope(onSealTouched: () -> Unit) {
 
 @Composable
 fun RadioBar(state: RadioUiState, onToggle: () -> Unit, onNext: () -> Unit, onSpeed: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Steampunk.Ink).padding(8.dp).testTag("radio_bar"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(state.title ?: "Radio", color = Steampunk.Paper, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Button(onClick = onToggle) { Text(if (state.playing) "Pause" else "Reprendre") }
-        Button(onClick = onNext) { Text("Suivante") }
-        OutlinedButton(onClick = onSpeed) { Text("x${state.speed}") }
+    // Title on its own line: next to three buttons it was squeezed to a few letters per line on a phone.
+    Column(Modifier.fillMaxWidth().background(Steampunk.Ink).padding(8.dp).testTag("radio_bar")) {
+        Text(
+            state.title ?: "Radio", color = Steampunk.Paper, style = MaterialTheme.typography.titleMedium,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = onToggle, modifier = Modifier.weight(1f)) { Text(if (state.playing) "Pause" else "Reprendre") }
+            Button(onClick = onNext, modifier = Modifier.weight(1f)) { Text("Suivante") }
+            OutlinedButton(onClick = onSpeed) { Text("x${state.speed}") }
+        }
     }
 }
