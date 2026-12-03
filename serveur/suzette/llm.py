@@ -18,7 +18,7 @@ class LLM(Protocol):
     @property
     def available(self) -> bool: ...
 
-    def ask_json(self, prompt: str) -> dict: ...
+    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None) -> dict: ...
 
 
 def parse_json_answer(text: str) -> dict:
@@ -38,6 +38,19 @@ def parse_json_answer(text: str) -> dict:
     return data
 
 
+# Reasoning effort -> Gemini 3 ``thinking_level`` and Gemini 2.5 ``thinking_budget`` (tokens; 0 = no reasoning)
+THINKING_LEVELS = {"off": "MINIMAL", "minimal": "MINIMAL", "low": "LOW", "medium": "MEDIUM", "high": "HIGH"}
+THINKING_BUDGETS = {"off": 0, "minimal": 128, "low": 1024, "medium": 4096, "high": 8192}
+
+
+def thinking_variants(effort: str | None, types) -> list:
+    """ThinkingConfig candidates, most likely first; the last one (None) means "leave the model default"."""
+    if not effort or effort not in THINKING_LEVELS:
+        return [None]
+    return [("level", types.ThinkingConfig(thinking_level=THINKING_LEVELS[effort])),
+            ("budget", types.ThinkingConfig(thinking_budget=THINKING_BUDGETS[effort])), None]
+
+
 class GeminiLLM:
     def __init__(self, model: str, max_calls: int = 3, api_key: str | None = None,
                  fallback_model: str | None = None):
@@ -46,6 +59,10 @@ class GeminiLLM:
         self.max_calls = max_calls
         self.calls = 0  # successful calls only (the free-tier budget)
         self.attempts = 0  # every request sent, capped at four times the budget
+        self.usage: list[dict] = []  # one entry per successful call: step, model, tokens, duration
+        self._thinking: str | None = None  # effort of the call in progress (read by _generate)
+        self._step = ""
+        self._thinking_mode = 0  # index of the thinking variant the model accepted
         self.retry_delay_s = 10.0  # waits of 10 s, 30 s, 90 s between attempts
         self._key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
 
@@ -57,12 +74,47 @@ class GeminiLLM:
         from google import genai
         from google.genai import types
         client = genai.Client(api_key=self._key, http_options=types.HttpOptions(timeout=90_000, api_version="v1beta"))
-        resp = client.models.generate_content(
-            model=model or self.model, contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.7))
-        return resp.text or ""
+        variants = thinking_variants(self._thinking, types)
+        start = min(self._thinking_mode, len(variants) - 1)
+        for n in range(start, len(variants)):
+            variant = variants[n]
+            kwargs = {"thinking_config": variant[1]} if variant else {}
+            try:
+                t0 = time.monotonic()
+                resp = client.models.generate_content(
+                    model=model or self.model, contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.7,
+                                                       **kwargs))
+            except Exception as exc:  # noqa: BLE001
+                # A model that refuses the reasoning parameter (400) is called again with the next variant, never fails.
+                if "thinking" in str(exc).lower() and n + 1 < len(variants) and not _is_transient(exc):
+                    continue
+                raise
+            self._thinking_mode = n
+            self._record_usage(resp, model or self.model, variant[0] if variant else "default",
+                               time.monotonic() - t0)
+            return resp.text or ""
+        raise LLMError("Aucune variante de réflexion acceptée")  # unreachable: the last variant has no parameter
 
-    def ask_json(self, prompt: str) -> dict:
+    def _record_usage(self, resp, model: str, thinking_mode: str, seconds: float) -> None:
+        u = getattr(resp, "usage_metadata", None)
+
+        def tokens(*names):
+            for name in names:
+                value = getattr(u, name, None)
+                if isinstance(value, int):
+                    return value
+            return 0
+
+        self.usage.append({
+            "step": self._step, "model": model, "thinking": self._thinking or "default", "thinking_param": thinking_mode,
+            "prompt_tokens": tokens("prompt_token_count"),
+            "output_tokens": tokens("candidates_token_count", "response_token_count"),
+            "thoughts_tokens": tokens("thoughts_token_count"), "total_tokens": tokens("total_token_count"),
+            "duration_s": round(seconds, 1)})
+
+    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None) -> dict:
+        self._step, self._thinking = step, thinking
         if not self._key:
             raise LLMError("Clé GEMINI_API_KEY absente : script modèle sans IA")
         if self.calls >= self.max_calls:
@@ -79,17 +131,22 @@ class GeminiLLM:
                 self.calls += 1
                 break
             except Exception as exc:  # noqa: BLE001
-                transient = any(code in str(exc) for code in ("503", "429", "504", "UNAVAILABLE", "DEADLINE_EXCEEDED"))
+                transient = _is_transient(exc)
                 if transient and attempt < len(plan) and self.attempts < 4 * self.max_calls:
                     continue
                 raise LLMError(f"Appel Gemini en échec ({type(exc).__name__}: {str(exc)[:120]})") from exc
         return parse_json_answer(text)
 
 
+def _is_transient(exc: Exception) -> bool:
+    return any(code in str(exc) for code in ("503", "429", "504", "UNAVAILABLE", "DEADLINE_EXCEEDED"))
+
+
 class NoLLM:
     """Used when no key is configured."""
     calls = 0
     available = False
+    usage: list = []
 
-    def ask_json(self, prompt: str) -> dict:
+    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None) -> dict:
         raise LLMError("Clé GEMINI_API_KEY absente : script modèle sans IA")

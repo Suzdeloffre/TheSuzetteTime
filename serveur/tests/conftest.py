@@ -58,7 +58,7 @@ class FakeLLM:
     def available(self):
         return self.calls < self.cap
 
-    def ask_json(self, prompt):
+    def ask_json(self, prompt, step="", thinking=None):
         self.calls += 1
         self.prompts.append(prompt)
         if self.fail:

@@ -42,7 +42,7 @@ def _entry_date(entry) -> datetime | None:
 def window_for(theme: str, settings: Settings) -> timedelta:
     if theme in settings.deep_themes:
         return timedelta(days=settings.deep_window_days)
-    return timedelta(hours=settings.news_window_hours)
+    return timedelta(days=settings.news_window_days)
 
 
 def parse_feed(content: bytes, feed: Feed, settings: Settings, now: datetime) -> tuple[list[Article], int, int]:

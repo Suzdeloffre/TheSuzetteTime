@@ -1,0 +1,3 @@
+# Voix hors ligne (téléchargée par scripts/fetch_voice.sh)
+app/libs/
+app/src/main/assets/voice/

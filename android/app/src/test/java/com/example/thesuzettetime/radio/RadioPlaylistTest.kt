@@ -37,4 +37,16 @@ class RadioPlaylistTest {
         assertTrue(items.getValue("agenda").localText!!.isNotBlank())
         assertTrue(items.getValue("taches").localText!!.isNotBlank())
     }
+
+    @Test fun A73_insertPositionIsPureAndKeepsBroadcastOrder() {
+        val q = listOf("intro", "meteo", "actualites", "horoscope", "cloture")
+        assertEquals(3, RadioPlaylist.insertPosition(q, 0, "agenda"))
+        assertEquals(3, RadioPlaylist.insertPosition(q, 2, "agenda"))
+        // playback already went past the place: right after the current section
+        assertEquals(4, RadioPlaylist.insertPosition(q, 3, "agenda"))
+        assertEquals(5, RadioPlaylist.insertPosition(q, 4, "agenda"))
+        // tasks come after an agenda already inserted
+        assertEquals(4, RadioPlaylist.insertPosition(listOf("intro", "meteo", "actualites", "agenda", "horoscope", "cloture"), 0, "taches"))
+        assertEquals(0, RadioPlaylist.insertPosition(emptyList(), 0, "agenda"))
+    }
 }

@@ -120,7 +120,7 @@ Les exigences ci-dessous reprennent ton texte et les décisions validées.
 
 Le moteur retient chaque jour 6 articles par défaut (réglable de 5 à 10) en quatre temps : collecter, filtrer, noter, composer. Il tourne la nuit sur le serveur.
 
-1. **Collecte** : flux (RSS ou API) des sources actives : dernières 24 heures pour l'actualité, 30 jours pour les centres d'intérêt hors actualité (articles scientifiques et culturels). La liste vérifiée des sources est dans `docs/sources.md` (voir « Sources »).
+1. **Collecte** : flux (RSS ou API) des sources actives : articles des 5 derniers jours pour l'actualité, des 15 derniers jours pour les centres d'intérêt hors actualité (articles scientifiques et culturels) ; les articles déjà diffusés (même adresse, ou sujet très proche) sont écartés. La liste vérifiée des sources est dans `docs/sources.md` (voir « Sources »).
 2. **Filtrage** : liste noire, doublons (un même événement couvert par plusieurs sources = un seul article, les autres sources notées en complément).
 3. **Notation** : chaque article reçoit un score pondéré (formule ci-dessous). Un premier tri automatique réduit les candidats ; l'IA fait le tri final et note l'importance G(a).
 4. **Composition** : sélection de proche en proche du meilleur score, avec pénalité de redondance. Rotation non stricte : pas de quota strict par thème, seulement au plus 2 articles du même thème.
@@ -135,13 +135,13 @@ S(a) = w_i \, I(a) + w_n \, N(a) + w_g \, G(a) + w_f \, F(a) + w_r \, R(s_a) + w
 | --- | --- | --- |
 | I(a) | Pertinence par rapport à tes centres d'intérêt et leur priorité (0 à 1) | 0,25 |
 | N(a) | Valeur de nouveauté (0 à 1) : information absente des éditions des 7 derniers jours, mesurée par la similarité avec les articles déjà retenus. La nouveauté de l'information pèse le plus. | 0,25 |
-| G(a) | Importance de l'actualité : couverture par plusieurs sources, jugement de l'IA (0 à 1) | 0,20 |
-| F(a) | Fraîcheur (0 à 1) : fenêtre de 24 heures pour l'actualité, 30 jours pour les centres d'intérêt hors actualité | 0,10 |
+| G(a) | Importance : nombre de titres similaires (toutes sources, tous jours de la fenêtre : 1 titre 0,2 … 5 ou plus 1,0), en moyenne avec le jugement de l'IA (0 à 1) ; même règle pour les centres d'intérêt | 0,20 |
+| F(a) | Fraîcheur (0 à 1), graduelle : 1 jusqu'à 24 heures puis décroissance douce jusqu'à 0 à 5 jours pour l'actualité ; 1 jusqu'à 2 jours puis 0 à 15 jours pour les centres d'intérêt | 0,10 |
 | R(s) | Fiabilité de la source, note que tu règles (0 à 1) | 0,10 |
 | T(θ) | Bonus de rotation du thème θ : il croît avec le nombre de jours depuis sa dernière apparition, avec un plafond (0 à 1) | 0,10 |
 | D(a, C) | Redondance avec les articles déjà retenus C (0 à 1), soustraite | 0,10 |
 
-Ces poids de départ sont arbitraires : ils servent de base à calibrer avec les rapports. Pour les articles hors actualité, G(a) repose sur le seul jugement de l'IA. La pénalité de redondance s'apparente à la méthode MMR (Carbonell et Goldstein, 1998), référence que je n'ai pas revérifiée ici.
+Ces poids de départ sont arbitraires : ils servent de base à calibrer avec les rapports. Un vieux sujet très couvert peut ainsi battre un sujet frais isolé. La pénalité de redondance s'apparente à la méthode MMR (Carbonell et Goldstein, 1998), référence que je n'ai pas revérifiée ici.
 
 Garde-fous : l'IA ne produit que deux choses, la note d'importance G(a) lors du tri final et le script de la radio. Tout score attribué par l'IA est consigné dans le rapport. Les articles ne sont jamais réécrits.
 

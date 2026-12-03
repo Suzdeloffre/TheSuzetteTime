@@ -103,8 +103,8 @@ def test_radio_reads_ai_horoscope_not_template(feeds_and_fetch, tmp_path):
     from datetime import date
 
     class HoroscopeOutsideScript(FakeLLM):
-        def ask_json(self, prompt):
-            answer = super().ask_json(prompt)
+        def ask_json(self, prompt, step="", thinking=None):
+            answer = super().ask_json(prompt, step, thinking)
             if "script" in answer:
                 answer["script"].pop("horoscope", None)
             return answer
@@ -163,8 +163,8 @@ def test_english_tags_never_reach_the_edition(feeds_and_fetch, tmp_path):
     from datetime import date
 
     class TaggedAnswer(FakeLLM):
-        def ask_json(self, prompt):
-            answer = super().ask_json(prompt)
+        def ask_json(self, prompt, step="", thinking=None):
+            answer = super().ask_json(prompt, step, thinking)
             for k, v in list(answer.get("script", {}).items()):
                 if isinstance(v, str):
                     answer["script"][k] = v + " Selon la revue <en>Nature</en>."

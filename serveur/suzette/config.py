@@ -1,7 +1,7 @@
 """Settings and sources loading."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import replace, asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -22,14 +22,25 @@ class Settings:
     max_per_theme: int = 2
     min_themes: int = 3
     weights: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
-    news_window_hours: int = 24
-    deep_window_days: int = 30
+    # Windows: older articles are dropped at collection. News (themes outside deep_themes) and deep themes.
+    news_window_days: int = 5
+    deep_window_days: int = 15
+    # Freshness F is 1 up to these ages, then falls gradually to 0 at the end of the window
+    news_full_hours: int = 24
+    deep_full_days: int = 2
+    freshness_curve: str = "cosine"  # "cosine" (soft, no kink) or "linear"
+    # Importance G: grows with the number of similar titles (similarity from this value), 5 titles or more = 1
+    importance_sim_threshold: float = 0.7
     deep_themes: list[str] = field(default_factory=lambda: [
         "sciences_nature", "couture_crochet_broderie", "art", "psychologie"])
     novelty_days: int = 7
     novelty_sim_low: float = 0.55
     novelty_sim_high: float = 0.90
     duplicate_threshold: float = 0.80
+    # Similarity from which a free article is "the same subject" as a retained paywalled one (below duplicate_threshold)
+    cross_sim_threshold: float = 0.68
+    # Representative of a subject: the most reliable non-paywalled article (False: the most reliable, paywalled or not)
+    prefer_free_representative: bool = True
     redundancy_sim_low: float = 0.40
     redundancy_sim_high: float = 0.90
     rotation_cap_days: int = 7
@@ -49,6 +60,9 @@ class Settings:
     gemini_model: str = "gemini-flash-latest"
     gemini_fallback_model: str = "gemini-flash-lite-latest"
     max_llm_calls: int = 3
+    # Gemini reasoning effort: off, minimal, low, medium or high (see llm.py)
+    thinking_triage: str = "off"
+    thinking_script: str = "low"
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     voice_model: str = "fr_FR-siwis-medium"
 
@@ -64,6 +78,8 @@ class Feed:
     lang: str
     theme: str
     paywall: bool = False
+    # Reliability of the source (0-1), set in sources.yaml; None = default_reliability.
+    reliability: float | None = None
 
 
 def load_settings(path: Path | None = None) -> Settings:
@@ -89,5 +105,13 @@ def load_sources(path: Path | None = None) -> tuple[list[Feed], dict[str, float]
     for theme, block in data["themes"].items():
         weights[theme] = float(block["weight"])
         for f in block["feeds"]:
-            feeds.append(Feed(f["name"], f["url"], f.get("lang", "fr"), theme, bool(f.get("paywall", False))))
+            rel = f.get("reliability")
+            feeds.append(Feed(f["name"], f["url"], f.get("lang", "fr"), theme, bool(f.get("paywall", False)),
+                              float(rel) if rel is not None else None))
     return feeds, weights
+
+
+def with_feed_reliability(settings: Settings, feeds: list[Feed]) -> Settings:
+    """Reliability from sources.yaml, overridden by ``source_reliability`` in reglages.yaml."""
+    from_feeds = {f.name: f.reliability for f in feeds if f.reliability is not None}
+    return replace(settings, source_reliability={**from_feeds, **settings.source_reliability})

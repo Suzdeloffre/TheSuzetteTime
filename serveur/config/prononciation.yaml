@@ -1,0 +1,15 @@
+# Lexique de prononciation des mots anglais lus par la voix française (passages <en>…</en> du script).
+#
+# Un mot anglais, écrit en minuscules, suivi de ses phonèmes Piper (alphabet phonétique international,
+# tel que la voix française les comprend). Le lexique passe avant le calcul automatique.
+# Majuscules et ponctuation sont ignorées à la recherche : « Guardian, » retrouve « guardian ».
+#
+# Pour corriger un mot mal prononcé, ajoutez une ligne « mot: phonèmes », par exemple :
+#   silverstone: sˈilvœʁstˌɔn
+# Astuce : ˈ marque la syllabe accentuée, ˌ un accent secondaire ; ʁ est le « r » français, ɛ le « è »,
+# ɔ le « o » ouvert, œ le « eu », ɡ le « g » de « gare », ʒ le « j » de « jour », ʃ le « ch » de « chat ».
+# Une ligne vide ou un fichier absent n'empêche pas la génération : les mots sont alors calculés.
+the: zə
+guardian: ɡˈaʁdjan
+silverstone: sˈilvœʁstˌɔn
+time: tˈajm

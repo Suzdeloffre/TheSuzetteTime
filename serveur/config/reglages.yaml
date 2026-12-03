@@ -3,10 +3,17 @@ max_articles: 6          # 5 à 10
 max_per_theme: 2
 min_themes: 3
 weights: {interest: 0.25, novelty: 0.25, importance: 0.20, freshness: 0.10, source: 0.10, rotation: 0.10, redundancy: 0.10}
-news_window_hours: 24
-deep_window_days: 30
-# Thèmes de fond : fenêtre de 30 jours au lieu de 24 h
-deep_themes: [sciences_nature, couture_crochet_broderie, art, psychologie]
+# Fenêtres : les articles plus vieux sont écartés dès la collecte
+news_window_days: 5       # actualités (thèmes hors deep_themes)
+deep_window_days: 15      # centres d'intérêt (deep_themes)
+# Fraîcheur F : 1 jusqu'à ces âges, puis décroissance progressive jusqu'à 0 à la fin de la fenêtre
+news_full_hours: 24
+deep_full_days: 2
+freshness_curve: cosine   # cosine (douce) ou linear
+# Importance G : nombre de titres similaires (similarité >= ce seuil, toutes sources) ; 1 titre 0,2 ... 5 ou plus 1,0
+importance_sim_threshold: 0.7
+# Thèmes de fond : fenêtre de 15 jours au lieu de 5
+deep_themes: [sciences_nature, couture_crochet_broderie, art, psychologie, danse, musique, architecture_design]
 novelty_days: 7
 novelty_sim_low: 0.55     # en dessous : article inédit (N = 1)
 novelty_sim_high: 0.90    # au dessus : déjà couvert (N = 0)

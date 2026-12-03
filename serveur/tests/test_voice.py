@@ -44,53 +44,104 @@ def test_long_audio_is_written_without_crash(tmp_path):
     assert abs(sf.info(tmp_path / "long.ogg").duration - 150) < 0.5
 
 
-class LangSynth:
-    """Fake bilingual voice: French = 200 Hz-ish noise at 22050, English = distinct level at 16000 Hz."""
+class RecSynth:
+    """Fake voice: records the text of each call, 2205 samples of constant level at 22050 Hz."""
 
-    def __init__(self, with_english=True):
-        self.fr, self.en = [], []
-        if with_english:
-            self.synthesize_en = self._en
+    def __init__(self, english=None):
+        self.calls = []
+        if english is not None:
+            self.english = english
 
     def synthesize(self, text):
-        self.fr.append(text)
+        self.calls.append(text)
         return np.full(2205, 0.1, dtype=np.float32), 22050
 
-    def _en(self, text):
-        self.en.append(text)
-        return np.full(1600, 0.1, dtype=np.float32), 16000
+
+def _en(lexicon=None, espeak=None):
+    from suzette.voice import EnglishPhonemes
+    return EnglishPhonemes(lexicon if lexicon is not None else {}, espeak)
 
 
-def test_split_languages():
-    from suzette.voice import split_languages
-    assert split_languages("La revue <en>Nature</en> publie <EN>a study</EN>.") == [
-        ("fr", "La revue"), ("en", "Nature"), ("fr", "publie"), ("en", "a study"), ("fr", ".")]
-    assert split_languages("Bonjour <en>stray") == [("fr", "Bonjour stray")]
-    assert split_languages("Rien d'anglais.") == [("fr", "Rien d'anglais.")]
-
-
-def test_english_passages_use_english_voice_and_resample():
+def test_english_passage_stays_in_the_french_sentence_as_raw_phonemes():
     from suzette.voice import synthesize_text
-    synth = LangSynth()
+    synth = RecSynth(_en({"nature": "nˈɛjtʃœ"}))
+    synthesize_text("Selon <en>Nature</en> aujourd'hui.", synth)
+    assert synth.calls == ["Selon [[ nˈɛjtʃœ ]] aujourd'hui."]
+
+
+def test_punctuation_after_english_block_is_kept_inside_it_and_a_space_follows():
+    """Regression: the punctuation after </en> and the space vanished (words glued, wrong pauses)."""
+    from suzette.voice import piper_text
+    en = _en({"nature": "nˈɛjtʃœ"})
+    assert piper_text("Selon <en>Nature</en>, une étude.", en) == "Selon [[ nˈɛjtʃœ, ]] une étude."
+    assert piper_text("Voir <en>Nature</en>. Fin", en) == "Voir [[ nˈɛjtʃœ. ]] Fin"
+    assert piper_text("La <en>Nature</en>mot", en) == "La [[ nˈɛjtʃœ ]] mot"
+
+
+def test_pause_after_comma_even_after_an_english_block():
+    from suzette.voice import synthesize_text, COMMA_PAUSE_S, SENTENCE_PAUSE_S
+    synth = RecSynth(_en({"nature": "nˈɛjtʃœ"}))
     audio, rate = synthesize_text("Selon <en>Nature</en>, une étude. Fin.", synth)
-    assert synth.en == ["Nature"] and "Nature" not in " ".join(synth.fr)
-    assert rate == 22050 and len(audio) > 2205 * 3  # English chunk resampled (1600 @16k -> 2205 @22.05k)
+    assert synth.calls == ["Selon [[ nˈɛjtʃœ, ]]", "une étude.", "Fin."]
+    assert len(audio) == 3 * 2205 + int(COMMA_PAUSE_S * rate) + int(SENTENCE_PAUSE_S * rate)
 
 
-def test_pauses_between_sentences_and_paragraphs():
-    from suzette.voice import synthesize_text, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S
-    audio, rate = synthesize_text("Une phrase. Deux phrases.", LangSynth(False))
+def test_lexicon_has_priority_and_ignores_case_and_punctuation():
+    e = _en({"guardian": "ɡˈaʁdjan"}, espeak=lambda w: "ɡˈɑːdiən")
+    assert e.word("Guardian,") == "ɡˈaʁdjan"
+    assert e.word("(GUARDIAN)") == "ɡˈaʁdjan"
+    assert e.word("other") != "ɡˈaʁdjan"
+
+
+def test_default_lexicon_file_content():
+    from suzette.voice import load_lexicon, PRONUNCIATION_PATH
+    lex = load_lexicon()
+    assert PRONUNCIATION_PATH.name == "prononciation.yaml"
+    assert lex["time"] == "tˈajm" and lex["the"] == "zə" and lex["guardian"] == "ɡˈaʁdjan" and lex["silverstone"] == "sˈilvœʁstˌɔn"
+    assert load_lexicon(PRONUNCIATION_PATH.with_name("absent.yaml")) == {}
+
+
+def test_french_replacements_stress_and_final_schwa():
+    from suzette.voice import french_approximation as fa
+    assert fa("nˈeɪtʃə") == "nˈɛjtʃœ"          # eɪ -> ɛj, final schwa of a long word -> œ
+    assert fa("ɹˈiːd") == "ʁˈid"                # ɹ -> ʁ, iː -> i
+    assert fa("bə") == "ˈbə"                     # short word keeps its schwa; no accent -> ˈ added
+    assert fa("ðɪs") == "ˈzis" and fa("θɪn") == "ˈsin"
+    assert fa("hˈeə") == "hˈɛʁ" and fa("ɡˈɜːl") == "ɡˈœʁl" and fa("ɡˈəʊ") == "ɡˈo"
+    assert fa("tˈaʊn") == "tˈawn" and fa("bˈɔɪ") == "bˈɔj" and fa("kˈæt") == "kˈat"
+
+
+def test_unknown_word_goes_through_espeak_then_french_sounds():
+    e = _en({}, espeak=lambda w: {"night": "nˈaɪt", "train": "tɹˈeɪn"}[w])
+    assert e.phrase("Night train") == "nˈajt tʁˈɛjn"
+
+
+def test_word_that_cannot_be_converted_is_read_as_french_text():
+    from suzette.voice import piper_text
+    assert piper_text("Voir <en>Zorglub</en>, merci.", _en({})) == "Voir Zorglub, merci."
+
+
+def test_pauses_between_sentences_commas_and_paragraphs():
+    from suzette.voice import synthesize_text, COMMA_PAUSE_S, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S
+    assert (COMMA_PAUSE_S, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S) == (0.25, 0.45, 0.8)
+    audio, rate = synthesize_text("Une phrase. Deux phrases.", RecSynth())
     assert len(audio) == 2 * 2205 + int(SENTENCE_PAUSE_S * rate)
-    audio, rate = synthesize_text("Un.\nDeux.", LangSynth(False))
+    synth = RecSynth()
+    audio, rate = synthesize_text("Alors, voilà, c'est fini.", synth)
+    assert synth.calls == ["Alors,", "voilà,", "c'est fini."]
+    assert len(audio) == 3 * 2205 + 2 * int(COMMA_PAUSE_S * rate)
+    audio, rate = synthesize_text("Un.\nDeux.", RecSynth())
     assert len(audio) == 2 * 2205 + int(PARAGRAPH_PAUSE_S * rate)
 
 
-def test_fallback_without_english_voice_reads_everything_in_french():
-    from suzette.voice import synthesize_text
-    synth = LangSynth(with_english=False)
-    synthesize_text("Selon <en>Nature</en>, une étude.", synth)
-    assert all("<" not in t for t in synth.fr)
-    assert any("Nature" in t for t in synth.fr)
+def test_no_english_voice_left_in_the_code():
+    from pathlib import Path
+    import suzette.voice as voice
+    assert not hasattr(voice, "ENGLISH_VOICE") and not hasattr(voice, "split_languages")
+    root = Path(voice.__file__).parents[1]
+    for f in [*(root / "suzette").glob("*.py"), root / "scripts" / "fetch_models.py", root.parent / "README.md",
+              root / "Dockerfile"]:
+        assert "alba" not in f.read_text(encoding="utf-8").lower(), f
 
 
 def test_tags_never_in_subtitles_or_duration():
@@ -102,6 +153,22 @@ def test_tags_never_in_subtitles_or_duration():
     assert estimate_duration(text) == estimate_duration("Selon Nature, c'est clair. La Formula One repart.")
 
 
-def test_piper_settings_slower_and_steadier():
+def test_piper_settings_of_the_chosen_voice():
     from suzette import voice
-    assert 1.1 <= voice.LENGTH_SCALE <= 1.2 and voice.NOISE_W_SCALE < 0.333 and voice.NOISE_SCALE < 0.5
+    assert (voice.LENGTH_SCALE, voice.NOISE_SCALE, voice.NOISE_W_SCALE) == (1.3, 0.33, 0.2)
+
+
+def test_phonemes_never_reach_subtitles():
+    from suzette.voice import subtitles
+    subs = subtitles("Selon <en>Nature</en>, une étude.", 4.0)
+    assert [s["text"] for s in subs] == ["Selon Nature, une étude."] and "[[" not in str(subs)
+
+
+def test_journal_name_is_said_ze_suzette_taime():
+    """The and Time in English, Suzette in French; subtitles keep the plain name; existing tags are left alone."""
+    from suzette.voice import piper_text, tag_title, subtitles, load_lexicon, EnglishPhonemes
+    en = EnglishPhonemes(load_lexicon(), None)
+    assert piper_text("Ici the suzette TIME, bonjour.", en) == "Ici [[ zə ]] Suzette [[ tˈajm, ]] bonjour."
+    assert tag_title("Ici The Suzette Time.") == "Ici <en>The</en> Suzette <en>Time</en>."
+    assert tag_title("Voir <en>The Suzette Time</en>.") == "Voir <en>The Suzette Time</en>."
+    assert subtitles("Bonjour, ici The Suzette Time.", 3.0)[0]["text"] == "Bonjour, ici The Suzette Time."

@@ -20,6 +20,16 @@ interface VoiceTarget {
     fun setSpeechRate(rate: Float)
 }
 
+/**
+ * Renders French text to an audio file. The engine behind it (today the phone's TextToSpeech, soon an offline
+ * engine) can change without touching [RadioLoader] or the service.
+ */
+interface SpeechRenderer {
+    /** Returns the file, or null if speech synthesis is unavailable. */
+    suspend fun synthesize(id: String, text: String): File?
+    fun shutdown()
+}
+
 private class TtsTarget(private val tts: TextToSpeech) : VoiceTarget {
     override val voices: Set<Voice> get() = runCatching { tts.voices }.getOrNull().orEmpty()
     override fun setFrench() { tts.language = Locale.FRENCH }
@@ -31,7 +41,7 @@ private class TtsTarget(private val tts: TextToSpeech) : VoiceTarget {
 class LocalSpeech(
     private val context: Context,
     private val settingsProvider: suspend () -> Settings = { context.settingsRepository().current() },
-) {
+) : SpeechRenderer {
     private var tts: TextToSpeech? = null
 
     private suspend fun engine(): TextToSpeech? {
@@ -48,7 +58,7 @@ class LocalSpeech(
     }
 
     /** Returns the file, or null if speech synthesis is unavailable. */
-    suspend fun synthesize(id: String, text: String): File? {
+    override suspend fun synthesize(id: String, text: String): File? {
         val engine = engine() ?: return null
         applySettings(TtsTarget(engine), runCatching { settingsProvider() }.getOrDefault(Settings()))
         val file = File(context.cacheDir, "local-$id.wav")
@@ -64,7 +74,7 @@ class LocalSpeech(
         }
     }
 
-    fun shutdown() { tts?.shutdown(); tts = null }
+    override fun shutdown() { tts?.shutdown(); tts = null }
 
     companion object {
         /** A-17: French language, then the configured voice if it exists, then the configured rate. */

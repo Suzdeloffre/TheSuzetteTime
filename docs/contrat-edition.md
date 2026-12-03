@@ -11,7 +11,7 @@ Fichier : `edition.json` (UTF-8). Accès V1 : `GET /v1/editions/{date}` (jeton F
 | `date` | `AAAA-MM-JJ` | Jour de l'édition (heure de Paris) |
 | `generated_at` | ISO 8601 | Fin de génération |
 | `fallback` | booléen | `true` si édition de secours (F5) |
-| `articles[]` | liste (≤ 10, 6 par défaut) | `id`, `title`, `excerpt`, `source`, `theme`, `url`, `lang` (`fr`/`en`), `published_at`, `paywall` (bool), `score` (0-1), `also_covered_by[]` (noms de sources) |
+| `articles[]` | liste (≤ 10, 6 par défaut) | `id`, `title`, `excerpt`, `source`, `theme`, `url`, `lang` (`fr`/`en`), `published_at`, `paywall` (bool), `score` (0-1), `also_covered_by[]` (noms de sources), `summary` (optionnel : `{ "text": "…", "sources": ["franceinfo", …] }` ou `null` ; résumé écrit par l'IA pour un article payant, d'après les sources gratuites citées ; absent = pas de résumé) |
 | `weather` | objet ou `null` | `place`, `summary_fr`, `t_min`, `t_max`, `precip_mm`, `weather_code` |
 | `horoscope` | objet ou `null` | `western`, `chinese` (textes), `disclaimer` = « Divertissement, rédigé par l'IA » (ou « Divertissement, calculé d'après les astres » sans IA) ; `null` sans données de naissance |
 | `radio.segments[]` | liste ordonnée | `id` ∈ `intro`, `meteo`, `actualites`, `horoscope`, `cloture` ; `title`, `audio` (chemin relatif ou URL), `duration_s`, `subtitles[]` (`start_s`, `end_s`, `text`). `audio` vide (`""`) si la synthèse a échoué : l'application lit alors le texte des sous-titres avec la voix du téléphone |

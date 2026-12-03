@@ -1,92 +1,218 @@
-# The Suzette Time — sources RSS vérifiées le 2026-12-02 (réponse OK, article récent)
-# weight : priorité du thème (0 à 1), à régler dans l'application. paywall : articles souvent payants.
+# The Suzette Time — sources RSS vérifiées le 2026-12-03 (réponse OK, article récent : 30 jours, 90 pour les thèmes de fond)
+# weight : priorité du thème (0 à 1), à régler dans l'application. paywall : articles souvent payants (extrait et lien seulement).
+# reliability : fiabilité de la source (0 à 1). 0,95 revue scientifique à comité de lecture ; 0,9 agence, service public, institution ;
+#   0,85 quotidien/hebdo de référence, vulgarisation sérieuse ; 0,75 magazine spécialisé, presse régionale ;
+#   0,6 média d'opinion ou militant ; 0,5 presse luxe/mode/lifestyle souvent sponsorisée. Sert au score « source ».
+# Contrôle : serveur/scripts/verifier_flux.py. Sites sans flux : docs/sources-non-retenues.md.
 themes:
   voyage: {weight: 1.0, feeds: [
-    {name: Le Figaro Voyages, url: "https://www.lefigaro.fr/rss/figaro_voyages.xml", lang: fr},
-    {name: Le Monde M Voyage, url: "https://www.lemonde.fr/m-voyage/rss_full.xml", lang: fr},
-    {name: Air Journal, url: "https://www.air-journal.fr/feed/", lang: fr},
-    {name: TourMaG, url: "https://www.tourmag.com/xml/syndication.rss", lang: fr},
-    {name: 20 Minutes Voyage, url: "https://www.20minutes.fr/feeds/rss-voyage.xml", lang: fr},
-    {name: Condé Nast Traveler, url: "https://www.cntraveler.com/feed/rss", lang: en},
-    {name: Atlas Obscura, url: "https://www.atlasobscura.com/feeds/latest", lang: en},
-    {name: The Guardian Travel, url: "https://www.theguardian.com/travel/rss", lang: en},
-    {name: BBC Travel, url: "https://www.bbc.com/travel/feed.rss", lang: en}]}
+    {name: Le Figaro Voyages, url: "https://www.lefigaro.fr/rss/figaro_voyages.xml", lang: fr, reliability: 0.75},
+    {name: Le Monde M Voyage, url: "https://www.lemonde.fr/m-voyage/rss_full.xml", lang: fr, reliability: 0.75},
+    {name: Air Journal, url: "https://www.air-journal.fr/feed/", lang: fr, reliability: 0.7},
+    {name: TourMaG, url: "https://www.tourmag.com/xml/syndication.rss", lang: fr, reliability: 0.75},
+    {name: 20 Minutes Voyage, url: "https://www.20minutes.fr/feeds/rss-voyage.xml", lang: fr, reliability: 0.7},
+    {name: Condé Nast Traveler, url: "https://www.cntraveler.com/feed/rss", lang: en, reliability: 0.6},
+    {name: Atlas Obscura, url: "https://www.atlasobscura.com/feeds/latest", lang: en, reliability: 0.75},
+    {name: The Guardian Travel, url: "https://www.theguardian.com/travel/rss", lang: en, reliability: 0.85},
+    {name: BBC Travel, url: "https://www.bbc.com/travel/feed.rss", lang: en, reliability: 0.9},
+    {name: Atout France, url: "https://www.atout-france.fr/rss.xml", lang: fr, reliability: 0.9},
+    {name: ONU Tourisme, url: "https://www.unwto.org/rss.xml", lang: en, reliability: 0.9}]}
   region_bfc: {weight: 0.8, feeds: [
-    {name: France 3 BFC, url: "https://france3-regions.franceinfo.fr/bourgogne-franche-comte/rss", lang: fr},
-    {name: L'Est Républicain Besançon, url: "https://www.estrepublicain.fr/edition-besancon/rss", lang: fr, paywall: true},
-    {name: macommune.info, url: "https://www.macommune.info/feed/", lang: fr},
-    {name: Le Bien Public, url: "https://www.bienpublic.com/rss", lang: fr, paywall: true},
-    {name: Le Trois, url: "https://www.letrois.info/feed/", lang: fr}]}
+    {name: France 3 BFC, url: "https://france3-regions.franceinfo.fr/bourgogne-franche-comte/rss", lang: fr, reliability: 0.85},
+    {name: "L'Est Républicain Besançon", url: "https://www.estrepublicain.fr/edition-besancon/rss", lang: fr, paywall: true, reliability: 0.75},
+    {name: macommune.info, url: "https://www.macommune.info/feed/", lang: fr, reliability: 0.7},
+    {name: Le Bien Public, url: "https://www.bienpublic.com/rss", lang: fr, paywall: true, reliability: 0.75},
+    {name: Le Trois, url: "https://www.letrois.info/feed/", lang: fr, reliability: 0.7}]}
   france: {weight: 0.7, feeds: [
-    {name: franceinfo, url: "https://www.francetvinfo.fr/titres.rss", lang: fr},
-    {name: Le Monde à la une, url: "https://www.lemonde.fr/rss/une.xml", lang: fr, paywall: true}]}
+    {name: franceinfo, url: "https://www.francetvinfo.fr/titres.rss", lang: fr, reliability: 0.9},
+    {name: Le Monde à la une, url: "https://www.lemonde.fr/rss/une.xml", lang: fr, paywall: true, reliability: 0.85},
+    {name: Mediapart, url: "https://www.mediapart.fr/articles/feed", lang: fr, paywall: true, reliability: 0.85},
+    {name: Les Jours, url: "https://lesjours.fr/rss.xml", lang: fr, paywall: true, reliability: 0.8},
+    {name: Libération, url: "https://www.liberation.fr/arc/outboundfeeds/rss-all/collection/accueil-une/?outputType=xml", lang: fr, paywall: true, reliability: 0.85},
+    {name: La Croix, url: "https://www.la-croix.com/feed", lang: fr, reliability: 0.85},
+    {name: France Inter, url: "https://www.radiofrance.fr/franceinter/rss", lang: fr, reliability: 0.9},
+    {name: France Culture, url: "https://www.radiofrance.fr/franceculture/rss", lang: fr, reliability: 0.9},
+    {name: Public Sénat, url: "https://www.publicsenat.fr/feed", lang: fr, reliability: 0.9},
+    {name: LCP Assemblée nationale, url: "https://lcp.fr/rss.xml", lang: fr, reliability: 0.9},
+    {name: Contexte, url: "https://www.contexte.com/articles/rss", lang: fr, paywall: true, reliability: 0.85},
+    {name: Arrêt sur images, url: "https://api.arretsurimages.net/api/public/rss/all-content", lang: fr, paywall: true, reliability: 0.75},
+    {name: Disclose, url: "https://disclose.ngo/feed/", lang: fr, reliability: 0.7},
+    {name: StreetPress, url: "https://www.streetpress.com/rss.xml", lang: fr, reliability: 0.6},
+    {name: Ouest-France, url: "https://www.ouest-france.fr/rss/une", lang: fr, paywall: true, reliability: 0.75},
+    {name: Le Canard enchaîné, url: "https://www.lecanardenchaine.fr/rss/index.xml", lang: fr, paywall: true, reliability: 0.75}]}
   international_geo: {weight: 0.6, feeds: [
-    {name: Courrier international, url: "https://www.courrierinternational.com/feed/all/rss.xml", lang: fr, paywall: true},
-    {name: Le Grand Continent, url: "https://legrandcontinent.eu/fr/feed/", lang: fr, paywall: true},
-    {name: Le Monde diplomatique, url: "https://www.monde-diplomatique.fr/rss", lang: fr, paywall: true},
-    {name: Diploweb, url: "https://www.diploweb.com/spip.php?page=backend", lang: fr},
-    {name: The Conversation International, url: "https://theconversation.com/fr/international/articles.atom", lang: fr}]}
-  sciences_nature: {weight: 0.6, feeds: [
-    {name: Nature, url: "https://www.nature.com/nature.rss", lang: en}]}
-  f1: {weight: 0.5, feeds: [
-    {name: Motorsport.com F1, url: "https://fr.motorsport.com/rss/f1/news/", lang: fr},
-    {name: Nextgen-Auto, url: "https://www.nextgen-auto.com/spip.php?page=backend", lang: fr},
-    {name: F1i, url: "https://f1i.autojournal.fr/feed", lang: fr},
-    {name: Formula 1, url: "https://www.formula1.com/en/latest/all.xml", lang: en}]}
-  moto: {weight: 0.5, feeds: [
-    {name: Motorsport.com MotoGP, url: "https://fr.motorsport.com/rss/motogp/news/", lang: fr},
-    {name: Le Repaire des Motards, url: "https://www.lerepairedesmotards.com/rss/actu.xml", lang: fr}]}
-  mecanique: {weight: 0.4, feeds: [
-    {name: Motor1 France, url: "https://fr.motor1.com/rss/news/all/", lang: fr},
-    {name: Auto Plus, url: "https://www.autoplus.fr/feed", lang: fr},
-    {name: Car and Driver, url: "https://www.caranddriver.com/rss/all.xml/", lang: en},
-    {name: Hackaday, url: "https://hackaday.com/blog/feed/", lang: en}]}
-  informatique: {weight: 0.5, feeds: [
-    {name: Next, url: "https://next.ink/feed/", lang: fr},
-    {name: Numerama, url: "https://www.numerama.com/feed/", lang: fr},
-    {name: Korben, url: "https://korben.info/feed", lang: fr},
-    {name: 01net, url: "https://www.01net.com/feed/", lang: fr},
-    {name: Ars Technica, url: "https://feeds.arstechnica.com/arstechnica/index", lang: en},
-    {name: Hacker News, url: "https://hnrss.org/frontpage", lang: en}]}
-  innovation: {weight: 0.5, feeds: [
-    {name: Maddyness, url: "https://www.maddyness.com/feed/", lang: fr},
-    {name: FrenchWeb, url: "https://www.frenchweb.fr/feed", lang: fr},
-    {name: MIT Technology Review, url: "https://www.technologyreview.com/feed", lang: en},
-    {name: Wired, url: "https://www.wired.com/feed/rss", lang: en}]}
+    {name: Courrier international, url: "https://www.courrierinternational.com/feed/all/rss.xml", lang: fr, paywall: true, reliability: 0.85},
+    {name: Le Grand Continent, url: "https://legrandcontinent.eu/fr/feed/", lang: fr, paywall: true, reliability: 0.85},
+    {name: Le Monde diplomatique, url: "https://www.monde-diplomatique.fr/rss", lang: fr, paywall: true, reliability: 0.85},
+    {name: Diploweb, url: "https://www.diploweb.com/spip.php?page=backend", lang: fr, reliability: 0.75},
+    {name: The Conversation International, url: "https://theconversation.com/fr/international/articles.atom", lang: fr, reliability: 0.85},
+    {name: BBC News, url: "https://www.bbc.com/news/rss.xml", lang: en, reliability: 0.9},
+    {name: Deutsche Welle, url: "https://rss.dw.com/xml/rss-en-all", lang: en, reliability: 0.9},
+    {name: France 24, url: "https://www.france24.com/fr/rss", lang: fr, reliability: 0.9},
+    {name: RFI, url: "https://www.rfi.fr/fr/rss", lang: fr, reliability: 0.9},
+    {name: Al Jazeera, url: "https://www.aljazeera.com/xml/rss/all.xml", lang: en, reliability: 0.75},
+    {name: The Guardian International, url: "https://www.theguardian.com/international/rss", lang: en, reliability: 0.85},
+    {name: The New York Times World, url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", lang: en, paywall: true, reliability: 0.85},
+    {name: Financial Times, url: "https://www.ft.com/rss/home", lang: en, paywall: true, reliability: 0.85},
+    {name: The Economist, url: "https://www.economist.com/international/rss.xml", lang: en, paywall: true, reliability: 0.85},
+    {name: Politico Europe, url: "https://www.politico.eu/feed/", lang: en, reliability: 0.8},
+    {name: Jeune Afrique, url: "https://www.jeuneafrique.com/feed", lang: fr, paywall: true, reliability: 0.75},
+    {name: El País English, url: "https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada", lang: en, reliability: 0.85}]}
   economie_alternative: {weight: 0.5, feeds: [
-    {name: Alternatives économiques, url: "https://www.alternatives-economiques.fr/rss.xml", lang: fr, paywall: true},
-    {name: Basta!, url: "https://basta.media/spip.php?page=backend", lang: fr},
-    {name: The Conversation Économie, url: "https://theconversation.com/fr/economie/articles.atom", lang: fr},
-    {name: Le Monde Économie, url: "https://www.lemonde.fr/economie/rss_full.xml", lang: fr, paywall: true}]}
+    {name: Alternatives économiques, url: "https://www.alternatives-economiques.fr/rss.xml", lang: fr, paywall: true, reliability: 0.85},
+    {name: "Basta!", url: "https://basta.media/spip.php?page=backend", lang: fr, reliability: 0.6},
+    {name: The Conversation Économie, url: "https://theconversation.com/fr/economie/articles.atom", lang: fr, reliability: 0.85},
+    {name: Le Monde Économie, url: "https://www.lemonde.fr/economie/rss_full.xml", lang: fr, paywall: true, reliability: 0.85}]}
+  economie_finance: {weight: 0.5, feeds: [
+    {name: La Tribune, url: "https://www.latribune.fr/feed.xml", lang: fr, paywall: true, reliability: 0.8},
+    {name: Challenges, url: "https://www.challenges.fr/rss.xml", lang: fr, paywall: true, reliability: 0.75},
+    {name: Capital, url: "https://feed.prismamediadigital.com/v1/cap/rss?limit=20", lang: fr, reliability: 0.7},
+    {name: "L'Agefi", url: "https://www.agefi.fr/index.rss", lang: fr, paywall: true, reliability: 0.75},
+    {name: Bloomberg Markets, url: "https://feeds.bloomberg.com/markets/news.rss", lang: en, paywall: true, reliability: 0.85},
+    {name: Banque centrale européenne, url: "https://www.ecb.europa.eu/rss/press.xml", lang: en, reliability: 0.9}]}
+  sciences_nature: {weight: 0.6, feeds: [
+    {name: Nature, url: "https://www.nature.com/nature.rss", lang: en, reliability: 0.95},
+    {name: Science, url: "https://www.science.org/rss/news_current.xml", lang: en, reliability: 0.95},
+    {name: Scientific American, url: "https://www.scientificamerican.com/platform/syndication/rss/", lang: en, reliability: 0.85},
+    {name: Pour la Science, url: "https://www.pourlascience.fr/feed", lang: fr, paywall: true, reliability: 0.85},
+    {name: Sciences et Avenir, url: "https://www.sciencesetavenir.fr/rss.xml", lang: fr, reliability: 0.75},
+    {name: Futura, url: "https://www.futura-sciences.com/rss/actualites.xml", lang: fr, reliability: 0.75},
+    {name: GEO, url: "https://feed.prismamediadigital.com/v1/geo/rss?limit=20", lang: fr, reliability: 0.75},
+    {name: CNRS Le journal, url: "https://lejournal.cnrs.fr/rss", lang: fr, reliability: 0.9},
+    {name: Inserm, url: "https://www.inserm.fr/feed", lang: fr, reliability: 0.9},
+    {name: NASA, url: "https://www.nasa.gov/feed/", lang: en, reliability: 0.9},
+    {name: ESA, url: "https://www.esa.int/rssfeed/TopNews", lang: en, reliability: 0.9},
+    {name: Our World in Data, url: "https://ourworldindata.org/atom.xml", lang: en, reliability: 0.85}]}
+  environnement: {weight: 0.5, feeds: [
+    {name: Reporterre, url: "https://reporterre.net/rss", lang: fr, reliability: 0.6},
+    {name: Vert, url: "https://vert.eco/feed/", lang: fr, reliability: 0.6},
+    {name: Bon Pote, url: "https://bonpote.com/feed/", lang: fr, reliability: 0.6},
+    {name: Carbon Brief, url: "https://www.carbonbrief.org/feed", lang: en, reliability: 0.85},
+    {name: Mongabay, url: "https://news.mongabay.com/feed/", lang: en, reliability: 0.75},
+    {name: The Guardian Environment, url: "https://www.theguardian.com/environment/rss", lang: en, reliability: 0.85},
+    {name: GIEC / IPCC, url: "https://www.ipcc.ch/feed/", lang: en, reliability: 0.9},
+    {name: IPBES, url: "https://www.ipbes.net/rss.xml", lang: en, reliability: 0.9}]}
   psychologie: {weight: 0.5, feeds: [
-    {name: Cerveau & Psycho, url: "https://www.cerveauetpsycho.fr/rss", lang: fr, paywall: true},
-    {name: Psychologies, url: "https://www.psychologies.com/rss", lang: fr},
-    {name: PsyPost, url: "https://www.psypost.org/feed/", lang: en}]}
-  luxe: {weight: 0.5, feeds: [
-    {name: Journal du Luxe, url: "https://www.journalduluxe.fr/rss", lang: fr},
-    {name: Luxus+, url: "https://luxus-plus.com/feed/", lang: fr},
-    {name: Robb Report, url: "https://robbreport.com/feed", lang: en},
-    {name: Luxury Daily, url: "https://www.luxurydaily.com/feed/", lang: en}]}
-  hotellerie_luxe: {weight: 0.6, feeds: [
-    {name: Hotel Management, url: "https://www.hotelmanagement.net/rss.xml", lang: en},
-    {name: Hotel Designs, url: "https://www.hoteldesigns.net/feed/", lang: en},
-    {name: Hospitality Net, url: "https://www.hospitalitynet.org/rss/news.xml", lang: en},
-    {name: Skift, url: "https://skift.com/feed/", lang: en, paywall: true}]}
+    {name: "Cerveau & Psycho", url: "https://www.cerveauetpsycho.fr/rss", lang: fr, paywall: true, reliability: 0.85},
+    {name: Psychologies, url: "https://www.psychologies.com/rss", lang: fr, reliability: 0.5},
+    {name: PsyPost, url: "https://www.psypost.org/feed/", lang: en, reliability: 0.7},
+    {name: Association for Psychological Science, url: "https://www.psychologicalscience.org/feed", lang: en, reliability: 0.9},
+    {name: Nature Neuroscience, url: "https://www.nature.com/neuro.rss", lang: en, reliability: 0.95},
+    {name: Neuron, url: "https://www.cell.com/neuron/current.rss", lang: en, reliability: 0.95},
+    {name: Frontiers in Psychology, url: "https://www.frontiersin.org/journals/psychology/rss", lang: en, reliability: 0.9},
+    {name: British Journal of Psychology, url: "https://bpspsychub.onlinelibrary.wiley.com/feed/20448295/most-recent", lang: en, reliability: 0.95},
+    {name: Santé mentale, url: "https://www.santementale.fr/feed", lang: fr, reliability: 0.75},
+    {name: Psychomédia, url: "https://www.psychomedia.qc.ca/rss.xml", lang: fr, reliability: 0.75},
+    {name: Cochrane, url: "https://www.cochrane.org/news/rss.xml", lang: en, reliability: 0.9}]}
+  informatique: {weight: 0.5, feeds: [
+    {name: Next, url: "https://next.ink/feed/", lang: fr, reliability: 0.8},
+    {name: Numerama, url: "https://www.numerama.com/feed/", lang: fr, reliability: 0.75},
+    {name: Korben, url: "https://korben.info/feed", lang: fr, reliability: 0.6},
+    {name: 01net, url: "https://www.01net.com/feed/", lang: fr, reliability: 0.7},
+    {name: Ars Technica, url: "https://feeds.arstechnica.com/arstechnica/index", lang: en, reliability: 0.8},
+    {name: Hacker News, url: "https://hnrss.org/frontpage", lang: en, reliability: 0.6},
+    {name: IEEE Spectrum, url: "https://spectrum.ieee.org/feeds/feed.rss", lang: en, reliability: 0.85},
+    {name: The Verge, url: "https://www.theverge.com/rss/index.xml", lang: en, reliability: 0.75},
+    {name: Le Monde Informatique, url: "https://www.lemondeinformatique.fr/rss.xml", lang: fr, reliability: 0.75},
+    {name: ZDNET, url: "https://www.zdnet.com/rss/all/", lang: en, reliability: 0.75},
+    {name: TechCrunch, url: "https://techcrunch.com/feed/", lang: en, reliability: 0.75},
+    {name: Hugging Face, url: "https://huggingface.co/blog/feed.xml", lang: en, reliability: 0.7},
+    {name: OpenAI, url: "https://openai.com/news/rss.xml", lang: en, reliability: 0.7},
+    {name: Google DeepMind, url: "https://deepmind.google/blog/rss.xml", lang: en, reliability: 0.8},
+    {name: CERT-FR, url: "https://www.cert.ssi.gouv.fr/feed/", lang: fr, reliability: 0.9},
+    {name: BleepingComputer, url: "https://www.bleepingcomputer.com/feed/", lang: en, reliability: 0.75}]}
+  innovation: {weight: 0.5, feeds: [
+    {name: Maddyness, url: "https://www.maddyness.com/feed/", lang: fr, reliability: 0.7},
+    {name: FrenchWeb, url: "https://www.frenchweb.fr/feed", lang: fr, reliability: 0.7},
+    {name: MIT Technology Review, url: "https://www.technologyreview.com/feed", lang: en, reliability: 0.85},
+    {name: Wired, url: "https://www.wired.com/feed/rss", lang: en, reliability: 0.75}]}
+  mecanique: {weight: 0.4, feeds: [
+    {name: Motor1 France, url: "https://fr.motor1.com/rss/news/all/", lang: fr, reliability: 0.75},
+    {name: Auto Plus, url: "https://www.autoplus.fr/feed", lang: fr, reliability: 0.7},
+    {name: Car and Driver, url: "https://www.caranddriver.com/rss/all.xml/", lang: en, reliability: 0.75},
+    {name: Hackaday, url: "https://hackaday.com/blog/feed/", lang: en, reliability: 0.7},
+    {name: Engineering.com, url: "https://www.engineering.com/feed/", lang: en, reliability: 0.7},
+    {name: Caradisiac, url: "https://www.caradisiac.com/rss.xml", lang: fr, reliability: 0.7},
+    {name: FlightGlobal, url: "https://www.flightglobal.com/feed", lang: en, reliability: 0.75}]}
+  f1: {weight: 0.5, feeds: [
+    {name: Motorsport.com F1, url: "https://fr.motorsport.com/rss/f1/news/", lang: fr, reliability: 0.75},
+    {name: Nextgen-Auto, url: "https://www.nextgen-auto.com/spip.php?page=backend", lang: fr, reliability: 0.7},
+    {name: F1i, url: "https://f1i.autojournal.fr/feed", lang: fr, reliability: 0.7}]}
+  moto: {weight: 0.5, feeds: [
+    {name: Motorsport.com MotoGP, url: "https://fr.motorsport.com/rss/motogp/news/", lang: fr, reliability: 0.75},
+    {name: Le Repaire des Motards, url: "https://www.lerepairedesmotards.com/rss/actu.xml", lang: fr, reliability: 0.7}]}
+  danse: {weight: 0.4, feeds: [
+    {name: Danser Canal Historique, url: "https://dansercanalhistorique.fr/rss.xml", lang: fr, reliability: 0.75},
+    {name: Dance Magazine, url: "https://www.dancemagazine.com/feed/", lang: en, reliability: 0.75},
+    {name: "Danza&Danza", url: "https://www.danzaedanza.com/rss.php", lang: it, reliability: 0.75},
+    {name: La Terrasse, url: "https://www.journal-laterrasse.fr/feed", lang: fr, reliability: 0.75},
+    {name: Centre national de la danse, url: "https://www.cnd.fr/rss.xml", lang: fr, reliability: 0.9}]}
+  musique: {weight: 0.4, feeds: [
+    {name: ResMusica, url: "https://www.resmusica.com/feed/", lang: fr, reliability: 0.75},
+    {name: Pitchfork, url: "https://pitchfork.com/feed/rss", lang: en, reliability: 0.75},
+    {name: Rolling Stone, url: "https://www.rollingstone.com/feed/", lang: en, reliability: 0.75},
+    {name: Billboard, url: "https://www.billboard.com/feed/", lang: en, reliability: 0.75},
+    {name: NME, url: "https://www.nme.com/feed", lang: en, reliability: 0.75},
+    {name: DJ Mag, url: "https://djmag.com/feed", lang: en, reliability: 0.75},
+    {name: Mixmag, url: "https://mixmag.net/rss.xml", lang: en, reliability: 0.75},
+    {name: Diapason, url: "https://www.diapasonmag.fr/feed", lang: fr, reliability: 0.75},
+    {name: Classica, url: "https://www.classica.fr/feed/", lang: fr, reliability: 0.75},
+    {name: France Musique, url: "https://www.radiofrance.fr/francemusique/rss", lang: fr, reliability: 0.9},
+    {name: Jazz Magazine, url: "https://www.jazzmagazine.com/feed/", lang: fr, reliability: 0.75},
+    {name: Music Business Worldwide, url: "https://www.musicbusinessworldwide.com/feed", lang: en, reliability: 0.75},
+    {name: SNEP, url: "https://snepmusique.com/feed/", lang: fr, reliability: 0.9}]}
   mode: {weight: 0.4, feeds: [
-    {name: Vogue France, url: "https://www.vogue.fr/feed/rss", lang: fr},
-    {name: Fashionista, url: "https://www.fashionista.com/.rss/full/", lang: en},
-    {name: Highsnobiety, url: "https://www.highsnobiety.com/feed/", lang: en},
-    {name: WWD, url: "https://wwd.com/feed/", lang: en, paywall: true}]}
+    {name: Vogue France, url: "https://www.vogue.fr/feed/rss", lang: fr, reliability: 0.5},
+    {name: Fashionista, url: "https://www.fashionista.com/.rss/full/", lang: en, reliability: 0.5},
+    {name: Highsnobiety, url: "https://www.highsnobiety.com/feed/", lang: en, reliability: 0.5},
+    {name: WWD, url: "https://wwd.com/feed/", lang: en, paywall: true, reliability: 0.75},
+    {name: Vogue, url: "https://www.vogue.com/feed/rss", lang: en, reliability: 0.5},
+    {name: Dazed, url: "https://www.dazeddigital.com/rss", lang: en, reliability: 0.5},
+    {name: i-D, url: "https://i-d.co/feed/", lang: en, reliability: 0.5},
+    {name: Numéro, url: "https://numero.com/feed/", lang: fr, reliability: 0.5},
+    {name: AnOther, url: "https://www.anothermag.com/feed", lang: en, reliability: 0.5},
+    {name: Heuritech, url: "https://heuritech.com/feed", lang: en, reliability: 0.6}]}
+  luxe: {weight: 0.5, feeds: [
+    {name: Journal du Luxe, url: "https://www.journalduluxe.fr/rss", lang: fr, reliability: 0.5},
+    {name: Luxus+, url: "https://luxus-plus.com/feed/", lang: fr, reliability: 0.5},
+    {name: Robb Report, url: "https://robbreport.com/feed", lang: en, reliability: 0.5},
+    {name: Luxury Daily, url: "https://www.luxurydaily.com/feed/", lang: en, reliability: 0.6},
+    {name: Luxe.net, url: "https://luxe.net/feed/", lang: fr, reliability: 0.5},
+    {name: Hodinkee, url: "https://www.hodinkee.com/articles/rss.xml", lang: en, reliability: 0.75},
+    {name: Monocle, url: "https://monocle.com/feed/", lang: en, reliability: 0.75},
+    {name: T Magazine (NYT), url: "https://rss.nytimes.com/services/xml/rss/nyt/tmagazine.xml", lang: en, paywall: true, reliability: 0.6}]}
+  hotellerie_luxe: {weight: 0.6, feeds: [
+    {name: Hotel Management, url: "https://www.hotelmanagement.net/rss.xml", lang: en, reliability: 0.75},
+    {name: Hotel Designs, url: "https://www.hoteldesigns.net/feed/", lang: en, reliability: 0.6},
+    {name: Hospitality Net, url: "https://www.hospitalitynet.org/rss/news.xml", lang: en, reliability: 0.75},
+    {name: Skift, url: "https://skift.com/feed/", lang: en, paywall: true, reliability: 0.75},
+    {name: Hotel News Resource, url: "https://www.hotelnewsresource.com/feeds/latest.xml", lang: en, reliability: 0.6},
+    {name: Boutique Hotel News, url: "https://boutiquehotelnews.com/feed/", lang: en, reliability: 0.6},
+    {name: eHotelier, url: "https://insights.ehotelier.com/feed/", lang: en, reliability: 0.6}]}
   couture_crochet_broderie: {weight: 0.4, feeds: [
-    {name: Modes et Travaux, url: "https://www.modesettravaux.fr/feed", lang: fr},
-    {name: Threads Magazine, url: "https://www.threadsmagazine.com/feed", lang: en},
-    {name: SewCanShe, url: "https://www.sewcanshe.com/feed", lang: en},
-    {name: Moogly, url: "https://www.mooglyblog.com/feed/", lang: en},
-    {name: Petals to Picots, url: "https://www.petalstopicots.com/feed/", lang: en},
-    {name: Needle'n Thread, url: "https://www.needlenthread.com/feed", lang: en}]}
+    {name: Modes et Travaux, url: "https://www.modesettravaux.fr/feed", lang: fr, reliability: 0.7},
+    {name: Threads Magazine, url: "https://www.threadsmagazine.com/feed", lang: en, reliability: 0.75},
+    {name: SewCanShe, url: "https://www.sewcanshe.com/feed", lang: en, reliability: 0.6},
+    {name: Moogly, url: "https://www.mooglyblog.com/feed/", lang: en, reliability: 0.6},
+    {name: Petals to Picots, url: "https://www.petalstopicots.com/feed/", lang: en, reliability: 0.6},
+    {name: "Needle'n Thread", url: "https://www.needlenthread.com/feed", lang: en, reliability: 0.6}]}
   art: {weight: 0.5, feeds: [
-    {name: Connaissance des Arts, url: "https://www.connaissancedesarts.com/feed/", lang: fr},
-    {name: Beaux Arts, url: "https://www.beauxarts.com/feed", lang: fr},
-    {name: The Art Newspaper, url: "https://www.theartnewspaper.com/rss.xml", lang: en},
-    {name: Hyperallergic, url: "https://hyperallergic.com/rss", lang: en},
-    {name: Artnet News, url: "https://news.artnet.com/feed", lang: en}]}
+    {name: Connaissance des Arts, url: "https://www.connaissancedesarts.com/feed/", lang: fr, reliability: 0.75},
+    {name: Beaux Arts, url: "https://www.beauxarts.com/feed", lang: fr, reliability: 0.75},
+    {name: The Art Newspaper, url: "https://www.theartnewspaper.com/rss.xml", lang: en, reliability: 0.8},
+    {name: Hyperallergic, url: "https://hyperallergic.com/rss", lang: en, reliability: 0.6},
+    {name: Artnet News, url: "https://news.artnet.com/feed", lang: en, reliability: 0.7},
+    {name: Le Journal des Arts, url: "https://www.lejournaldesarts.fr/rss.xml", lang: fr, reliability: 0.75},
+    {name: Télérama, url: "https://www.telerama.fr/rss/une.xml", lang: fr, reliability: 0.8}]}
+  architecture_design: {weight: 0.4, feeds: [
+    {name: Dezeen, url: "https://www.dezeen.com/feed/", lang: en, reliability: 0.75},
+    {name: Architectural Digest, url: "https://www.architecturaldigest.com/feed/rss", lang: en, reliability: 0.6},
+    {name: "Wallpaper*", url: "https://www.wallpaper.com/feeds.xml", lang: en, reliability: 0.6},
+    {name: The World of Interiors, url: "https://www.worldofinteriors.com/feed/rss", lang: en, reliability: 0.6},
+    {name: Designboom, url: "https://www.designboom.com/feed/", lang: en, reliability: 0.6}]}
+  verification_faits: {weight: 0.4, feeds: [
+    {name: Les Décodeurs, url: "https://www.lemonde.fr/les-decodeurs/rss_full.xml", lang: fr, reliability: 0.85},
+    {name: Full Fact, url: "https://fullfact.org/feed/", lang: en, reliability: 0.85},
+    {name: Snopes, url: "https://www.snopes.com/feed/", lang: en, reliability: 0.75},
+    {name: Bellingcat, url: "https://www.bellingcat.com/feed/", lang: en, reliability: 0.8},
+    {name: Retraction Watch, url: "https://retractionwatch.com/feed/", lang: en, reliability: 0.85}]}
