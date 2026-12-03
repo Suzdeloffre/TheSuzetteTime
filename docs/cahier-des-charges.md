@@ -4,14 +4,14 @@
 
 ## Vision et objectifs
 
-The Suzette Time est une application mobile, Android en premier, qui livre chaque matin, à l'heure choisie, un journal personnalisé en deux formats : un journal « papier » de 6 articles par jour par défaut (réglable de 5 à 10) et une émission de radio parlée (météo, grandes lignes de l'actualité, agenda et tâches du jour, horoscope), lancée automatiquement si l'option radio est activée.
+The Suzette Time est une application mobile, Android en premier, qui livre chaque matin, à l'heure choisie, un journal personnalisé en deux formats : un journal « papier » de 6 articles par jour par défaut (réglable de 5 à 10) et une émission de radio parlée (météo, grandes lignes de l'actualité, agenda du jour, 3 premières tâches, horoscope), lancée automatiquement si l'option radio est activée.
 
 Principes directeurs :
 
 - **Sobre** : 6 articles par jour par défaut, variés, classés par importance pondérée.
 - **Transparent** : chaque choix d'article est expliqué dans un rapport (log) consultable et exportable.
 - **Contrôlable** : sources, centres d'intérêt, liste noire, heure, voix et mode réveil se règlent dans l'application.
-- **Vérifiable** : chaque article renvoie à sa source. Les articles ne sont pas réécrits : la une affiche le titre et l'extrait officiel du flux. L'IA rédige seulement le script de la radio.
+- **Vérifiable** : chaque article renvoie à sa source. Les articles ne sont pas réécrits : la une affiche le titre et l'extrait officiel du flux. L'IA rédige seulement le script de la radio, qui s'appuie sur le texte complet des articles gratuits.
 
 Le nom du projet est « The Suzette Time » (anciennement « Prompt Journal »).
 
@@ -81,7 +81,7 @@ Les exigences ci-dessous reprennent ton texte et les décisions validées.
 
 | ID | Exigence |
 | --- | --- |
-| F6 | Une voix de style radio vintage lit dans l'ordre : météo, grandes lignes de l'actualité, agenda du jour, tâches du jour, horoscope (voir F22). |
+| F6 | Une voix de style radio vintage lit dans l'ordre : météo, grandes lignes de l'actualité, agenda du jour, les 3 premières tâches de ToDoToday (priorité, quelle que soit l'échéance, annoncée pour chacune), horoscope (voir F22). |
 | F7 | Contrôles : pause, reprise, rubrique suivante, vitesse ; sous-titres. |
 | F8 | L'audio est préparé à l'avance et mis en cache ; lisible hors ligne. |
 
@@ -185,7 +185,7 @@ Boucle d'affinage : tu lis le rapport, tu ajustes poids, sources et liste noire 
 
 L'émission est générée la nuit sur le serveur, puis mise en cache sur le téléphone : au réveil, aucune attente réseau n'est nécessaire.
 
-- **Script** : la radio est la seule partie rédigée par l'IA (Gemini Flash). Elle écrit le script en français, y compris pour les articles anglais, à partir de données structurées (météo, titres retenus, horoscope). Structure : générique, météo, actualités, agenda, tâches, horoscope, clôture. Durée cible : 10 à 15 minutes.
+- **Script** : la radio est la seule partie rédigée par l'IA (Gemini Flash). Elle écrit le script en français, y compris pour les articles anglais, à partir de données structurées (météo, horoscope, et pour chaque article retenu : titre, extrait et, s'il est gratuit, texte complet, récupéré après la sélection, au plus 6 pages, environ 6 000 caractères par article ; échec = repli sur l'extrait, avec alerte). Les articles payants ne sont jamais récupérés. Le script est un résumé fidèle, sans rien ajouter d'absent du texte. Structure : générique, météo, actualités, agenda, tâches, horoscope, clôture. Durée : celle que demande le contenu, sans minimum ni objectif fixe. Le texte complet sert à la radio seulement : il n'est ni affiché, ni écrit dans l'édition ou les rapports.
 - **Voix** : synthèse vocale gratuite sur le serveur (Kokoro, licence Apache 2.0, ou Piper), puis un filtre ffmpeg « radio années 50 » : passe-bande de 300 à 3 400 Hz, compression, léger souffle. Voix de secours : voix système du téléphone. Vigilance : ne pas imiter la voix d'une personne réelle identifiable.
 - **Confidentialité** : l'agenda et les tâches sont lus localement par la voix du téléphone (Android TextToSpeech). Ils ne sont jamais envoyés au cloud.
 - **Mode réveil** : réglage oui ou non. Si oui, la musique d'intro dure N minutes (réglable), avec fondu d'entrée, puis la radio démarre ; boutons arrêt et report. Si non, seule l'enveloppe est envoyée, et la radio démarre à l'ouverture de la lettre si l'option radio est activée. La faisabilité est testée en V0a.
@@ -205,7 +205,7 @@ L'émission est générée la nuit sur le serveur, puis mise en cache sur le té
 | Éphémérides et calendrier chinois | Positions planétaires, transits, jour du calendrier chinois | Bibliothèque d'éphémérides et `lunar_python` (MIT), côté serveur | Choisi |
 | Synthèse vocale | Audio de l'émission | Kokoro ou Piper sur le serveur, filtre ffmpeg ; voix du téléphone pour agenda et tâches | Choisi |
 
-Comme les articles ne sont pas reproduits (seulement titre, extrait officiel et lien), les droits de reproduction ne posent plus de problème.
+Le journal ne reproduit pas les articles (titre, extrait officiel et lien seulement). Le texte complet des articles gratuits n'est lu que par le serveur, pour écrire un résumé radio ; il n'est ni republié ni conservé. Bibliothèque d'extraction : trafilatura (Apache 2.0).
 
 ## Direction artistique steampunk
 
@@ -267,7 +267,7 @@ Le téléphone envoie ses réglages et ses avis au serveur, et reçoit le journa
 | --- | --- |
 | Fiabilité | Génération planifiée avec marge avant l'heure d'envoi ; contenu de secours si échec ; une source en erreur n'arrête pas le journal. |
 | Confidentialité | Agenda et tâches lus localement et jamais envoyés au cloud. Les données de naissance restent sur le téléphone et sur le serveur privé, jamais dans le dépôt Git. |
-| Droits des contenus | Aucune reproduction : titre, extrait officiel du flux, source et lien seulement. |
+| Droits des contenus | Le journal ne reproduit rien : titre, extrait officiel du flux, source et lien. Le texte complet des articles gratuits sert seulement à écrire le résumé radio (jamais stocké ni publié). |
 | Coûts | Gratuit : offre gratuite de Gemini, voix sur le serveur, Open-Meteo sans clé. Alerte budgétaire à 1 €. |
 | Hors ligne | Journal, audio et rapport du jour consultables sans réseau. |
 | Données locales | Réglages, sources, liste noire, avis et rapports stockés sur le téléphone ; sauvegarde à décider. |
@@ -278,7 +278,7 @@ Le critère de passage d'une version à l'autre est un test réel.
 
 | Version | Contenu | Critère d'acceptation |
 | --- | --- | --- |
-| V0a : faisabilité sur le téléphone | Alarme exacte ; notification enveloppe ; mode réveil (musique puis radio) ; lecture des tâches de ToDoToday et de l'agenda ; lecture d'une émission d'exemple | La notification arrive 7 matins de suite à l'heure, y compris écran verrouillé ; le mode réveil enchaîne musique puis voix ; les tâches du jour et l'agenda sont lus ; l'émission d'exemple se lit en entier ; ou l'impossibilité de l'un de ces points est documentée |
+| V0a : faisabilité sur le téléphone | Alarme exacte ; notification enveloppe ; mode réveil (musique puis radio) ; lecture des tâches de ToDoToday et de l'agenda ; lecture d'une émission d'exemple | La notification arrive 7 matins de suite à l'heure, y compris écran verrouillé ; le mode réveil enchaîne musique puis voix ; les 3 premières tâches et l'agenda sont lus ; l'émission d'exemple se lit en entier ; ou l'impossibilité de l'un de ces points est documentée |
 | V0b : faisabilité serveur | Collecte des 72 flux ; sélection ; script Gemini ; voix ; rapport JSON et Markdown ; une édition complète générée en local | Une édition complète (6 articles, script, audio, rapport) est produite en local sans erreur, avec la formule à 7 termes appliquée |
 | V1 : cœur du produit | Enveloppe, option radio, journal papier de 6 articles, sources françaises et anglaises, agenda, ToDoToday, horoscope et données de naissance (F22, F23), enveloppe sur Retrofutur (F24), réglages de base, rapports Markdown | Chaque matin : 6 articles, au moins 3 thèmes différents chaque jour, chaque article avec source et lien ; tout thème de poids supérieur à 0 apparu au moins une fois en 14 jours (cible indicative) ; un rapport lisible pour chaque journée |
 | V2 : affinage | Poids réglables, avis par article, export JSON, suggestions de réglages par l'IA | Tu modifies un poids, et le rapport du lendemain montre l'effet sur le classement |
@@ -298,8 +298,8 @@ Le code vit dans le dépôt GitHub `TheSuzetteTime`. Les scénarios d'acceptatio
 - [x] Budget : gratuit (Gemini Flash gratuit, Cloud Run, voix sur le serveur), alerte à 1 €.
 - [x] Agenda et tâches : lus localement par la voix du téléphone, jamais envoyés au cloud.
 - [x] Mode de développement : Android natif (Kotlin, Compose), développé avec un assistant IA.
-- [ ] Quelle version d'Android sur ton Samsung (One UI) ? Elle décide de la faisabilité de l'enveloppe et du réveil.
+- [x] Version d'Android : Samsung Galaxy A13 (SM-A137F), Android 14 (API 34). La permission plein écran est accordée à l'installation hors Play Store (vérifié le 2026-12-02).
 - [ ] Données de naissance (date, heure, lieu) : à saisir dans l'application (F23).
-- [ ] Quelle durée par défaut pour la musique d'intro (émission radio cible : 10 à 15 minutes) ?
+- [ ] Quelle durée par défaut pour la musique d'intro (durée de la radio variable selon le contenu) ?
 - [ ] L'API réutilisable pour un autre projet : quel projet, et quelles contraintes (utilisateurs, droits, authentification) ?
 - [ ] Comportement en voyage : fuseau horaire et lieu de la météo ?

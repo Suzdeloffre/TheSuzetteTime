@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.SuzetteTime" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#EFE3C8</item>
+        <item name="android:statusBarColor">#2B2118</item>
+        <item name="android:navigationBarColor">#2B2118</item>
+    </style>
+</resources>

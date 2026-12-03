@@ -26,7 +26,7 @@ def render(data: dict) -> str:
         "Le poids est la priorité de départ du thème (0 à 1), réglable dans l'application. "
         "« Payant » : articles souvent réservés aux abonnés ; le journal affiche alors l'extrait du flux et le lien.",
         "",
-        "Pas de flux utilisable trouvé : magazine GEO, National Geographic, Usbek & Rica, FashionNetwork, "
+        "Pas de flux utilisable trouvé : AutoHebdo, Hospitality ON, The Business of Fashion (réponse 403), magazine GEO, National Geographic, Usbek & Rica, FashionNetwork, "
         "L'Hôtellerie Restauration, Routard, Lonely Planet, ici Besançon (ex-France Bleu).",
         "",
         "Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier chinois) puis rédigé par l'IA, "

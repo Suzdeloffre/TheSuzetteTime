@@ -1,0 +1,131 @@
+package com.example.thesuzettetime.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.time.DayOfWeek
+
+/** User settings. Days are ISO numbers (1 = Monday ... 7 = Sunday). Shared contract of V1: see docs/contrat-edition.md. */
+data class Settings(
+    val hour: Int = 7,
+    val minute: Int = 0,
+    val days: Set<DayOfWeek> = DayOfWeek.values().toSet(),
+    val radioEnabled: Boolean = true,
+    val wakeMode: Boolean = false,
+    val musicMinutes: Int = 2,
+    val articleCount: Int = 6,
+    // V1: phone voice for local sections (null = system default) and speech rate (0.5 to 2.0).
+    val voiceName: String? = null,
+    val speechRate: Float = 0.9f,
+    // V1: server access (base URL and personal bearer token), empty = demo edition only.
+    val serverUrl: String = "",
+    val apiToken: String = "",
+    // V1 (F23): birth data, stored on the phone and sent only to the private server. Never in git.
+    val birthDate: String? = null, // AAAA-MM-JJ
+    val birthTime: String? = null, // HH:MM local time
+    val birthPlace: String? = null,
+    val birthLatitude: Double? = null,
+    val birthLongitude: Double? = null,
+    // V1 (F20): weather place.
+    val weatherPlace: String = "Besançon",
+    val weatherLatitude: Double = 47.24,
+    val weatherLongitude: Double = 6.02,
+)
+
+/**
+ * [defaultServerUrl] and [defaultApiToken] are prefilled at build time from the local `cles` folder
+ * (BuildConfig); a blank stored value falls back to them, so the long token never has to be typed.
+ */
+class SettingsRepository(
+    private val store: DataStore<Preferences>,
+    private val defaultServerUrl: String = com.example.thesuzettetime.BuildConfig.DEFAULT_SERVER_URL,
+    private val defaultApiToken: String = com.example.thesuzettetime.BuildConfig.DEFAULT_API_TOKEN,
+) {
+
+    private object Keys {
+        val HOUR = intPreferencesKey("hour")
+        val MINUTE = intPreferencesKey("minute")
+        val DAYS = intPreferencesKey("days_mask")
+        val RADIO = booleanPreferencesKey("radio_enabled")
+        val WAKE = booleanPreferencesKey("wake_mode")
+        val MUSIC = intPreferencesKey("music_minutes")
+        val ARTICLES = intPreferencesKey("article_count")
+        val VOICE = stringPreferencesKey("voice_name")
+        val RATE = floatPreferencesKey("speech_rate")
+        val SERVER = stringPreferencesKey("server_url")
+        val TOKEN = stringPreferencesKey("api_token")
+        val BIRTH_DATE = stringPreferencesKey("birth_date")
+        val BIRTH_TIME = stringPreferencesKey("birth_time")
+        val BIRTH_PLACE = stringPreferencesKey("birth_place")
+        val BIRTH_LAT = doublePreferencesKey("birth_lat")
+        val BIRTH_LON = doublePreferencesKey("birth_lon")
+        val W_PLACE = stringPreferencesKey("weather_place")
+        val W_LAT = doublePreferencesKey("weather_lat")
+        val W_LON = doublePreferencesKey("weather_lon")
+    }
+
+    val settings: Flow<Settings> = store.data.map { p ->
+        val d = Settings()
+        Settings(
+            hour = p[Keys.HOUR] ?: d.hour,
+            minute = p[Keys.MINUTE] ?: d.minute,
+            days = p[Keys.DAYS]?.let(::maskToDays) ?: d.days,
+            radioEnabled = p[Keys.RADIO] ?: d.radioEnabled,
+            wakeMode = p[Keys.WAKE] ?: d.wakeMode,
+            musicMinutes = p[Keys.MUSIC] ?: d.musicMinutes,
+            articleCount = p[Keys.ARTICLES] ?: d.articleCount,
+            voiceName = p[Keys.VOICE]?.takeIf { it.isNotBlank() },
+            speechRate = p[Keys.RATE] ?: d.speechRate,
+            serverUrl = p[Keys.SERVER]?.takeIf { it.isNotBlank() } ?: defaultServerUrl,
+            apiToken = p[Keys.TOKEN]?.takeIf { it.isNotBlank() } ?: defaultApiToken,
+            birthDate = p[Keys.BIRTH_DATE]?.takeIf { it.isNotBlank() },
+            birthTime = p[Keys.BIRTH_TIME]?.takeIf { it.isNotBlank() },
+            birthPlace = p[Keys.BIRTH_PLACE]?.takeIf { it.isNotBlank() },
+            birthLatitude = p[Keys.BIRTH_LAT],
+            birthLongitude = p[Keys.BIRTH_LON],
+            weatherPlace = p[Keys.W_PLACE] ?: d.weatherPlace,
+            weatherLatitude = p[Keys.W_LAT] ?: d.weatherLatitude,
+            weatherLongitude = p[Keys.W_LON] ?: d.weatherLongitude,
+        )
+    }
+
+    suspend fun current(): Settings = settings.first()
+
+    suspend fun save(s: Settings) {
+        store.edit { p ->
+            p[Keys.HOUR] = s.hour.coerceIn(0, 23)
+            p[Keys.MINUTE] = s.minute.coerceIn(0, 59)
+            p[Keys.DAYS] = daysToMask(s.days)
+            p[Keys.RADIO] = s.radioEnabled
+            p[Keys.WAKE] = s.wakeMode
+            p[Keys.MUSIC] = s.musicMinutes.coerceIn(0, 60)
+            p[Keys.ARTICLES] = s.articleCount.coerceIn(5, 10)
+            p[Keys.VOICE] = s.voiceName.orEmpty()
+            p[Keys.RATE] = s.speechRate.coerceIn(0.5f, 2.0f)
+            p[Keys.SERVER] = s.serverUrl.trim().trimEnd('/')
+            p[Keys.TOKEN] = s.apiToken.trim()
+            p[Keys.BIRTH_DATE] = s.birthDate.orEmpty()
+            p[Keys.BIRTH_TIME] = s.birthTime.orEmpty()
+            p[Keys.BIRTH_PLACE] = s.birthPlace.orEmpty()
+            s.birthLatitude?.let { p[Keys.BIRTH_LAT] = it } ?: p.remove(Keys.BIRTH_LAT)
+            s.birthLongitude?.let { p[Keys.BIRTH_LON] = it } ?: p.remove(Keys.BIRTH_LON)
+            p[Keys.W_PLACE] = s.weatherPlace
+            p[Keys.W_LAT] = s.weatherLatitude
+            p[Keys.W_LON] = s.weatherLongitude
+        }
+    }
+
+    companion object {
+        fun daysToMask(days: Set<DayOfWeek>): Int = days.fold(0) { acc, d -> acc or (1 shl (d.value - 1)) }
+        fun maskToDays(mask: Int): Set<DayOfWeek> =
+            DayOfWeek.values().filter { mask and (1 shl (it.value - 1)) != 0 }.toSet()
+    }
+}

@@ -1,0 +1,93 @@
+"""Settings and sources loading."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG_DIR = ROOT / "config"
+OUTPUT_DIR = ROOT / "sortie"
+MODELS_DIR = ROOT / "modeles"
+
+DEFAULT_WEIGHTS = {"interest": 0.25, "novelty": 0.25, "importance": 0.20, "freshness": 0.10,
+                   "source": 0.10, "rotation": 0.10, "redundancy": 0.10}
+
+
+@dataclass
+class Settings:
+    max_articles: int = 6
+    max_per_theme: int = 2
+    min_themes: int = 3
+    weights: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
+    news_window_hours: int = 24
+    deep_window_days: int = 30
+    deep_themes: list[str] = field(default_factory=lambda: [
+        "sciences_nature", "couture_crochet_broderie", "art", "psychologie"])
+    novelty_days: int = 7
+    novelty_sim_low: float = 0.55
+    novelty_sim_high: float = 0.90
+    duplicate_threshold: float = 0.80
+    redundancy_sim_low: float = 0.40
+    redundancy_sim_high: float = 0.90
+    rotation_cap_days: int = 7
+    shortlist_size: int = 25
+    default_reliability: float = 0.7
+    source_reliability: dict[str, float] = field(default_factory=dict)
+    theme_weights: dict[str, float] = field(default_factory=dict)
+    disabled_sources: list[str] = field(default_factory=list)
+    blacklist_sources: list[str] = field(default_factory=list)
+    blacklist_domains: list[str] = field(default_factory=list)
+    fetch_timeout_s: float = 15
+    collect_deadline_s: float = 90
+    collect_workers: int = 16
+    max_entries_per_feed: int = 30
+    weather: dict[str, Any] = field(default_factory=lambda: {
+        "place": "Besançon", "latitude": 47.2378, "longitude": 6.0241, "timezone": "Europe/Paris"})
+    gemini_model: str = "gemini-flash-latest"
+    gemini_fallback_model: str = "gemini-flash-lite-latest"
+    max_llm_calls: int = 3
+    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    voice_model: str = "fr_FR-siwis-medium"
+
+    def snapshot(self) -> dict[str, Any]:
+        """Copy of the settings, for the report (contains no secret)."""
+        return asdict(self)
+
+
+@dataclass
+class Feed:
+    name: str
+    url: str
+    lang: str
+    theme: str
+    paywall: bool = False
+
+
+def load_settings(path: Path | None = None) -> Settings:
+    path = path or CONFIG_DIR / "reglages.yaml"
+    settings = Settings()
+    if path.exists():
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        known = {f.name for f in fields(Settings)}
+        for key, value in data.items():
+            if key not in known:
+                raise ValueError(f"Réglage inconnu : {key}")
+            setattr(settings, key, value)
+    settings.weights = {**DEFAULT_WEIGHTS, **settings.weights}
+    return settings
+
+
+def load_sources(path: Path | None = None) -> tuple[list[Feed], dict[str, float]]:
+    """Return the feeds and the weight (priority) of each theme."""
+    path = path or CONFIG_DIR / "sources.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    feeds: list[Feed] = []
+    weights: dict[str, float] = {}
+    for theme, block in data["themes"].items():
+        weights[theme] = float(block["weight"])
+        for f in block["feeds"]:
+            feeds.append(Feed(f["name"], f["url"], f.get("lang", "fr"), theme, bool(f.get("paywall", False))))
+    return feeds, weights

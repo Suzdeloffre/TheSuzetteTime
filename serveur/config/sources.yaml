@@ -39,7 +39,7 @@ themes:
   mecanique: {weight: 0.4, feeds: [
     {name: Motor1 France, url: "https://fr.motor1.com/rss/news/all/", lang: fr},
     {name: Auto Plus, url: "https://www.autoplus.fr/feed", lang: fr},
-    {name: AutoHebdo, url: "https://www.autohebdo.fr/feed", lang: fr},
+    {name: Car and Driver, url: "https://www.caranddriver.com/rss/all.xml/", lang: en},
     {name: Hackaday, url: "https://hackaday.com/blog/feed/", lang: en}]}
   informatique: {weight: 0.5, feeds: [
     {name: Next, url: "https://next.ink/feed/", lang: fr},
@@ -68,14 +68,14 @@ themes:
     {name: Robb Report, url: "https://robbreport.com/feed", lang: en},
     {name: Luxury Daily, url: "https://www.luxurydaily.com/feed/", lang: en}]}
   hotellerie_luxe: {weight: 0.6, feeds: [
-    {name: Hospitality ON, url: "https://www.hospitality-on.com/rss.xml", lang: fr},
+    {name: Hotel Management, url: "https://www.hotelmanagement.net/rss.xml", lang: en},
     {name: Hotel Designs, url: "https://www.hoteldesigns.net/feed/", lang: en},
     {name: Hospitality Net, url: "https://www.hospitalitynet.org/rss/news.xml", lang: en},
     {name: Skift, url: "https://skift.com/feed/", lang: en, paywall: true}]}
   mode: {weight: 0.4, feeds: [
     {name: Vogue France, url: "https://www.vogue.fr/feed/rss", lang: fr},
     {name: Fashionista, url: "https://www.fashionista.com/.rss/full/", lang: en},
-    {name: The Business of Fashion, url: "https://www.businessoffashion.com/arc/outboundfeeds/rss/", lang: en, paywall: true},
+    {name: Highsnobiety, url: "https://www.highsnobiety.com/feed/", lang: en},
     {name: WWD, url: "https://wwd.com/feed/", lang: en, paywall: true}]}
   couture_crochet_broderie: {weight: 0.4, feeds: [
     {name: Modes et Travaux, url: "https://www.modesettravaux.fr/feed", lang: fr},

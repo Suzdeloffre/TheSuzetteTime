@@ -29,11 +29,12 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | A-10 | F6 | Construire la liste de lecture à partir d'une édition et des données locales | Ordre : générique, météo, actualités, agenda, tâches, horoscope, clôture | Auto: RadioPlaylistTest#segmentsInBroadcastOrder | V0a |
 | A-11 | F6, confidentialité | Construire les rubriques agenda et tâches | Elles sont lues par la voix du téléphone, jamais demandées au serveur | Auto: RadioPlaylistTest#agendaAndTasksUseLocalSpeech | V0a |
 | A-12 | F7 | Pause, reprise, rubrique suivante, vitesse 1,25 | L'état du lecteur suit chaque commande ; « suivante » passe au début de la rubrique d'après | Auto: RadioControllerTest#pauseResumeNextAndSpeed | V0a |
-| A-13 | F7 | Écouter avec les sous-titres | Le sous-titre affiché correspond au passage en cours | Manuel | V1 |
+| A-13 | F7 | Écouter avec les sous-titres | Le sous-titre affiché correspond au passage en cours | Auto: SubtitleTrackTest ; RadioScreenTest (affichage du cadran et des sous-titres à vérifier à l'œil) | V1 |
 | A-14 | F8 | Télécharger l'édition la nuit puis couper le réseau | Journal et audio restent lisibles hors ligne | Auto: EditionDownloadWorkerTest#downloadsEditionAndAudioToCache ; hors ligne réel : Manuel | V1 |
 | A-15 | F16 | Mode réveil activé, musique de 2 minutes | La musique démarre en fondu, la radio enchaîne après 2 minutes ; boutons arrêt et report | Auto: WakeSequenceTest#musicThenRadioAfterConfiguredMinutes | V0a |
 | A-16 | F16 | Mode réveil sur le téléphone, écran verrouillé | Écran plein écran, musique puis radio | Manuel | V0a |
-| A-17 | F17 | Changer la voix et la vitesse dans les réglages | La radio suivante utilise ces réglages | Manuel | V1 |
+| A-17 | F17 | Changer la voix et la vitesse dans les réglages | La radio suivante utilise ces réglages | Auto: LocalSpeechTest#usesConfiguredVoiceAndRate (voix entendue à vérifier sur le téléphone) | V1 |
+| A-55 | F6 | Générer l'édition du jour (Auto + Manuel) puis écouter la radio | Radio fidèle au texte complet des articles gratuits, d'une durée adaptée au contenu (ni minimum de mots ni durée imposée), sans information absente du texte ; articles payants jamais récupérés ; repli sur l'extrait avec alerte non bloquante ; texte complet absent de l'édition et des rapports | Auto: test_radio_script.py::test_prompt_gives_full_text_and_forbids_adding, test_prompt_without_full_text_falls_back_to_excerpt_and_has_no_fixed_length, test_template_script_covers_all_sections_with_full_excerpts_and_transitions ; test_fulltext.py::test_extract_text_keeps_article_and_drops_menu_and_footer, test_paywalled_articles_are_never_requested, test_at_most_six_pages_with_delay_between_them, test_failure_or_empty_page_falls_back_to_excerpt_with_alert ; test_pipeline.py::test_full_text_reaches_the_prompt_but_never_edition_or_reports, test_page_fetch_failure_keeps_excerpt_with_non_blocking_alert, test_short_script_is_not_an_alert_and_report_has_word_count ; fidélité et durée réelles : Manuel | V1 |
 
 ## Journal
 
@@ -68,7 +69,7 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | ID | Exigence | Étapes | Résultat attendu | Type | Version |
 |---|---|---|---|---|---|
 | A-36 | F18, rapports | Générer une édition | Rapport JSON et Markdown : copie des réglages, entonnoir, retenus avec le détail des 7 termes du score, 10 meilleurs refusés avec raison, alertes | Auto: test_report.py::test_report_contains_funnel_components_and_rejected | V0b |
-| A-37 | F18 | Ouvrir l'écran Rapports, exporter | Rapports classés par date, partage du fichier | Manuel | V1 |
+| A-37 | F18 | Ouvrir l'écran Rapports, exporter | Rapports classés par date, partage du fichier | Auto: ReportsScreenTest#listsReportsByDateAndShares | V1 |
 | A-38 | V2 | Modifier un poids, générer l'édition du lendemain | Le rapport montre le changement de classement | Manuel | V2 |
 
 ## Horoscope (divertissement)
@@ -77,17 +78,22 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 |---|---|---|---|---|---|
 | A-39 | F22 | Calculer le jour chinois pour une date connue | Tronc céleste, branche terrestre et animal exacts (comparés à un calendrier de référence) | Auto: test_horoscope.py::test_chinese_day_for_known_date | V0b |
 | A-40 | F22 | Calculer les transits du jour pour un thème natal fictif | Positions planétaires et aspects aux planètes natales, cohérents avec une éphéméride de référence (à 1° près) | Auto: test_horoscope.py::test_transits_against_natal_chart | V0b |
-| A-41 | F22 | Générer l'horoscope | Le texte porte la mention « Divertissement, rédigé par l'IA » ; sans données de naissance, la rubrique est omise | Auto: test_horoscope.py::test_disclaimer_and_omitted_without_birth_data | V0b |
+| A-41 | F22 | Générer l'horoscope | Texte rédigé par Gemini : mention « Divertissement, rédigé par l'IA » ; sans Gemini : « Divertissement, calculé d'après les astres » ; sans données de naissance, la rubrique est omise | Auto: test_horoscope.py::test_disclaimer_and_omitted_without_birth_data, test_horoscope.py::test_template_disclaimer_does_not_claim_ai | V0b |
 | A-42 | F23 | Saisir date, heure et lieu de naissance dans les réglages | Données enregistrées sur le téléphone, jamais dans le dépôt Git | Auto: SettingsRepositoryTest#storesBirthData ; dépôt : `git grep` ne trouve aucune donnée de naissance réelle | V1 |
 
 ## Intégrations et confidentialité
 
 | ID | Exigence | Étapes | Résultat attendu | Type | Version |
 |---|---|---|---|---|---|
-| A-43 | ToDoToday | Lire les tâches du jour depuis un curseur du ContentProvider | Tâches non terminées du jour (et en retard), triées par priorité | Auto: TodoTodayReaderTest#readsTodayTasksFromCursor | V0a |
-| A-44 | ToDoToday | Sur le téléphone, avec ToDoToday installée | Les vraies tâches du jour sont lues à la radio | Manuel | V0a |
+| A-43 | ToDoToday | Lire les tâches depuis un curseur du ContentProvider | Les 3 premières tâches non terminées, **quelle que soit leur échéance** (priorité ToDoToday, puis échéance la plus proche, puis ordre manuel), lues avec leur échéance (« échéance dépassée », « à faire aujourd'hui », « échéance le 9 décembre ») | Auto: TodoTodayReaderTest#readsTopThreeActiveTasksWhateverTheDeadline, TodoTodayReaderTest#tasksAreSpokenWithTheirDeadline | V0a |
+| A-44 | ToDoToday | Sur le téléphone, avec ToDoToday installée | Les 3 premières vraies tâches sont lues à la radio, même si leur échéance n'est pas aujourd'hui | Manuel | V0a |
 | A-45 | Agenda | Lire les événements du jour (CalendarContract simulé) | Événements du jour triés par heure, journées entières en premier | Auto: CalendarReaderTest#readsTodayEvents | V0a |
 | A-46 | F19 | Premier lancement | Chaque permission (notifications, alarmes exactes, agenda, tâches ToDoToday, plein écran) est demandée avec une phrase d'explication | Manuel | V0a |
 | A-47 | F24 | Lire le ContentProvider de l'édition depuis une autre application | État de l'édition du jour (absente, non lue, lue) ; Retrofutur affiche l'enveloppe | Auto: EditionProviderTest#exposesTodayEditionState ; Retrofutur : Manuel | V1 |
 | A-48 | Secrets | Parcourir le dépôt | Aucune clé d'API, aucun mot de passe, aucune donnée de naissance réelle | Auto: test_repo_hygiene.py::test_no_secrets_committed | V0b |
 | A-49 | Style | Parcourir enveloppe, lettre, radio, une | Direction steampunk : laiton, papier vieilli, polices IM Fell English et Old Standard TT ; texte lisible avec la taille système | Manuel | V1 |
+| A-50 | API V1 | Appeler une route (hors `/v1/sante`) sans jeton, avec un faux jeton ou sans jeton configuré côté serveur | 401 ; `/v1/sante` répond sans jeton | Auto: test_api.py::test_missing_or_wrong_token_is_401, test_api.py::test_unconfigured_server_refuses_everything, test_api.py::test_health_needs_no_token | V1 |
+| A-51 | API V1 | Demander `/v1/editions/latest`, une édition par date, un fichier audio ou rapport, la liste des rapports | Dernière édition, édition du jour, fichier avec le bon type, 404 si absent | Auto: test_api.py::test_latest_edition_and_files, test_api.py::test_reports_list | V1 |
+| A-52 | API V1 | Demander un fichier avec `..` dans le chemin (y compris encodé) | Refusé (400 ou 404), aucun fichier hors de l'édition n'est lu | Auto: test_api.py::test_dotdot_paths_are_refused, test_storage.py::test_local_storage | V1 |
+| A-53 | F23 | `PUT /v1/profil` (naissance, météo, nombre d'articles), puis génération | Profil validé et stocké dans `profil.json` ; la génération suivante utilise sa météo, son nombre d'articles et son horoscope ; `naissance: null` retire l'horoscope | Auto: test_api.py::test_put_profile_validates_and_stores, test_api.py::test_generation_uses_the_stored_profile | V1 |
+| A-54 | Stockage | Écrire, lire, lister les dates avec le dossier local et avec un faux Cloud Storage | Même comportement des deux ; chemins dangereux refusés ; choix selon `SUZETTE_STOCKAGE` | Auto: test_storage.py | V1 |

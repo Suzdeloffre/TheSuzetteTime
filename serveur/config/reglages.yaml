@@ -1,0 +1,33 @@
+# Réglages du moteur éditorial (copiés dans chaque rapport). Aucun secret ici.
+max_articles: 6          # 5 à 10
+max_per_theme: 2
+min_themes: 3
+weights: {interest: 0.25, novelty: 0.25, importance: 0.20, freshness: 0.10, source: 0.10, rotation: 0.10, redundancy: 0.10}
+news_window_hours: 24
+deep_window_days: 30
+# Thèmes de fond : fenêtre de 30 jours au lieu de 24 h
+deep_themes: [sciences_nature, couture_crochet_broderie, art, psychologie]
+novelty_days: 7
+novelty_sim_low: 0.55     # en dessous : article inédit (N = 1)
+novelty_sim_high: 0.90    # au dessus : déjà couvert (N = 0)
+duplicate_threshold: 0.80
+redundancy_sim_low: 0.40
+redundancy_sim_high: 0.90
+rotation_cap_days: 7
+shortlist_size: 25        # candidats envoyés au tri final de l'IA
+default_reliability: 0.7
+source_reliability: {}    # ex. {"Nature": 0.95}
+theme_weights: {}         # remplace le poids du thème de sources.yaml
+disabled_sources: []
+blacklist_sources: []
+blacklist_domains: []
+fetch_timeout_s: 15
+collect_deadline_s: 90
+collect_workers: 16
+max_entries_per_feed: 30
+weather: {place: Besançon, latitude: 47.2378, longitude: 6.0241, timezone: Europe/Paris}
+gemini_model: gemini-flash-latest
+gemini_fallback_model: gemini-flash-lite-latest  # used once when the main model is overloaded (503)
+max_llm_calls: 3
+embedding_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+voice_model: fr_FR-siwis-medium

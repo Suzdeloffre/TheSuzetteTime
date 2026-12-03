@@ -1,0 +1,125 @@
+package com.example.thesuzettetime.ui.radio
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.thesuzettetime.ui.Steampunk
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+/** What the radio screen shows. [subtitle] is already resolved from the playback position (see SubtitleTrack). */
+data class RadioScreenState(
+    val titles: List<String> = emptyList(),
+    val index: Int = 0,
+    val playing: Boolean = false,
+    val speed: Float = 1f,
+    val subtitle: String? = null,
+)
+
+/** Needle angle in degrees for section [index] of [count]: the dial spans -120 to +120 degrees from the top. */
+fun needleAngle(index: Int, count: Int): Float =
+    if (count <= 1) 0f else -120f + 240f * index.coerceIn(0, count - 1) / (count - 1)
+
+/** Brass radio set: dial with a needle moving from section to section, controls, and synchronised subtitles. */
+@Composable
+fun RadioScreen(
+    state: RadioScreenState,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
+    onSpeed: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.fillMaxSize().background(Steampunk.Paper).verticalScroll(rememberScrollState()).padding(16.dp).testTag("radio_screen"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("La radio", style = MaterialTheme.typography.headlineMedium)
+        RadioDial(state.titles.size, state.index, Modifier.fillMaxWidth(0.9f).aspectRatio(1.5f))
+        Text(
+            state.titles.getOrNull(state.index) ?: "Radio à l'arrêt",
+            style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.testTag("radio_section"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onToggle) { Text(if (state.playing) "Pause" else "Reprendre") }
+            Button(onClick = onNext) { Text("Rubrique suivante") }
+            OutlinedButton(onClick = onSpeed) { Text("x${state.speed}") }
+        }
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 96.dp).background(Steampunk.Ink).padding(12.dp).testTag("subtitle_box"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(state.subtitle.orEmpty(), color = Steampunk.Paper, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** The dial, drawn with Canvas: brass bezel, graduated arc with one mark per section, and the needle. */
+@Composable
+fun RadioDial(count: Int, index: Int, modifier: Modifier = Modifier) {
+    val angle by animateFloatAsState(needleAngle(index, count), tween(600), label = "needle")
+    Canvas(modifier.semantics { contentDescription = "Cadran de la radio, rubrique ${index + 1} sur $count" }) {
+        // Half-disc dial: the centre sits near the bottom of the canvas.
+        val radius = min(size.width / 2f, size.height * 0.92f)
+        val centre = Offset(size.width / 2f, size.height * 0.95f)
+        drawCircle(
+            Brush.radialGradient(listOf(Color(0xFFE9C873), Steampunk.Brass, Steampunk.DeepBrass), centre, radius),
+            radius, centre,
+        )
+        drawCircle(Steampunk.Ink, radius, centre, style = androidx.compose.ui.graphics.drawscope.Stroke(radius * 0.025f))
+        drawCircle(Steampunk.Paper, radius * 0.88f, centre)
+        drawCircle(Steampunk.DeepBrass, radius * 0.88f, centre, style = androidx.compose.ui.graphics.drawscope.Stroke(radius * 0.01f))
+        // Graduations
+        val fine = 24
+        for (i in 0..fine) {
+            val a = -120f + 240f * i / fine
+            tick(centre, a, radius * 0.80f, radius * 0.86f, Steampunk.Ink.copy(alpha = 0.5f), radius * 0.006f)
+        }
+        // One bold mark per section
+        for (i in 0 until count) {
+            tick(centre, needleAngle(i, count), radius * 0.70f, radius * 0.86f, if (i == index) Steampunk.Wax else Steampunk.Ink, radius * 0.016f)
+        }
+        // Needle and hub
+        tick(centre, angle, 0f, radius * 0.84f, Steampunk.Wax, radius * 0.02f)
+        drawCircle(Steampunk.Brass, radius * 0.07f, centre)
+        drawCircle(Steampunk.Ink, radius * 0.07f, centre, style = androidx.compose.ui.graphics.drawscope.Stroke(radius * 0.012f))
+    }
+}
+
+private fun DrawScope.tick(centre: Offset, degreesFromTop: Float, from: Float, to: Float, color: Color, width: Float) {
+    val rad = Math.toRadians(degreesFromTop.toDouble())
+    val dx = sin(rad).toFloat()
+    val dy = -cos(rad).toFloat()
+    drawLine(color, Offset(centre.x + dx * from, centre.y + dy * from), Offset(centre.x + dx * to, centre.y + dy * to), width, StrokeCap.Round)
+}

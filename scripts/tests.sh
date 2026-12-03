@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 status=0
 
 echo "== Serveur (pytest) =="
-( cd serveur && python3 -m pytest -q ) || status=1
+( cd serveur && .venv/bin/python -m pytest -q ) || status=1
 
 echo; echo "== Application (Robolectric) =="
 ( cd android && ./gradlew -q testDebugUnitTest ) || status=1
