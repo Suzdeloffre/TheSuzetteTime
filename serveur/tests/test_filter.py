@@ -31,3 +31,15 @@ def test_duplicates_merged_across_sources(settings, embedder):
     main = next(a for a in kept if a.theme == "voyage")
     assert main.source == "Le Figaro Voyages"
     assert main.also_covered_by == ["Air Journal", "Guardian"]
+
+
+def test_feed_reliability_from_sources_yaml_overridden_by_settings(tmp_path):
+    from suzette.config import Settings, load_sources, with_feed_reliability
+    y = tmp_path / "sources.yaml"
+    y.write_text('themes:\n  t: {weight: 0.5, feeds: [\n'
+                 '    {name: A, url: "https://a", reliability: 0.95},\n'
+                 '    {name: B, url: "https://b", reliability: 0.6},\n'
+                 '    {name: C, url: "https://c"}]}\n', encoding="utf-8")
+    feeds, _ = load_sources(y)
+    s = with_feed_reliability(Settings(source_reliability={"B": 0.8}), feeds)
+    assert s.source_reliability == {"A": 0.95, "B": 0.8}

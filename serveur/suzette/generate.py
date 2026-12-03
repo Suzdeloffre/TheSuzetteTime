@@ -20,7 +20,7 @@ from . import horoscope as horo
 from . import script as scr
 from . import voice as vox
 from .collect import Fetcher, collect, http_fetch
-from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources
+from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources, with_feed_reliability
 from .embed import Embedder, default_embedder
 from .filter import filter_sources, merge_duplicates
 from .history import load_history, record_edition
@@ -263,6 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     day = datetime.now(PARIS).date() if args.date == "today" else date.fromisoformat(args.date)
     settings = load_settings()
     feeds, theme_weights = load_sources()
+    settings = with_feed_reliability(settings, feeds)
     llm = GeminiLLM(settings.gemini_model, settings.max_llm_calls, fallback_model=settings.gemini_fallback_model) if os.environ.get("GEMINI_API_KEY") else NoLLM()
     storage = LocalStorage(args.out) if args.out else open_storage()
     t0 = clock.monotonic()

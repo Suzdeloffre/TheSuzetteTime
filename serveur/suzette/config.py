@@ -1,7 +1,7 @@
 """Settings and sources loading."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import replace, asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +64,8 @@ class Feed:
     lang: str
     theme: str
     paywall: bool = False
+    # Reliability of the source (0-1), set in sources.yaml; None = default_reliability.
+    reliability: float | None = None
 
 
 def load_settings(path: Path | None = None) -> Settings:
@@ -89,5 +91,13 @@ def load_sources(path: Path | None = None) -> tuple[list[Feed], dict[str, float]
     for theme, block in data["themes"].items():
         weights[theme] = float(block["weight"])
         for f in block["feeds"]:
-            feeds.append(Feed(f["name"], f["url"], f.get("lang", "fr"), theme, bool(f.get("paywall", False))))
+            rel = f.get("reliability")
+            feeds.append(Feed(f["name"], f["url"], f.get("lang", "fr"), theme, bool(f.get("paywall", False)),
+                              float(rel) if rel is not None else None))
     return feeds, weights
+
+
+def with_feed_reliability(settings: Settings, feeds: list[Feed]) -> Settings:
+    """Reliability from sources.yaml, overridden by ``source_reliability`` in reglages.yaml."""
+    from_feeds = {f.name: f.reliability for f in feeds if f.reliability is not None}
+    return replace(settings, source_reliability={**from_feeds, **settings.source_reliability})
