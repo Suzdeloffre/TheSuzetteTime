@@ -97,7 +97,7 @@ def test_default_lexicon_file_content():
     from suzette.voice import load_lexicon, PRONUNCIATION_PATH
     lex = load_lexicon()
     assert PRONUNCIATION_PATH.name == "prononciation.yaml"
-    assert lex["the"] == "zə" and lex["guardian"] == "ɡˈaʁdjan" and lex["silverstone"] == "sˈilvœʁstˌɔn"
+    assert lex["time"] == "tˈajm" and lex["the"] == "zə" and lex["guardian"] == "ɡˈaʁdjan" and lex["silverstone"] == "sˈilvœʁstˌɔn"
     assert load_lexicon(PRONUNCIATION_PATH.with_name("absent.yaml")) == {}
 
 
@@ -162,3 +162,13 @@ def test_phonemes_never_reach_subtitles():
     from suzette.voice import subtitles
     subs = subtitles("Selon <en>Nature</en>, une étude.", 4.0)
     assert [s["text"] for s in subs] == ["Selon Nature, une étude."] and "[[" not in str(subs)
+
+
+def test_journal_name_is_said_ze_suzette_taime():
+    """The and Time in English, Suzette in French; subtitles keep the plain name; existing tags are left alone."""
+    from suzette.voice import piper_text, tag_title, subtitles, load_lexicon, EnglishPhonemes
+    en = EnglishPhonemes(load_lexicon(), None)
+    assert piper_text("Ici the suzette TIME, bonjour.", en) == "Ici [[ zə ]] Suzette [[ tˈajm, ]] bonjour."
+    assert tag_title("Ici The Suzette Time.") == "Ici <en>The</en> Suzette <en>Time</en>."
+    assert tag_title("Voir <en>The Suzette Time</en>.") == "Voir <en>The Suzette Time</en>."
+    assert subtitles("Bonjour, ici The Suzette Time.", 3.0)[0]["text"] == "Bonjour, ici The Suzette Time."

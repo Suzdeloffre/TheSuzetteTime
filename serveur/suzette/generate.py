@@ -22,8 +22,8 @@ from . import script as scr
 from . import voice as vox
 from .collect import Fetcher, collect, http_fetch
 from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources, with_feed_reliability
-from .embed import Embedder, default_embedder
-from .filter import filter_sources, merge_duplicates
+from .embed import CachedEmbedder, Embedder, default_embedder
+from .filter import drop_already_broadcast, filter_sources, merge_duplicates
 from .history import load_history, record_edition
 from .llm import LLM, GeminiLLM, LLMError, NoLLM
 from .models import Article
@@ -175,18 +175,27 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
             articles, feed_alerts, stats = collect(feeds, settings, now, deps.fetch)
         alerts += feed_alerts
         funnel.update(feeds=stats["feeds"], feeds_ok=stats["feeds_ok"], collected=len(articles))
+        history = load_history(out_root / "historique.json")
         with timer.step("filtre_doublons"):
             articles, counts = filter_sources(articles, settings)
             funnel.update(counts)
+            funnel["after_source_filter"] = len(articles)
             embedder = deps.embedder
             if embedder is None:
                 embedder, alert = default_embedder(settings.embedding_model)
                 if alert:
                     alerts.append(alert)
+                else:
+                    embedder = CachedEmbedder(embedder, out_root / "embeddings.npz", settings.embedding_model)
             articles, removed = merge_duplicates(articles, settings, embedder)
-        funnel["duplicates"] = len(removed)
+            funnel["duplicates"] = len(removed)
+            funnel["after_duplicates"] = len(articles)
+            articles, rebroadcast = drop_already_broadcast(articles, history, day, settings, embedder)
+            funnel.update(rebroadcast)
+            if hasattr(embedder, "save"):
+                embedder.save()
+                funnel["embeddings_cached"], funnel["embeddings_computed"] = embedder.hits, embedder.misses
         funnel["scored"] = len(articles)
-        history = load_history(out_root / "historique.json")
         with timer.step("embeddings_score"):
             score_articles(articles, theme_weights, history, settings, embedder, now, day)
             candidates = shortlist(articles, settings)
@@ -319,6 +328,9 @@ def run_stored(day: date, storage: Storage, settings: Settings, deps: Deps, feed
         history = storage.read("historique.json")
         if history is not None:
             (work / "historique.json").write_bytes(history)
+        cache = storage.read("embeddings.npz")
+        if cache is not None:
+            (work / "embeddings.npz").write_bytes(cache)
         settings, birth_path = apply_profile(load_profile(storage), settings, work)
         edition = run(day, settings, deps, feeds, theme_weights, work, birth_path)
         for f in sorted(p for p in work.rglob("*") if p.is_file() and p.suffix != ".yaml"):

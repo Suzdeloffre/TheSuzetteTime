@@ -37,6 +37,7 @@ def build_report(day: date, settings: Settings, funnel: dict, kept: list[Article
         "funnel": funnel,
         "kept": [{"title": a.title, "source": a.source, "theme": a.theme, "url": a.url,
                   "score": round(a.score, 3), "score_raw": round(a.score_raw, 4),
+                  "similar_titles": a.similar_titles,
                   "components": {k: round(v, 3) for k, v in a.components.items()},
                   "llm_importance": a.llm_importance, "reason": kept_reason(a)} for a in kept],
         "rejected_top": [{"title": a.title, "source": a.source, "theme": a.theme, "score": round(a.score, 3),

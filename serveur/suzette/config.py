@@ -22,8 +22,15 @@ class Settings:
     max_per_theme: int = 2
     min_themes: int = 3
     weights: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
-    news_window_hours: int = 24
-    deep_window_days: int = 30
+    # Windows: older articles are dropped at collection. News (themes outside deep_themes) and deep themes.
+    news_window_days: int = 5
+    deep_window_days: int = 15
+    # Freshness F is 1 up to these ages, then falls gradually to 0 at the end of the window
+    news_full_hours: int = 24
+    deep_full_days: int = 2
+    freshness_curve: str = "cosine"  # "cosine" (soft, no kink) or "linear"
+    # Importance G: grows with the number of similar titles (similarity from this value), 5 titles or more = 1
+    importance_sim_threshold: float = 0.7
     deep_themes: list[str] = field(default_factory=lambda: [
         "sciences_nature", "couture_crochet_broderie", "art", "psychologie"])
     novelty_days: int = 7

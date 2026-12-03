@@ -33,7 +33,52 @@ class FastEmbedder:
     def embed(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, 1), dtype=np.float32)
-        return _normalise(np.array(list(self._model.embed(texts)), dtype=np.float32))
+        # Small batches of texts sorted by length: less padding, ~10 % faster, same vectors.
+        order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+        done = np.array(list(self._model.embed([texts[i] for i in order], batch_size=16)), dtype=np.float32)
+        out = np.zeros_like(done)
+        out[order] = done
+        return _normalise(out)
+
+
+class CachedEmbedder:
+    """Remembers the vectors of the texts already seen (file ``embeddings.npz``, kept in the storage), so that a
+    5-day window is not embedded again every night. ``save`` keeps only the texts used by this run."""
+
+    def __init__(self, inner: Embedder, path: Path, model: str = ""):
+        self.inner, self.path, self.model = inner, path, model
+        self.cache: dict[str, np.ndarray] = {}
+        self.used: set[str] = set()
+        self.hits = self.misses = 0
+        try:
+            data = np.load(path, allow_pickle=False)
+            if str(data["model"]) == model:
+                self.cache = dict(zip(data["keys"].tolist(), data["vectors"].astype(np.float32)))
+        except Exception:  # noqa: BLE001  no cache, or unreadable: start again
+            self.cache = {}
+
+    @staticmethod
+    def _key(text: str) -> str:
+        return hashlib.sha1(text.encode("utf-8")).hexdigest()[:20]
+
+    def embed(self, texts: list[str]) -> np.ndarray:
+        keys = [self._key(t) for t in texts]
+        missing = {k: t for k, t in zip(keys, texts) if k not in self.cache}
+        if missing:
+            for k, v in zip(missing, self.inner.embed(list(missing.values()))):
+                self.cache[k] = v
+        self.hits += len(texts) - len(missing)
+        self.misses += len(missing)
+        self.used.update(keys)
+        return np.stack([self.cache[k] for k in keys]) if keys else np.zeros((0, 1), dtype=np.float32)
+
+    def save(self) -> None:
+        keep = [k for k in self.cache if k in self.used]
+        if not keep:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(self.path, model=np.array(self.model), keys=np.array(keep),
+                            vectors=np.stack([self.cache[k] for k in keep]).astype(np.float16))
 
 
 class HashingEmbedder:

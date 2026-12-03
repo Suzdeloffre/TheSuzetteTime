@@ -5,6 +5,11 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime
 
+import numpy as np
+
+# Text given to the similarity model: the title and the start of the summary only (speed)
+EMBED_EXCERPT_CHARS = 80
+
 
 @dataclass
 class Duplicate:
@@ -30,6 +35,9 @@ class Article:
     duplicates: list[Duplicate] = field(default_factory=list, repr=False, compare=False)
     # Free articles of a looser, same-subject match (paywalled representative without free duplicate)
     related: list[Duplicate] = field(default_factory=list, repr=False, compare=False)
+    # Number of articles (all sources, all days of the window) on the same subject, itself included
+    similar_titles: int = 1
+    vector: np.ndarray | None = field(default=None, repr=False, compare=False)  # similarity vector, when known
     # Written summary for the front page (paywalled articles): {"text": ..., "sources": [...]}
     summary: dict | None = field(default=None, compare=False)
     # Filled by scoring
@@ -44,7 +52,7 @@ class Article:
 
     @property
     def text(self) -> str:
-        return f"{self.title}. {self.excerpt[:200]}".strip()
+        return f"{self.title}. {self.excerpt[:EMBED_EXCERPT_CHARS]}".strip()
 
     def to_contract(self) -> dict:
         out = {

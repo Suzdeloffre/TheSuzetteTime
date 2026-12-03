@@ -85,9 +85,22 @@ class EnglishPhonemes:
         return " ".join(words) if words and all(words) else None
 
 
+_TITLE_RE = re.compile(r"\bThe\s+Suzette\s+Time\b", re.IGNORECASE)
+_EN_SPLIT_RE = re.compile(r"(<\s*en\s*>.*?<\s*/\s*en\s*>)", re.IGNORECASE | re.DOTALL)
+
+
+def tag_title(text: str) -> str:
+    """"The Suzette Time" is read "ze Suzette taïme": The and Time in English, Suzette in French.
+    Passages already inside <en> tags are left alone; subtitles keep the plain name."""
+    parts = _EN_SPLIT_RE.split(text)
+    return "".join(p if i % 2 else _TITLE_RE.sub("<en>The</en> Suzette <en>Time</en>", p)
+                   for i, p in enumerate(parts))
+
+
 def piper_text(text: str, english: EnglishPhonemes | None = None) -> str:
     """Replace each <en>...</en> by a raw phoneme block; text and punctuation around it are kept."""
     english = english or EnglishPhonemes()
+    text = tag_title(text)
 
     def block(m: re.Match) -> str:
         phonemes = english.phrase(m.group(1))
