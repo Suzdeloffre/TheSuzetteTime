@@ -94,6 +94,23 @@ object EditionDownloadScheduler {
         }
     }
 
+    /** Unique name of the immediate download, so opening the app several times queues it only once. */
+    const val NOW_WORK = "edition-download-now"
+
+    /**
+     * Downloads now when the edition of [today] is not on the phone (first launch, history cleared,
+     * phone off at download time). Does nothing without a server.
+     */
+    fun downloadNowIfMissing(context: Context, s: Settings, localDate: String?, today: LocalDate = LocalDate.now()) {
+        if (s.serverUrl.isBlank() || localDate == today.toString()) return
+        val request = OneTimeWorkRequestBuilder<EditionDownloadWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
+            .addTag(TAG)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW_WORK, ExistingWorkPolicy.KEEP, request)
+    }
+
     /** After a settings change: forget the plan and rebuild it. */
     fun reschedule(context: Context, s: Settings) {
         WorkManager.getInstance(context).cancelAllWorkByTag(TAG)

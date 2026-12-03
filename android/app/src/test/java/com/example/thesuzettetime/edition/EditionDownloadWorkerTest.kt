@@ -80,4 +80,20 @@ class EditionDownloadWorkerTest {
         val night = EditionDownloadScheduler.nextTimes(ZonedDateTime.of(2026, 12, 4, 10, 0, 0, 0, zone), s.copy(hour = 0, minute = 10))
         assertTrue(night.contains(ZonedDateTime.of(2026, 12, 6, 23, 40, 0, 0, zone)))
     }
+
+    @Test fun missingEditionOfTheDay_isDownloadedNow() { // A-56
+        val wm = androidx.work.WorkManager.getInstance(context)
+        val today = java.time.LocalDate.of(2026, 12, 3)
+        val s = Settings(serverUrl = "https://exemple.run.app", apiToken = "t")
+        // Today's edition already on the phone: nothing to do.
+        EditionDownloadScheduler.downloadNowIfMissing(context, s, "2026-12-03", today)
+        assertTrue(wm.getWorkInfosForUniqueWork(EditionDownloadScheduler.NOW_WORK).get().isEmpty())
+        // No server: nothing to do.
+        EditionDownloadScheduler.downloadNowIfMissing(context, Settings(serverUrl = ""), "2026-12-02", today)
+        assertTrue(wm.getWorkInfosForUniqueWork(EditionDownloadScheduler.NOW_WORK).get().isEmpty())
+        // Yesterday's edition (or none): one immediate download, queued once even if asked twice.
+        EditionDownloadScheduler.downloadNowIfMissing(context, s, "2026-12-02", today)
+        EditionDownloadScheduler.downloadNowIfMissing(context, s, null, today)
+        assertEquals(1, wm.getWorkInfosForUniqueWork(EditionDownloadScheduler.NOW_WORK).get().size)
+    }
 }

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 
 from .models import Article
@@ -33,12 +34,22 @@ TRANSITIONS = ["Passons maintenant à un autre sujet.", "Poursuivons notre tour 
 
 
 def word_count(script: dict[str, str]) -> int:
-    return sum(len(str(t).split()) for t in script.values())
+    return sum(len(re.sub(r"</?en>", "", str(t), flags=re.IGNORECASE).split()) for t in script.values())
 
 
 def estimated_minutes(words: int) -> float:
     """Spoken duration estimate at about 150 words per minute."""
     return words / WORDS_PER_MINUTE
+
+
+ENGLISH_TAG_RULE = (
+    "PRONONCIATION : entoure de balises <en>…</en> chaque passage qui doit être lu avec une prononciation "
+    "anglaise : titres d'œuvres ou d'articles en anglais, noms propres anglophones, termes techniques ou de mode "
+    "gardés en anglais (par exemple : le magazine <en>Nature</en>, la <en>Formula One</en>, le <en>streetwear</en>). "
+    "Les balises entourent des mots entiers, ne se chevauchent pas et ne s'emploient que dans les textes des rubriques "
+    "(jamais dans les champs « western » et « chinese »). Ne balise pas les mots français, ni les mots anglais "
+    "entrés dans l'usage courant (week-end, football). "
+    "Exemple : « Selon la revue <en>Nature</en>, l'étude <en>Quantum advantage in practice</en> ouvre une voie. » ")
 
 
 def script_prompt(day: date, articles: list[Article], weather: dict | None, horoscope_facts: dict | None,
@@ -75,6 +86,7 @@ def script_prompt(day: date, articles: list[Article], weather: dict | None, horo
           "aucun fait, chiffre, nom, citation ni contexte inventé. Si seul l'extrait est disponible, "
           "dis-le avec élégance (« l'article complet est à lire chez la source ») sans rien ajouter. "
           "Les articles en anglais sont présentés en français (traduis titre et propos). "
+          + ENGLISH_TAG_RULE +
           "N'évoque ni agenda ni tâches (ils sont lus à part).\n"
         f"Rubriques à écrire : {', '.join(rubriques)}.\n"
         "Réponds uniquement en JSON : {\"script\": {\"<rubrique>\": \"<texte>\"}, "

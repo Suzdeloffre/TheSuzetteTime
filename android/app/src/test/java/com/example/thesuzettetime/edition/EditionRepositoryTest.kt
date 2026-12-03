@@ -98,4 +98,27 @@ class EditionRepositoryTest {
         store.markRead("2026-12-03")
         assertTrue(store.isRead("2026-12-03"))
     }
+
+    @Test fun clearHistory_removesEditionsAndReadMark() = runBlocking {
+        latestStatus = 200
+        startServer()
+        val r = repo(Settings(serverUrl = server!!.url, apiToken = "t"))
+        r.loadToday()
+        store.markRead("2026-12-03")
+        val before = EditionEvents.version.value
+        r.clearHistory()
+        assertNull(store.read("2026-12-03"))
+        assertNull(store.lastWeather())
+        assertFalse(store.isRead("2026-12-03"))
+        assertTrue(EditionEvents.version.value > before)
+        assertEquals(EditionOrigin.FALLBACK, r.loadLocal().origin)
+    }
+
+    @Test fun download_notifiesEditionChange() = runBlocking {
+        latestStatus = 200
+        startServer()
+        val before = EditionEvents.version.value
+        repo(Settings(serverUrl = server!!.url, apiToken = "t")).download()
+        assertTrue(EditionEvents.version.value > before)
+    }
 }

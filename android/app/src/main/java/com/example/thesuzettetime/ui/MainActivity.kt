@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +50,6 @@ import com.example.thesuzettetime.alarm.AlarmReceiver
 import com.example.thesuzettetime.alarm.AlarmScheduler
 import com.example.thesuzettetime.alarm.EnvelopeNotification
 import com.example.thesuzettetime.edition.Article
-import com.example.thesuzettetime.edition.DemoEdition
 import com.example.thesuzettetime.radio.LocalSpeech
 import com.example.thesuzettetime.settings.Settings
 import com.example.thesuzettetime.settings.settingsRepository
@@ -78,7 +78,11 @@ private fun MainScreen() {
     val repo = remember { context.settingsRepository() }
     val scope = rememberCoroutineScope()
     val settings by produceState(Settings()) { repo.settings.collect { value = it } }
-    val edition = remember { DemoEdition.load(context) }
+    val edition by rememberTodayEdition()
+    // No edition of the day on the phone (first launch, history cleared): fetch it now instead of waiting for tomorrow.
+    LaunchedEffect(settings.serverUrl, edition.date) {
+        com.example.thesuzettetime.edition.EditionDownloadScheduler.downloadNowIfMissing(context, settings, edition.date)
+    }
     val voices by produceState(emptyList<String>()) { value = LocalSpeech.frenchVoices(context) }
     var tab by rememberSaveable { mutableStateOf(Tab.JOURNAL) }
     var article by remember { mutableStateOf<Article?>(null) }

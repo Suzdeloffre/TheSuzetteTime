@@ -156,3 +156,25 @@ def test_page_fetch_failure_keeps_excerpt_with_non_blocking_alert(feeds_and_fetc
     assert edition["fallback"] is False and edition["radio"]["segments"]
     assert any("Texte complet indisponible" in a for a in edition["alerts"])
     assert '"texte"' not in llm.prompts[-1] and "Extrait " in llm.prompts[-1]
+
+
+def test_english_tags_never_reach_the_edition(feeds_and_fetch, tmp_path):
+    """<en> tags are for the voice only: neither subtitles nor the horoscope text may show them."""
+    from datetime import date
+
+    class TaggedAnswer(FakeLLM):
+        def ask_json(self, prompt):
+            answer = super().ask_json(prompt)
+            for k, v in list(answer.get("script", {}).items()):
+                if isinstance(v, str):
+                    answer["script"][k] = v + " Selon la revue <en>Nature</en>."
+            if isinstance(answer.get("horoscope"), dict):
+                answer["horoscope"]["western"] = "Une journée <en>lucky</en> pour vous."
+            return answer
+
+    feeds, tw, fetch = feeds_and_fetch
+    edition = run(date(2026, 12, 3), Settings(), _deps(fetch, TaggedAnswer()), feeds, tw, tmp_path,
+                  _birth(tmp_path))
+    written = (tmp_path / "2026-12-03" / "edition.json").read_text(encoding="utf-8")
+    assert "<en>" not in written and "</en>" not in written
+    assert "Nature" in written
