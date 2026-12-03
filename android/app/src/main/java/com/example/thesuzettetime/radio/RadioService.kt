@@ -44,7 +44,7 @@ class RadioService : MediaSessionService(), WakeOutput {
 
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
-    private lateinit var speech: LocalSpeech
+    private lateinit var speech: SpeechRenderer
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
     private var wake: WakeSequence? = null
@@ -67,7 +67,11 @@ class RadioService : MediaSessionService(), WakeOutput {
             .setHandleAudioBecomingNoisy(true)
             .build()
         session = MediaSession.Builder(this, player).build()
-        speech = LocalSpeech(this)
+        // Same voice as the server's radio (Piper, offline); the phone's own voice if the model is missing or fails.
+        speech = FallbackSpeech(
+            PiperSpeech(cacheDir, { SherpaVoice.load(this) }, { settingsRepository().current() }),
+            LocalSpeech(this),
+        )
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this)
                 .setNotificationId(NOTIFICATION_ID).setChannelId(CHANNEL_ID).setChannelName(R.string.app_name).build()
@@ -150,16 +154,9 @@ class RadioService : MediaSessionService(), WakeOutput {
                 val tasks = runCatching { TodoTodayReader(this@RadioService).readTop(3) }.getOrDefault(emptyList())
                 RadioPlaylist.build(edition, events, tasks)
             }
-            val mediaItems = items.mapNotNull { item ->
-                val uri = if (item.isLocalSpeech) {
-                    speech.synthesize(item.id, item.localText!!)?.let { Uri.fromFile(it) }
-                } else Uri.parse(item.audioUri)
-                uri?.let {
-                    MediaItem.Builder().setUri(it).setMediaId(item.id)
-                        .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build()).build()
-                }
-            }
-            RadioController(player).load(mediaItems, autoPlay)
+            // Server sections start at once; agenda and tasks are rendered in the background and inserted when ready.
+            RadioLoader(player) { item -> speech.synthesize(item.id, item.localText!!)?.let { Uri.fromFile(it) } }
+                .start(this, items, autoPlay)
         }
     }
 

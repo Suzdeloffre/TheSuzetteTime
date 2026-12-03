@@ -30,6 +30,10 @@ class Settings:
     novelty_sim_low: float = 0.55
     novelty_sim_high: float = 0.90
     duplicate_threshold: float = 0.80
+    # Similarity from which a free article is "the same subject" as a retained paywalled one (below duplicate_threshold)
+    cross_sim_threshold: float = 0.68
+    # Representative of a subject: the most reliable non-paywalled article (False: the most reliable, paywalled or not)
+    prefer_free_representative: bool = True
     redundancy_sim_low: float = 0.40
     redundancy_sim_high: float = 0.90
     rotation_cap_days: int = 7
@@ -49,6 +53,9 @@ class Settings:
     gemini_model: str = "gemini-flash-latest"
     gemini_fallback_model: str = "gemini-flash-lite-latest"
     max_llm_calls: int = 3
+    # Gemini reasoning effort: off, minimal, low, medium or high (see llm.py)
+    thinking_triage: str = "off"
+    thinking_script: str = "low"
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     voice_model: str = "fr_FR-siwis-medium"
 

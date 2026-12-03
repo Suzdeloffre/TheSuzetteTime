@@ -32,7 +32,25 @@ data class Article(
     val paywall: Boolean = false,
     val score: Double = 0.0,
     @SerialName("also_covered_by") val alsoCoveredBy: List<String> = emptyList(),
+    /** Optional AI summary of a paywalled article; absent or null in older editions. */
+    val summary: ArticleSummary? = null,
 )
+
+@Serializable
+data class ArticleSummary(val text: String = "", val sources: List<String> = emptyList()) {
+    /** "Résumé d'après A, B et C" (names joined the French way), or just "Résumé" without sources. */
+    fun credit(): String {
+        val names = sources.filter { it.isNotBlank() }
+        return when (names.size) {
+            0 -> "Résumé"
+            1 -> "Résumé d'après ${names[0]}"
+            else -> "Résumé d'après ${names.dropLast(1).joinToString(", ")} et ${names.last()}"
+        }
+    }
+}
+
+/** The summary to show under a paywalled article, or null (no summary, blank text, or free article). */
+fun Article.shownSummary(): ArticleSummary? = summary?.takeIf { paywall && it.text.isNotBlank() }
 
 @Serializable
 data class Weather(

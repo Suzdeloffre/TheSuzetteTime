@@ -7,6 +7,16 @@ from datetime import datetime
 
 
 @dataclass
+class Duplicate:
+    """Another source's article about the same subject, kept on the representative (not in the edition)."""
+    title: str
+    url: str
+    source: str
+    paywall: bool
+    reliability: float
+
+
+@dataclass
 class Article:
     title: str
     excerpt: str
@@ -17,6 +27,11 @@ class Article:
     published_at: datetime
     paywall: bool = False
     also_covered_by: list[str] = field(default_factory=list)
+    duplicates: list[Duplicate] = field(default_factory=list, repr=False, compare=False)
+    # Free articles of a looser, same-subject match (paywalled representative without free duplicate)
+    related: list[Duplicate] = field(default_factory=list, repr=False, compare=False)
+    # Written summary for the front page (paywalled articles): {"text": ..., "sources": [...]}
+    summary: dict | None = field(default=None, compare=False)
     # Filled by scoring
     components: dict[str, float] = field(default_factory=dict)
     score_raw: float = 0.0
@@ -32,9 +47,12 @@ class Article:
         return f"{self.title}. {self.excerpt[:200]}".strip()
 
     def to_contract(self) -> dict:
-        return {
+        out = {
             "id": self.id, "title": self.title, "excerpt": self.excerpt, "source": self.source,
             "theme": self.theme, "url": self.url, "lang": self.lang,
             "published_at": self.published_at.isoformat(), "paywall": self.paywall,
             "score": round(self.score, 3), "also_covered_by": list(self.also_covered_by),
         }
+        if self.summary:
+            out["summary"] = {"text": self.summary["text"], "sources": list(self.summary["sources"])}
+        return out

@@ -40,6 +40,19 @@ object RadioPlaylist {
             }
         }
     }
+
+    /**
+     * Where to insert a section that became ready after playback started. [queueIds] are the ids already in the
+     * player's queue, [currentIndex] the section being played. The section goes after the last queued section that
+     * precedes it in [ORDER]; if playback already went past that place, it goes right after the current section
+     * (clearer than skipping it: it is heard next, before the sections that were still to come).
+     */
+    fun insertPosition(queueIds: List<String>, currentIndex: Int, newId: String): Int {
+        if (queueIds.isEmpty()) return 0
+        val rank = ORDER.indexOf(newId)
+        val natural = queueIds.indexOfLast { ORDER.indexOf(it) in 0 until rank } + 1
+        return maxOf(natural, currentIndex + 1).coerceAtMost(queueIds.size)
+    }
 }
 
 /** French texts for the sections read locally. Agenda and tasks never leave the phone. */

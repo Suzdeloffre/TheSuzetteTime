@@ -3,28 +3,99 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Protocol
 
 import numpy as np
 import soundfile as sf
+import yaml
 from scipy import signal
 
-from .config import MODELS_DIR
+from .config import CONFIG_DIR, MODELS_DIR
 
 
 # Articulation settings (Piper): slower and steadier than the voice defaults (length 1.0, noise 0.5, noise_w 0.333).
-LENGTH_SCALE = 1.15
-NOISE_SCALE = 0.4
-NOISE_W_SCALE = 0.25
-SENTENCE_PAUSE_S = 0.35
+LENGTH_SCALE = 1.3
+NOISE_SCALE = 0.33
+NOISE_W_SCALE = 0.2
+COMMA_PAUSE_S = 0.25
+SENTENCE_PAUSE_S = 0.45
 PARAGRAPH_PAUSE_S = 0.8
-# English voice for passages tagged <en>...</en>. Licence: CC BY 4.0 (dataset Alba, University of Edinburgh;
-# attribution required, see README/credits). Absent voice: the French voice reads the English passages (fallback).
-ENGLISH_VOICE = "en_GB-alba-medium"
+PRONUNCIATION_PATH = CONFIG_DIR / "prononciation.yaml"
 
+# <en>...</en> passages stay inside the French sentence and are read by the same voice from raw Piper phonemes.
+# The punctuation right after the tag goes inside the block (and a space follows it): otherwise it was lost.
 _TAG_RE = re.compile(r"</?\s*en\s*>", re.IGNORECASE)
-_EN_RE = re.compile(r"<\s*en\s*>(.*?)<\s*/\s*en\s*>", re.IGNORECASE | re.DOTALL)
-_TERMINAL_RE = re.compile(r"[.!?…][\"'»”)\]]*\s*$")
+_EN_RE = re.compile(r"<\s*en\s*>(.*?)<\s*/\s*en\s*>([,;:.!?]?)\s*", re.IGNORECASE | re.DOTALL)
+_TERMINAL_RE = re.compile(r"[.!?…][\"'»”)\]\s]*$")
+_COMMA_RE = re.compile(r"[,;:]\s*(?:\]\]\s*)?$")
+_PIECE_SPLIT_RE = re.compile(r"(?<=[.!?…,])\s+(?!\]\])|(?<=[.!?…,] \]\])\s+")
+
+# English phonemes (espeak) -> nearby French sounds, applied in this order
+FRENCH_REPLACEMENTS = [("eə", "ɛʁ"), ("ɪə", "iʁ"), ("ʊə", "uʁ"), ("ɑː", "a"), ("ɔː", "o"), ("iː", "i"), ("uː", "u"),
+                       ("ɜː", "œʁ"), ("əʊ", "o"), ("eɪ", "ɛj"), ("aɪ", "aj"), ("ɔɪ", "ɔj"), ("aʊ", "aw"),
+                       ("ɹ", "ʁ"), ("ð", "z"), ("θ", "s"), ("ɪ", "i"), ("ʊ", "u"), ("ɒ", "ɔ"), ("æ", "a"),
+                       ("ɐ", "a"), ("ʌ", "œ"), ("ː", "")]
+
+
+def load_lexicon(path: Path | None = None) -> dict[str, str]:
+    """Pronunciation lexicon (config/prononciation.yaml): lowercase English word -> Piper phonemes."""
+    path = path or PRONUNCIATION_PATH
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    return {str(k).lower().strip(): str(v).strip() for k, v in data.items() if v} if isinstance(data, dict) else {}
+
+
+def french_approximation(ipa: str) -> str:
+    """Espeak English phonemes of one word, moved towards French sounds."""
+    for src, dst in FRENCH_REPLACEMENTS:
+        ipa = ipa.replace(src, dst)
+    if len(ipa) > 3 and ipa.endswith("ə"):
+        ipa = ipa[:-1] + "œ"
+    if "ˈ" not in ipa:
+        ipa = "ˈ" + ipa
+    return ipa
+
+
+class EnglishPhonemes:
+    """Raw Piper phonemes for English words: lexicon first, then espeak "en" brought closer to French."""
+
+    def __init__(self, lexicon: dict[str, str] | None = None, espeak: Callable[[str], str] | None = None):
+        self.lexicon = load_lexicon() if lexicon is None else lexicon
+        self.espeak = espeak
+
+    def word(self, word: str) -> str | None:
+        key = re.sub(r"^\W+|\W+$", "", word).lower()
+        if not key:
+            return None
+        if key in self.lexicon:
+            return self.lexicon[key]
+        if self.espeak is None:
+            return None
+        try:
+            ipa = self.espeak(key)
+        except Exception:  # noqa: BLE001  unknown word: left to the French voice
+            return None
+        return french_approximation(ipa) if ipa else None
+
+    def phrase(self, text: str) -> str | None:
+        """Phonemes of every word, or None when one word cannot be converted (the text is then read as French)."""
+        words = [self.word(w) for w in text.split() if re.search(r"\w", w)]
+        return " ".join(words) if words and all(words) else None
+
+
+def piper_text(text: str, english: EnglishPhonemes | None = None) -> str:
+    """Replace each <en>...</en> by a raw phoneme block; text and punctuation around it are kept."""
+    english = english or EnglishPhonemes()
+
+    def block(m: re.Match) -> str:
+        phonemes = english.phrase(m.group(1))
+        if phonemes is None:
+            return m.group(1).strip() + m.group(2) + " "
+        return f"[[ {phonemes}{m.group(2)} ]] "
+
+    return _TAG_RE.sub("", _EN_RE.sub(block, text)).strip()
 
 
 class Synthesizer(Protocol):
@@ -32,15 +103,15 @@ class Synthesizer(Protocol):
         """Return mono float samples in [-1, 1] and the sample rate."""
         ...
 
-    # Optional: synthesize_en(text) with the same contract, for English passages (see render_segment).
+    # Optional attribute ``english`` (EnglishPhonemes) used to turn <en> passages into phonemes.
 
 
 class PiperSynthesizer:
     """Piper (ONNX). The voice files live in serveur/modeles/piper/ (see scripts/fetch_models.py)."""
 
-    def __init__(self, voice: str = "fr_FR-siwis-medium", directory: Path | None = None,
-                 english_voice: str | None = ENGLISH_VOICE):
+    def __init__(self, voice: str = "fr_FR-siwis-medium", directory: Path | None = None):
         from piper import PiperVoice, SynthesisConfig
+        from piper.phonemize_espeak import EspeakPhonemizer
         folder = directory or MODELS_DIR / "piper"
         model = folder / f"{voice}.onnx"
         if not model.exists():
@@ -48,31 +119,19 @@ class PiperSynthesizer:
         self._config = SynthesisConfig(length_scale=LENGTH_SCALE, noise_scale=NOISE_SCALE,
                                        noise_w_scale=NOISE_W_SCALE)
         self._voice = PiperVoice.load(model)
-        self._voice_en = None
-        en_model = folder / f"{english_voice}.onnx" if english_voice else None
-        if en_model is not None and en_model.exists():
-            try:
-                self._voice_en = PiperVoice.load(en_model)
-            except Exception:  # noqa: BLE001  broken English voice: keep the French one
-                self._voice_en = None
+        self._espeak = EspeakPhonemizer(self._voice.espeak_data_dir)
+        self.english = EnglishPhonemes(espeak=self._espeak_en)
 
-    @property
-    def has_english(self) -> bool:
-        return self._voice_en is not None
+    def _espeak_en(self, word: str) -> str:
+        phrases = self._espeak.phonemize("en", word)
+        return "".join("".join(p) for p in phrases).strip()
 
-    def _run(self, voice, text: str) -> tuple[np.ndarray, int]:
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
         parts, rate = [], 22050
-        for chunk in voice.synthesize(text, self._config):
+        for chunk in self._voice.synthesize(text, self._config):
             parts.append(np.asarray(chunk.audio_float_array, dtype=np.float32))
             rate = chunk.sample_rate
         return (np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)), rate
-
-    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
-        return self._run(self._voice, text)
-
-    def synthesize_en(self, text: str) -> tuple[np.ndarray, int]:
-        """English voice; the French voice if the English one is missing."""
-        return self._run(self._voice_en or self._voice, text)
 
 
 def vintage_filter(audio: np.ndarray, rate: int, noise_db: float = -42.0, seed: int = 1950) -> np.ndarray:
@@ -108,19 +167,6 @@ def strip_tags(text: str) -> str:
     return re.sub(r"[ \t]{2,}", " ", _TAG_RE.sub("", text))
 
 
-def split_languages(text: str) -> list[tuple[str, str]]:
-    """Split into [("fr"|"en", text)] runs; unbalanced or stray tags are dropped, empty runs removed."""
-    out: list[tuple[str, str]] = []
-    pos = 0
-    for m in _EN_RE.finditer(text):
-        out.append(("fr", text[pos:m.start()]))
-        out.append(("en", m.group(1)))
-        pos = m.end()
-    out.append(("fr", text[pos:]))
-    clean = [(lang, _TAG_RE.sub("", t).strip()) for lang, t in out]
-    return [(lang, t) for lang, t in clean if t]
-
-
 def split_sentences(text: str) -> list[str]:
     parts = re.split(r"(?<=[.!?…])\s+", strip_tags(text).strip())
     return [p for p in parts if p]
@@ -142,19 +188,20 @@ def estimate_duration(text: str) -> float:
     return round(len(strip_tags(text).split()) / 2.5, 1)  # about 150 words per minute
 
 
-def _units(text: str) -> list[tuple[str, str, float]]:
-    """Speech units (lang, text, pause after in seconds): one per sentence, longer pause after a paragraph."""
-    units: list[tuple[str, str, float]] = []
+def _units(text: str, english: EnglishPhonemes | None = None) -> list[tuple[str, float]]:
+    """Speech units (text, pause after in seconds): one per sentence or comma-separated piece; a longer pause
+    after a paragraph. English passages are already raw phoneme blocks inside the French text."""
+    units: list[tuple[str, float]] = []
     for paragraph in re.split(r"\n\s*\n|\n", text):
         start = len(units)
-        for lang, run in split_languages(paragraph):
-            for sentence in re.split(r"(?<=[.!?…])\s+", run):
-                if sentence.strip():
-                    pause = SENTENCE_PAUSE_S if _TERMINAL_RE.search(sentence) else 0.0
-                    units.append((lang, sentence.strip(), pause))
+        for piece in _PIECE_SPLIT_RE.split(piper_text(paragraph, english)):
+            piece = piece.strip()
+            if not piece:
+                continue
+            pause = SENTENCE_PAUSE_S if _TERMINAL_RE.search(piece) else COMMA_PAUSE_S if _COMMA_RE.search(piece) else 0.0
+            units.append((piece, pause))
         if len(units) > start:
-            lang, sentence, _ = units[-1]
-            units[-1] = (lang, sentence, PARAGRAPH_PAUSE_S)
+            units[-1] = (units[-1][0], PARAGRAPH_PAUSE_S)
     return units
 
 
@@ -166,13 +213,11 @@ def _resample(audio: np.ndarray, src: int, dst: int) -> np.ndarray:
 
 
 def synthesize_text(text: str, synth: Synthesizer) -> tuple[np.ndarray, int]:
-    """Sentence by sentence with pauses; <en> passages go to synth.synthesize_en when it exists
-    (otherwise the French voice reads them, as before)."""
-    english = getattr(synth, "synthesize_en", None)
+    """Piece by piece (sentences, then commas) with pauses; one single voice for French and English passages."""
     parts: list[np.ndarray] = []
     rate = 0
-    for lang, sentence, pause in _units(text):
-        audio, sr = (english if lang == "en" and english else synth.synthesize)(sentence)
+    for piece, pause in _units(text, getattr(synth, "english", None)):
+        audio, sr = synth.synthesize(piece)
         if len(audio) == 0:
             continue
         rate = rate or sr

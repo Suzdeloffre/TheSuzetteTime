@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.thesuzettetime.edition.Article
+import com.example.thesuzettetime.edition.shownSummary
 import com.example.thesuzettetime.edition.Edition
 import com.example.thesuzettetime.edition.Horoscope
 import com.example.thesuzettetime.edition.Weather
@@ -134,6 +135,13 @@ private fun ArticleBlock(a: Article, lead: Boolean, onClick: (Article) -> Unit) 
         Text(a.theme.replace('_', ' ').uppercase(), style = MaterialTheme.typography.labelMedium, color = Steampunk.Copper)
         Text(a.title, style = if (lead) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
         Text(a.excerpt, style = MaterialTheme.typography.bodyLarge)
+        a.shownSummary()?.let { sum ->
+            Text(sum.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp).testTag("summary_${a.id}"))
+            Text(
+                sum.credit(), style = MaterialTheme.typography.labelSmall, fontStyle = FontStyle.Italic,
+                modifier = Modifier.testTag("summary_credit_${a.id}"),
+            )
+        }
         Text(a.source + if (a.paywall) " · payant" else "", style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic)
         HorizontalDivider(Modifier.padding(top = 8.dp), color = Steampunk.Brass.copy(alpha = 0.6f))
     }

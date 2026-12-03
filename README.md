@@ -13,5 +13,4 @@ Tests : `scripts/tests.sh`.
 ## Crédits
 
 - Voix française : Piper `fr_FR-siwis-medium` (jeu de données SIWIS).
-- Voix anglaise : Piper `en_GB-alba-medium`, jeu de données Alba, Université d'Édimbourg, licence CC BY 4.0.
 - Extraction du texte des articles : trafilatura (Apache 2.0).

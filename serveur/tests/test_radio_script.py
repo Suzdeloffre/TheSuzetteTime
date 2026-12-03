@@ -151,9 +151,16 @@ def test_deadline_exceeded_is_retried(monkeypatch):
 
 def test_prompt_asks_for_english_tags():
     prompt = scr.script_prompt(DAY, [make_article("Titre un")], WEATHER, None)
-    assert "<en>" in prompt and "</en>" in prompt and "PRONONCIATION" in prompt
-    assert "jamais dans les champs" in prompt  # horoscope texts stay untagged
+    assert "<en>" in prompt and "</en>" in prompt and "Mots étrangers" in prompt
+    assert "jamais dans `western`" in prompt  # horoscope texts stay untagged
 
 
 def test_word_count_ignores_tags():
     assert scr.word_count({"a": "Selon <en>Nature</en> aujourd'hui"}) == 3
+
+
+def test_instructions_ask_for_french_names_and_commas():
+    prompt = scr.script_prompt(DAY, [make_article("Titre un")], WEATHER, None)
+    for phrase in ("la Formule 1", "Jamais l'article anglais « The »", "Au plus un ou deux mots anglais par phrase",
+                   "annoncé par un mot français", "Une virgule à chaque respiration naturelle"):
+        assert phrase in prompt, phrase

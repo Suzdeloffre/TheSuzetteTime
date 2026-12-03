@@ -16,6 +16,8 @@ from .models import Article
 MAX_PAGES = 6
 MAX_CHARS = 6000
 MIN_CHARS = 200  # below this the extraction is considered a failure (menu, cookie banner...)
+MAX_CROSS_PER_ARTICLE = 2  # free texts given for one paywalled article
+MAX_CROSS_PAGES = 4  # pages requested in total for those texts (on top of MAX_PAGES)
 PAGE_DELAY_S = 1.0  # politeness delay between two pages of the same run
 
 
@@ -56,3 +58,37 @@ def fetch_full_texts(articles: list[Article], settings: Settings, fetch: Fetcher
             alerts.append(f"Texte complet indisponible, extrait utilisé : {a.source} "
                           f"({type(exc).__name__}: {str(exc)[:60]})")
     return texts, alerts
+
+
+def fetch_cross_texts(articles: list[Article], settings: Settings, fetch: Fetcher = http_fetch,
+                      sleep: Callable[[float], None] = clock.sleep, delay_s: float = PAGE_DELAY_S,
+                      delay_first: bool = True) -> tuple[dict[str, list[dict]], list[str]]:
+    """For each paywalled article, the full texts of the free articles about the same subject.
+
+    Returns ({article id: [{"source": ..., "texte": ...}]}, alerts), at most ``MAX_CROSS_PER_ARTICLE`` texts per
+    article (one per source, most reliable first) and ``MAX_CROSS_PAGES`` pages in all. Paywalled duplicates are
+    never requested. A failure only adds a non-blocking alert.
+    """
+    out: dict[str, list[dict]] = {}
+    alerts: list[str] = []
+    pages = 0
+    for a in articles:
+        if not a.paywall:
+            continue
+        for d in sorted((d for d in [*a.duplicates, *a.related] if not d.paywall), key=lambda d: (-d.reliability, d.url)):
+            if len(out.get(a.id, [])) >= MAX_CROSS_PER_ARTICLE or pages >= MAX_CROSS_PAGES:
+                break
+            if any(t["source"] == d.source for t in out.get(a.id, [])):
+                continue
+            if pages or delay_first:
+                sleep(delay_s)
+            pages += 1
+            try:
+                text = extract_text(fetch(d.url, settings.fetch_timeout_s))
+                if len(text) < MIN_CHARS:
+                    raise ValueError("texte trop court ou introuvable")
+                out.setdefault(a.id, []).append({"source": d.source, "texte": text})
+            except Exception as exc:  # noqa: BLE001 - never blocking
+                alerts.append(f"Texte croisé indisponible : {d.source} pour « {a.title[:40]} » "
+                              f"({type(exc).__name__}: {str(exc)[:60]})")
+    return out, alerts

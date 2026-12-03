@@ -16,6 +16,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
+        // The offline voice (sherpa-onnx) is shipped for 64-bit ARM phones only, to keep the APK smaller.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // Personal signing key, kept OUTSIDE the repo (../../cles, next to the project folders).
@@ -61,11 +63,26 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    // Keep the voice model uncompressed in the APK so that it can be memory-mapped, not copied.
+    androidResources { noCompress += "onnx" }
     buildFeatures { compose = true; buildConfig = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
+// Offline voice: library and model are downloaded by scripts/fetch_voice.sh (not in Git).
+val voiceAar = file("libs/sherpa-onnx-2.0.3.aar")
+val voiceModel = file("src/main/assets/voice/vits-piper-fr_FR-siwis-medium/fr_FR-siwis-medium.onnx")
+val checkVoiceFiles by tasks.registering {
+    doLast {
+        if (!voiceAar.exists() || !voiceModel.exists()) {
+            throw GradleException("Voix hors ligne absente (bibliothèque sherpa-onnx ou modèle Piper). Lancer : android/scripts/fetch_voice.sh")
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(checkVoiceFiles) }
+
 dependencies {
+    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
