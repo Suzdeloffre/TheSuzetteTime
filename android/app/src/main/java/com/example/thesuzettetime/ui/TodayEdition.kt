@@ -23,7 +23,7 @@ import com.example.thesuzettetime.edition.EditionSources
  * (demo, cache or fallback), reloaded when a download ends ([EditionEvents]) and when the app comes back to the foreground.
  */
 @Composable
-fun rememberTodayEdition(): State<Edition> {
+fun rememberTodayEdition(initialEdition: Edition? = null): State<Edition> {
     val context = LocalContext.current
     val version by EditionEvents.version.collectAsState()
     var resumes by remember { mutableIntStateOf(0) }
@@ -34,7 +34,7 @@ fun rememberTodayEdition(): State<Edition> {
         onDispose { lifecycle.removeObserver(observer) }
     }
     // The previous edition stays displayed while the new one loads (the bundled demo edition at first).
-    val initial = remember { DemoEdition.load(context) }
+    val initial = remember { initialEdition ?: DemoEdition.load(context) }
     return produceState(initial, version, resumes) {
         value = runCatching { EditionSources.get(context).loadLocal().edition }.getOrDefault(value)
     }

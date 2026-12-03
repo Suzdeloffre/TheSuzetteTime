@@ -43,10 +43,16 @@ class LetterActivity : ComponentActivity() {
         val wake = intent.getBooleanExtra(EXTRA_WAKE, false)
         val source = EditionSources.get(this)
         // Local read only (demo, cache or fallback): the download is done by the worker and the radio.
-        val edition = kotlinx.coroutines.runBlocking { source.loadLocal().edition }
-        source.markRead(edition.date)
+        val opened = kotlinx.coroutines.runBlocking { source.loadLocal().edition }
+        source.markRead(opened.date)
         setContent {
             val settings by produceState(Settings()) { settingsRepository().settings.collect { value = it } }
+            // The letter may open before the download ends (empty fallback edition): follow the downloads.
+            val edition by rememberTodayEdition(opened)
+            androidx.compose.runtime.LaunchedEffect(settings.serverUrl, edition.date) {
+                com.example.thesuzettetime.edition.EditionDownloadScheduler.downloadNowIfMissing(this@LetterActivity, settings, edition.date)
+                if (edition.date != opened.date) EditionSources.get(this@LetterActivity).markRead(edition.date)
+            }
             SuzetteTheme {
                 LetterScreen(
                     edition = edition,

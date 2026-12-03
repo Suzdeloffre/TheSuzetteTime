@@ -31,12 +31,18 @@ class FrontPageFreshnessTest {
 
     private val saved = EditionSources.factory
 
+    @org.junit.Before fun initWorkManager() {
+        // MainActivity asks WorkManager for the edition of the day when it is missing.
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
+            androidx.test.core.app.ApplicationProvider.getApplicationContext())
+    }
+
     @After fun restore() { EditionSources.factory = saved }
 
     private fun waitForText(text: String) =
         rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun frontPage_showsDownloadedEdition_andFollowsNewDownloads() { // A-50
+    @Test fun frontPage_showsDownloadedEdition_andFollowsNewDownloads() { // A-56
         val source = FakeSource(EditionParser.parse(sampleEditionText("2026-12-04")))
         EditionSources.factory = { source }
         // MainActivity is already created by the rule: reload through the same signal as a finished download.
