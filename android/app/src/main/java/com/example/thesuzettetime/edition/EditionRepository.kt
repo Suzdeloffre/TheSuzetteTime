@@ -33,6 +33,16 @@ interface EditionSource {
     fun markRead(date: String)
 }
 
+/**
+ * Process-wide signal "the local editions changed" (download finished, history cleared).
+ * The screens collect [version] and reload the edition, so an open app never keeps showing an older one.
+ */
+object EditionEvents {
+    private val counter = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val version: kotlinx.coroutines.flow.StateFlow<Int> = counter
+    fun notifyChanged() { counter.value += 1 }
+}
+
 /** Replaceable factory, so that tests can inject a fake source. */
 object EditionSources {
     @Volatile var factory: (Context) -> EditionSource = { EditionRepository.create(it) }
@@ -66,6 +76,12 @@ class EditionStore(private val root: File, private val statusPrefs: android.cont
     fun prune(keep: Int = KEEP_EDITIONS) {
         val dirs = root.listFiles { f -> f.isDirectory && DATE.matches(f.name) }?.sortedByDescending { it.name } ?: return
         dirs.drop(keep).forEach { it.deleteRecursively() }
+    }
+
+    /** Deletes every stored edition, the last weather and the "read" mark. */
+    fun clear() {
+        root.listFiles()?.forEach { it.deleteRecursively() }
+        statusPrefs.edit().clear().apply()
     }
 
     fun saveWeather(w: Weather) {
@@ -130,6 +146,16 @@ class EditionRepository(
     }
 
     /**
+     * Deletes the editions stored on the phone (audio, last weather, "read" mark). Settings are kept.
+     * Reports are not stored locally (read from the server on demand), so there is nothing else to delete.
+     */
+    suspend fun clearHistory() = withContext(Dispatchers.IO) {
+        store.clear()
+        com.example.thesuzettetime.provider.EditionProvider.notifyChanged(context)
+        EditionEvents.notifyChanged()
+    }
+
+    /**
      * Downloads the latest edition and its audio files into the cache, then prunes old editions.
      * Throws on network or server errors; a failed audio download leaves no edition.json, so nothing half-done is used.
      */
@@ -157,6 +183,7 @@ class EditionRepository(
         edition.weather?.let { store.saveWeather(it) }
         store.prune()
         com.example.thesuzettetime.provider.EditionProvider.notifyChanged(context)
+        EditionEvents.notifyChanged()
         edition
     }
 
