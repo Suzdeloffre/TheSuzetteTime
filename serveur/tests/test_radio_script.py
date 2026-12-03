@@ -87,3 +87,39 @@ def test_template_script_covers_all_sections_with_full_excerpts_and_transitions(
     for i in range(3):
         assert f"Extrait complet numéro {i}, avec sa fin." in text["actualites"]
     assert scr.TRANSITIONS[0] in text["actualites"]
+
+
+def test_overload_retries_patiently_alternating_models(monkeypatch):
+    """Regression (server run 2026-12-03): the script call got 503 on both models; retry up to 4 times."""
+    llm = GeminiLLM("main", max_calls=3, api_key="fake", fallback_model="lite")
+    llm.retry_delay_s = 0
+    answers = iter([RuntimeError("503 UNAVAILABLE"), RuntimeError("503 UNAVAILABLE"),
+                    RuntimeError("429 RESOURCE_EXHAUSTED"), '{"ok": 1}'])
+    used = []
+
+    def fake_generate(prompt, model=None):
+        used.append(model)
+        a = next(answers)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(llm, "_generate", fake_generate)
+    assert llm.ask_json("x") == {"ok": 1}
+    assert used == ["main", "lite", "main", "lite"]
+    assert llm.calls == 1 and llm.attempts == 4
+
+
+def test_non_transient_error_is_not_retried(monkeypatch):
+    import pytest
+    from suzette.llm import LLMError
+    llm = GeminiLLM("main", max_calls=3, api_key="fake", fallback_model="lite")
+    llm.retry_delay_s = 0
+
+    def fake_generate(prompt, model=None):
+        raise RuntimeError("400 INVALID_ARGUMENT")
+
+    monkeypatch.setattr(llm, "_generate", fake_generate)
+    with pytest.raises(LLMError):
+        llm.ask_json("x")
+    assert llm.attempts == 1 and llm.calls == 0

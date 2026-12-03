@@ -40,8 +40,8 @@ class GeminiLLM:
         self.fallback_model = fallback_model or model
         self.max_calls = max_calls
         self.calls = 0  # successful calls only (the free-tier budget)
-        self.attempts = 0  # every request sent, capped at twice the budget
-        self.retry_delay_s = 8.0
+        self.attempts = 0  # every request sent, capped at four times the budget
+        self.retry_delay_s = 10.0  # waits of 10 s, 30 s, 90 s between attempts
         self._key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
 
     @property
@@ -63,7 +63,11 @@ class GeminiLLM:
         if self.calls >= self.max_calls:
             raise LLMError("Limite d'appels IA atteinte pour cette édition")
         text = ""
-        for attempt, model in ((1, self.model), (2, self.fallback_model)):
+        # Overloaded models (503/429) are common at night: retry patiently, alternating main and light model.
+        plan = [(self.model, 0.0), (self.fallback_model, 1.0), (self.model, 3.0), (self.fallback_model, 9.0)]
+        for attempt, (model, wait_factor) in enumerate(plan, 1):
+            if wait_factor:
+                time.sleep(self.retry_delay_s * wait_factor)
             self.attempts += 1
             try:
                 text = self._generate(prompt, model)
@@ -71,9 +75,7 @@ class GeminiLLM:
                 break
             except Exception as exc:  # noqa: BLE001
                 transient = "503" in str(exc) or "429" in str(exc) or "UNAVAILABLE" in str(exc)
-                if attempt == 1 and transient and self.attempts < 2 * self.max_calls:
-                    # Overloaded model: retry once on the lighter fallback model.
-                    time.sleep(self.retry_delay_s)
+                if transient and attempt < len(plan) and self.attempts < 4 * self.max_calls:
                     continue
                 raise LLMError(f"Appel Gemini en échec ({type(exc).__name__}: {str(exc)[:120]})") from exc
         return parse_json_answer(text)
