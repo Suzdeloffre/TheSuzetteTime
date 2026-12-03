@@ -12,6 +12,10 @@ echo; echo "== Application (Robolectric) =="
 ( cd android && ./gradlew -q testDebugUnitTest ) || status=1
 if [ "$status" -eq 0 ] && [ "${1:-}" = "--build" ]; then
   ( cd android && ./gradlew -q assembleDebug ) || status=1
+  # A-83: the phone (Galaxy A13) runs a 32-bit Android: the APK must carry armeabi-v7a native libs
+  if [ "$status" -eq 0 ] && ! unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -q "lib/armeabi-v7a/libsherpa-onnx-jni.so"; then
+    echo "A-83 ÉCHEC : l'APK ne contient pas la voix pour armeabi-v7a (téléphone 32 bits)"; status=1
+  fi
 fi
 
 echo; echo "== Scénarios à vérifier à la main (docs/tests/ACCEPTATION.md) =="

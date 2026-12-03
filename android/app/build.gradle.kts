@@ -16,8 +16,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
-        // The offline voice (sherpa-onnx) is shipped for 64-bit ARM phones only, to keep the APK smaller.
-        ndk { abiFilters += "arm64-v8a" }
+        // Offline voice (sherpa-onnx) native libs: ARM only, to keep the APK smaller.
+        // armeabi-v7a is required: the Galaxy A13 (SM-A137F) runs a 32-bit Android.
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
 
     // Personal signing key, kept OUTSIDE the repo (../../cles, next to the project folders).
