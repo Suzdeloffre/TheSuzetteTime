@@ -33,6 +33,21 @@ android {
         }
     }
 
+    // Personal server address and token, prefilled at install, read from ../../cles/suzette-token.env
+    // (lines "export SUZETTE_API_URL=..." and "export SUZETTE_API_TOKEN=..."). Never in the repo.
+    // Without the file both are empty: the app shows the demo edition until they are typed in Settings.
+    val serverFile = rootProject.file("../../cles/suzette-token.env")
+    val serverValues: Map<String, String> = if (serverFile.exists()) {
+        serverFile.readLines().mapNotNull { line ->
+            Regex("""^\s*(?:export\s+)?([A-Z_]+)=(.*)$""").find(line)?.destructured?.let { (k, v) -> k to v.trim().trim('"') }
+        }.toMap()
+    } else emptyMap()
+    fun quoted(v: String?) = "\"" + (v ?: "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    defaultConfig {
+        buildConfigField("String", "DEFAULT_SERVER_URL", quoted(serverValues["SUZETTE_API_URL"]))
+        buildConfigField("String", "DEFAULT_API_TOKEN", quoted(serverValues["SUZETTE_API_TOKEN"]))
+    }
+
     buildTypes {
         debug {
             if (!keystore.isEmpty) signingConfig = signingConfigs.getByName("personal")
@@ -46,7 +61,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 

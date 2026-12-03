@@ -21,7 +21,7 @@ class SettingsRepositoryTest {
 
     @Before fun setUp() {
         val store = PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("s.preferences_pb").also { it.delete() } }
-        repo = SettingsRepository(store)
+        repo = SettingsRepository(store, defaultServerUrl = "", defaultApiToken = "")
     }
 
     @After fun tearDown() = scope.cancel()
@@ -60,5 +60,19 @@ class SettingsRepositoryTest {
         // Clearing the fields removes them
         repo.save(wanted.copy(birthDate = null, birthTime = null, birthPlace = null, birthLatitude = null, birthLongitude = null))
         assertEquals(Settings(), repo.current())
+    }
+
+    @Test fun prefilledServerIsUsedUntilTypedOtherwise() = runBlocking {
+        // Server address and token come from the build (local cles folder) so the long token is never typed.
+        val store = PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("p.preferences_pb").also { it.delete() } }
+        val prefilled = SettingsRepository(store, defaultServerUrl = "https://exemple.run.app", defaultApiToken = "jeton-long")
+        assertEquals("https://exemple.run.app", prefilled.current().serverUrl)
+        assertEquals("jeton-long", prefilled.current().apiToken)
+        // Saving other settings (blank server fields) keeps the prefilled values.
+        prefilled.save(prefilled.current().copy(wakeMode = true, serverUrl = "", apiToken = ""))
+        assertEquals("jeton-long", prefilled.current().apiToken)
+        // A value typed in Settings wins.
+        prefilled.save(prefilled.current().copy(serverUrl = "https://autre.run.app"))
+        assertEquals("https://autre.run.app", prefilled.current().serverUrl)
     }
 }

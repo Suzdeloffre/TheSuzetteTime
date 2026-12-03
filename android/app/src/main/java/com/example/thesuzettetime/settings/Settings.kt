@@ -40,7 +40,15 @@ data class Settings(
     val weatherLongitude: Double = 6.02,
 )
 
-class SettingsRepository(private val store: DataStore<Preferences>) {
+/**
+ * [defaultServerUrl] and [defaultApiToken] are prefilled at build time from the local `cles` folder
+ * (BuildConfig); a blank stored value falls back to them, so the long token never has to be typed.
+ */
+class SettingsRepository(
+    private val store: DataStore<Preferences>,
+    private val defaultServerUrl: String = com.example.thesuzettetime.BuildConfig.DEFAULT_SERVER_URL,
+    private val defaultApiToken: String = com.example.thesuzettetime.BuildConfig.DEFAULT_API_TOKEN,
+) {
 
     private object Keys {
         val HOUR = intPreferencesKey("hour")
@@ -76,8 +84,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             articleCount = p[Keys.ARTICLES] ?: d.articleCount,
             voiceName = p[Keys.VOICE]?.takeIf { it.isNotBlank() },
             speechRate = p[Keys.RATE] ?: d.speechRate,
-            serverUrl = p[Keys.SERVER] ?: d.serverUrl,
-            apiToken = p[Keys.TOKEN] ?: d.apiToken,
+            serverUrl = p[Keys.SERVER]?.takeIf { it.isNotBlank() } ?: defaultServerUrl,
+            apiToken = p[Keys.TOKEN]?.takeIf { it.isNotBlank() } ?: defaultApiToken,
             birthDate = p[Keys.BIRTH_DATE]?.takeIf { it.isNotBlank() },
             birthTime = p[Keys.BIRTH_TIME]?.takeIf { it.isNotBlank() },
             birthPlace = p[Keys.BIRTH_PLACE]?.takeIf { it.isNotBlank() },
