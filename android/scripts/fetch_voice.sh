@@ -6,9 +6,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SHERPA_VERSION="2.0.3"
+# Stay on 1.x: from 2.0 sherpa-onnx no longer phonemizes Piper voices itself (espeak dataDir ignored,
+# "no frontend available"), so the voice fell back to the phone TTS. 1.13.8 still uses espeak-ng-data.
+SHERPA_VERSION="1.13.8"
 AAR_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
-AAR_SHA256="4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50"
+AAR_SHA256="633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
 MODEL="vits-piper-fr_FR-siwis-medium"
 MODEL_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${MODEL}.tar.bz2"
 MODEL_SHA256="375909aa30842b3a4efa10b1beb1d761af792960ae6873b4d53889f96c66195b"
@@ -21,6 +23,7 @@ fetch() { # url sha256 destination
   mv "$3.part" "$3"
 }
 
+rm -f app/libs/sherpa-onnx-2.*.aar  # older 2.x library, unusable for Piper
 fetch "$AAR_URL" "$AAR_SHA256" "app/libs/sherpa-onnx-${SHERPA_VERSION}.aar"
 
 ASSETS="app/src/main/assets/voice"

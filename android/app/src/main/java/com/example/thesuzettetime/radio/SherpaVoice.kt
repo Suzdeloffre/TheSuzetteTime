@@ -1,6 +1,7 @@
 package com.example.thesuzettetime.radio
 
 import android.content.Context
+import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
@@ -18,6 +19,7 @@ class SherpaVoice private constructor(private val tts: OfflineTts) : VoiceSynth 
     override fun release() = tts.release()
 
     companion object {
+        private const val TAG = "SuzetteVoice"
         const val MODEL_DIR = "vits-piper-fr_FR-siwis-medium"
         // Same articulation as the server (serveur/suzette/voice.py).
         const val LENGTH_SCALE = 1.3f
@@ -39,8 +41,19 @@ class SherpaVoice private constructor(private val tts: OfflineTts) : VoiceSynth 
                 noiseScale = NOISE_SCALE, noiseScaleW = NOISE_SCALE_W, lengthScale = LENGTH_SCALE,
             )
             val config = OfflineTtsConfig(model = OfflineTtsModelConfig(vits = vits, numThreads = 2, debug = false, provider = "cpu"))
-            SherpaVoice(OfflineTts(assetManager = context.assets, config = config))
+            val tts = OfflineTts(assetManager = context.assets, config = config)
+            // sherpa-onnx 2.x loads a Piper model but cannot phonemize French text (no espeak frontend):
+            // it then returns silence. Check once so the phone TTS takes over instead of a mute voice.
+            if (tts.generate("Bonjour.", 0, 1f).samples.isEmpty()) {
+                Log.w(TAG, "Voix hors ligne muette (phonémisation espeak indisponible) : repli sur la voix du téléphone")
+                tts.release()
+                null
+            } else {
+                Log.i(TAG, "Voix hors ligne $MODEL_DIR prête")
+                SherpaVoice(tts)
+            }
         } catch (e: Throwable) {
+            Log.w(TAG, "Voix hors ligne indisponible : repli sur la voix du téléphone", e)
             null
         }
 
