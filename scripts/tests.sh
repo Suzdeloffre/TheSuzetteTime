@@ -12,6 +12,14 @@ echo; echo "== Application (Robolectric) =="
 ( cd android && ./gradlew -q testDebugUnitTest ) || status=1
 if [ "$status" -eq 0 ] && [ "${1:-}" = "--build" ]; then
   ( cd android && ./gradlew -q assembleDebug ) || status=1
+  # A-83: the phone (Galaxy A13) runs a 32-bit Android: the APK must carry armeabi-v7a native libs
+  if [ "$status" -eq 0 ] && ! unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -q "lib/armeabi-v7a/libsherpa-onnx-jni.so"; then
+    echo "A-83 ÉCHEC : l'APK ne contient pas la voix pour armeabi-v7a (téléphone 32 bits)"; status=1
+  fi
+  # A-84: sherpa-onnx must stay on 1.x (2.x no longer phonemizes Piper voices: the agenda voice fell back to the phone TTS)
+  if ! grep -q 'libs/sherpa-onnx-1\.[0-9.]*\.aar' android/app/build.gradle.kts || grep -q 'sherpa-onnx-2\.' android/app/build.gradle.kts; then
+    echo "A-84 ÉCHEC : sherpa-onnx doit rester en version 1.x (la 2.x ne sait plus lire les voix Piper)"; status=1
+  fi
 fi
 
 echo; echo "== Scénarios à vérifier à la main (docs/tests/ACCEPTATION.md) =="

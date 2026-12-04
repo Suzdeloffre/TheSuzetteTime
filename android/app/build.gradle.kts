@@ -16,8 +16,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
-        // The offline voice (sherpa-onnx) is shipped for 64-bit ARM phones only, to keep the APK smaller.
-        ndk { abiFilters += "arm64-v8a" }
+        // Offline voice (sherpa-onnx) native libs: ARM only, to keep the APK smaller.
+        // armeabi-v7a is required: the Galaxy A13 (SM-A137F) runs a 32-bit Android.
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
 
     // Personal signing key, kept OUTSIDE the repo (../../cles, next to the project folders).
@@ -70,7 +71,7 @@ android {
 }
 
 // Offline voice: library and model are downloaded by scripts/fetch_voice.sh (not in Git).
-val voiceAar = file("libs/sherpa-onnx-2.0.3.aar")
+val voiceAar = file("libs/sherpa-onnx-1.13.8.aar")
 val voiceModel = file("src/main/assets/voice/vits-piper-fr_FR-siwis-medium/fr_FR-siwis-medium.onnx")
 val checkVoiceFiles by tasks.registering {
     doLast {
@@ -82,7 +83,7 @@ val checkVoiceFiles by tasks.registering {
 tasks.named("preBuild") { dependsOn(checkVoiceFiles) }
 
 dependencies {
-    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
+    implementation(files("libs/sherpa-onnx-1.13.8.aar"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
