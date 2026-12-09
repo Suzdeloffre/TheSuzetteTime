@@ -20,12 +20,20 @@ def date_fr(day: date) -> str:
     return f"{WEEKDAYS[day.weekday()]} {day.day} {MONTHS[day.month - 1]} {day.year}"
 
 
-def triage_prompt(candidates: list[Article]) -> str:
+def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = None) -> str:
+    """One call for the shortlist: importance notes (unchanged key ``notes``), plus theme and labels per id (V2, F25/F26)."""
+    allowed = list(allowed_themes) if allowed_themes else sorted({t for a in candidates for t in [a.theme, *a.themes]})
     items = [{"id": a.id, "titre": a.title, "extrait": a.excerpt[:160], "theme": a.theme, "source": a.source,
               "autres_sources": len(a.also_covered_by)} for a in candidates]
     return ("Tu aides une rédaction à classer des articles. Pour chaque article, donne une note d'importance "
             "entre 0 et 1 (portée de l'information pour un lecteur francophone curieux ; pour les sujets de fond, "
-            "la valeur intrinsèque). Réponds uniquement en JSON : {\"notes\": {\"<id>\": <note>}}.\n"
+            "la valeur intrinsèque), le thème et des étiquettes. Le thème se choisit UNIQUEMENT dans cette liste : "
+            + ", ".join(allowed) + ". Règle : le contenu d'abord (puis le titre, puis la source) ; "
+            "region_bfc si l'article parle de la Bourgogne-Franche-Comté, quelle que soit la source ; un article d'un "
+            "journal régional qui parle d'un autre pays relève de international_geo. Les étiquettes sont 2 à 5 mots-clés "
+            "en minuscules (lieux, personnes, organisations), la première étant le sujet suivi, court "
+            "(ex. « présidentielle 2027 »). Réponds uniquement en JSON : {\"notes\": {\"<id>\": <note>}, "
+            "\"themes\": {\"<id>\": \"<theme>\"}, \"etiquettes\": {\"<id>\": [\"<sujet suivi>\", \"<étiquette>\"]}}.\n"
             + json.dumps(items, ensure_ascii=False))
 
 

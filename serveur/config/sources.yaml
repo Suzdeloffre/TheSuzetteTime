@@ -21,7 +21,7 @@ themes:
     {name: France 3 BFC, url: "https://france3-regions.franceinfo.fr/bourgogne-franche-comte/rss", lang: fr, reliability: 0.85},
     {name: "L'Est Républicain Besançon", url: "https://www.estrepublicain.fr/edition-besancon/rss", lang: fr, paywall: true, reliability: 0.75},
     {name: macommune.info, url: "https://www.macommune.info/feed/", lang: fr, reliability: 0.7},
-    {name: Le Bien Public, url: "https://www.bienpublic.com/rss", lang: fr, paywall: true, reliability: 0.75},
+    {name: Le Bien Public, url: "https://www.bienpublic.com/cote-d-or/rss", lang: fr, paywall: true, reliability: 0.75},
     {name: Le Trois, url: "https://www.letrois.info/feed/", lang: fr, reliability: 0.7}]}
   france: {weight: 0.7, feeds: [
     {name: franceinfo, url: "https://www.francetvinfo.fr/titres.rss", lang: fr, reliability: 0.9},

@@ -36,6 +36,9 @@ import com.example.thesuzettetime.edition.shownSummary
 import com.example.thesuzettetime.edition.Edition
 import com.example.thesuzettetime.edition.Horoscope
 import com.example.thesuzettetime.edition.Weather
+import com.example.thesuzettetime.feedback.FeedbackButtons
+import com.example.thesuzettetime.feedback.FeedbackController
+import com.example.thesuzettetime.feedback.rememberFeedbackController
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -66,6 +69,7 @@ fun JournalScreen(
     maxArticles: Int = 6,
     modifier: Modifier = Modifier,
     onArticleClick: (Article) -> Unit = {},
+    feedback: FeedbackController = rememberFeedbackController(),
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val articles = edition.articles.take(maxArticles)
@@ -75,20 +79,20 @@ fun JournalScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Masthead(edition.date) }
-        articles.firstOrNull()?.let { lead -> item(key = lead.id) { ArticleBlock(lead, true, onArticleClick) } }
+        articles.firstOrNull()?.let { lead -> item(key = lead.id) { ArticleBlock(lead, true, onArticleClick, feedback) } }
         val rest = articles.drop(1)
         if (wide) {
             items2(rest.chunked(2)) { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEachIndexed { i, a ->
                         if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Steampunk.Brass))
-                        Box(Modifier.weight(1f)) { ArticleBlock(a, false, onArticleClick) }
+                        Box(Modifier.weight(1f)) { ArticleBlock(a, false, onArticleClick, feedback) }
                     }
                     if (row.size == 1) Box(Modifier.weight(1f))
                 }
             }
         } else {
-            items2(rest) { a -> ArticleBlock(a, false, onArticleClick) }
+            items2(rest) { a -> ArticleBlock(a, false, onArticleClick, feedback) }
         }
         if (edition.weather != null || edition.horoscope != null) {
             item {
@@ -130,7 +134,7 @@ private fun Masthead(date: String) {
 }
 
 @Composable
-private fun ArticleBlock(a: Article, lead: Boolean, onClick: (Article) -> Unit) {
+private fun ArticleBlock(a: Article, lead: Boolean, onClick: (Article) -> Unit, feedback: FeedbackController) {
     Column(Modifier.fillMaxWidth().clickable { onClick(a) }.testTag("article_${a.id}")) {
         Text(a.theme.replace('_', ' ').uppercase(), style = MaterialTheme.typography.labelMedium, color = Steampunk.Copper)
         Text(a.title, style = if (lead) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
@@ -143,6 +147,7 @@ private fun ArticleBlock(a: Article, lead: Boolean, onClick: (Article) -> Unit) 
             )
         }
         Text(a.source + if (a.paywall) " · payant" else "", style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic)
+        FeedbackButtons(a, feedback, Modifier.padding(top = 4.dp))
         HorizontalDivider(Modifier.padding(top = 8.dp), color = Steampunk.Brass.copy(alpha = 0.6f))
     }
 }

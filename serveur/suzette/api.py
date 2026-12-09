@@ -5,7 +5,9 @@ import hmac
 import json
 import mimetypes
 import os
+import re
 from datetime import date as Date, timedelta
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -36,6 +38,17 @@ class Profile(BaseModel):
     naissance: Birth | None = None
     meteo: Weather | None = None
     nombre_articles: int | None = Field(default=None, ge=1, le=12)
+
+
+class Vote(BaseModel):
+    vote: Literal[1, -1, 0]  # 1 thumbs up, -1 thumbs down, 0 cancels
+    date: Date
+    theme: str = Field(default="", max_length=80)
+    source: str = Field(default="", max_length=120)
+
+
+FEEDBACK_PATH = "retours.json"
+ARTICLE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def check_token(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> None:
@@ -108,6 +121,32 @@ def create_app(storage: Storage | None = None) -> FastAPI:
     @app.get("/v1/profil", dependencies=[Depends(check_token)])
     def get_profile() -> dict:
         return load_profile(store) or {}
+
+    def read_feedback() -> dict:
+        raw = store.read(FEEDBACK_PATH)
+        try:
+            data = json.loads(raw.decode("utf-8")) if raw else {}
+        except ValueError:
+            data = {}
+        votes = data.get("votes") if isinstance(data, dict) else None
+        return {"votes": votes if isinstance(votes, dict) else {}}
+
+    @app.put("/v1/retours/{article_id}", dependencies=[Depends(check_token)])
+    def put_feedback(article_id: str, body: Vote) -> dict:
+        if not ARTICLE_ID_RE.match(article_id):
+            raise HTTPException(404, "Article invalide")
+        data = read_feedback()
+        if body.vote == 0:
+            data["votes"].pop(article_id, None)
+        else:
+            data["votes"][article_id] = {"article_id": article_id, "vote": body.vote, "date": body.date.isoformat(),
+                                         "theme": body.theme, "source": body.source}
+        store.write(FEEDBACK_PATH, json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"))
+        return {"ok": True}
+
+    @app.get("/v1/retours", dependencies=[Depends(check_token)])
+    def get_feedback() -> dict:
+        return read_feedback()
 
     return app
 

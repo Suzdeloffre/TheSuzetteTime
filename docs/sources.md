@@ -32,7 +32,7 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | France 3 BFC | FR | 0.85 |  | <https://france3-regions.franceinfo.fr/bourgogne-franche-comte/rss> |
 | L'Est Républicain Besançon | FR | 0.75 | oui | <https://www.estrepublicain.fr/edition-besancon/rss> |
 | macommune.info | FR | 0.7 |  | <https://www.macommune.info/feed/> |
-| Le Bien Public | FR | 0.75 | oui | <https://www.bienpublic.com/rss> |
+| Le Bien Public | FR | 0.75 | oui | <https://www.bienpublic.com/cote-d-or/rss> |
 | Le Trois | FR | 0.7 |  | <https://www.letrois.info/feed/> |
 
 ## France (poids 0.7)

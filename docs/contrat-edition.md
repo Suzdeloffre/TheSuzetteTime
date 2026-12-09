@@ -35,6 +35,8 @@ réglages de l'application. Choix V1 : plus simple et gratuit que Firebase Authe
 | `GET /v1/editions/{date}/fichiers/{chemin}` | Fichier de l'édition : audio (`audio/…`), `rapport.md`, `rapport.json` |
 | `GET /v1/rapports?jours=90` | Liste des dates disponibles avec le résumé de l'entonnoir |
 | `PUT /v1/profil` | Corps JSON : `naissance` (`date`, `heure`, `lieu`, `latitude`, `longitude`, `fuseau`) ou `null`, `meteo` (`lieu`, `latitude`, `longitude`), `nombre_articles`. Stocké côté serveur hors du dépôt Git ; remplace `config/naissance.yaml` |
+| `PUT /v1/retours/{article_id}` | Vote 👍 / 👎 sur un article (F28). Corps JSON : `{"vote": 1 \| -1 \| 0, "date": "AAAA-MM-JJ", "theme": "...", "source": "..."}` ; `0` annule le vote. `article_id` est l'`id` de l'article dans `edition.json` (lettres, chiffres, `-`, `_`, 64 caractères au plus). Réponse `{"ok": true}` ; 422 si le corps est invalide. Un nouveau vote sur le même article remplace le précédent. Stocké dans `retours.json` (`{"votes": {id: {article_id, vote, date, theme, source}}}`) |
+| `GET /v1/retours` | Relit `retours.json` : `{"votes": {...}}` (vide : `{"votes": {}}`) |
 
 Dans `edition.json` servi par l'API, `radio.segments[].audio` et `report.*` restent des chemins relatifs :
 l'application les résout en `/v1/editions/{date}/fichiers/{chemin}`.
@@ -56,3 +58,12 @@ L'application expose l'état de l'édition du jour en **lecture seule** (aucune 
 
 L'ouverture de l'écran Lettre passe l'état à `lue` ; le téléchargement d'une édition et l'ouverture notifient l'URI (`ContentResolver.notifyChange`).
 Sans serveur configuré, l'édition de démonstration compte comme présente.
+
+## Retours 👍 / 👎 (F28)
+
+- L'application garde chaque vote sur le téléphone (DataStore, pas de table Room) et l'envoie par `PUT /v1/retours/{id}` ; un envoi qui échoue (hors ligne, serveur arrêté) est retenté plus tard par WorkManager (attente du réseau, délai croissant).
+- Le serveur lit `retours.json` au moment de générer : chaque vote déplace de quelques points la part de la famille de thèmes (`balance.feedback.step`, 2 points), avec un poids qui décroît selon l'âge du vote (demi-vie 30 jours) ; la part finale reste entre la moitié et le double de la part de base, puis les parts sont ramenées à 100 %. Les votes sur une source ajoutent un léger bonus ou malus (au plus 0,10) à la composante `balance`.
+
+## Rapport (F27, F39)
+
+`rapport.json` contient en plus : `candidates` (les 25 candidats de la liste restreinte, retenus et écartés, avec `components` détaillés, `kept`, `reason`) et `balance` (`window_days`, `total`, `families` : `label`, `count`, `share`, `target`, `adjusted_target`, et `votes`). La composante `balance` apparaît dans `components` de chaque article.

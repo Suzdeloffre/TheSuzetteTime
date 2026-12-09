@@ -49,4 +49,4 @@ nombre d'articles) depuis les réglages : il est gardé sur le serveur, jamais d
 - Heure de la génération : `gcloud scheduler jobs update http suzette-nuit --location europe-west9 --schedule "0 5 * * *"`.
 - Si un jour la facture dépasse 1 € : `gcloud scheduler jobs pause suzette-nuit --location europe-west9`
   arrête les générations.
-- Les éditions de plus de 120 jours sont supprimées automatiquement.
+- Au-delà de 30 jours, l'audio (`.ogg`) d'une édition est supprimé automatiquement ; le texte (édition, rapport) est gardé 365 jours.

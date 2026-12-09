@@ -9,7 +9,7 @@ import tempfile
 import time as clock
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 from zoneinfo import ZoneInfo
@@ -21,6 +21,9 @@ from . import horoscope as horo
 from . import script as scr
 from . import voice as vox
 from .collect import Fetcher, collect, http_fetch
+from . import memory as mem
+from .balance import balance_stats, load_feedback
+from .classify import apply_llm_labels, classify_articles
 from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources, with_feed_reliability
 from .embed import CachedEmbedder, Embedder, default_embedder
 from .filter import drop_already_broadcast, filter_sources, merge_duplicates
@@ -34,6 +37,23 @@ from .storage import LocalStorage, Storage, load_profile, open_storage
 from .weather import JsonFetcher, fetch_weather, http_json
 
 PARIS = ZoneInfo("Europe/Paris")
+FEEDBACK_FILE = "retours.json"  # 👍/👎 votes written by the API (F28)
+RESERVE_FILE = "reserve.json"  # good articles left aside, offered again the next days (F30)
+
+
+def archive_names(day: date, history: bytes | None = None) -> list[str]:
+    """History archives that ``record_edition`` may extend today: this month's, the previous one's and those of
+    every month still in ``historique.json`` (after a long pause, old entries go to older archives, which must be
+    read first so that they are extended, never replaced)."""
+    prev = (day.replace(day=1) - timedelta(days=1))
+    months = {(d.year, d.month) for d in (prev, day)}
+    try:
+        for e in json.loads(history.decode("utf-8")).get("entries", []) if history else []:
+            d = date.fromisoformat(e["date"])
+            months.add((d.year, d.month))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return [f"archives/historique-{y:04d}-{m:02d}.json" for y, m in sorted(months)]
 
 
 @dataclass
@@ -169,6 +189,7 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
     rejected: list[tuple[Article, str]] = []
     timer = Timer()
     synth_durations: dict[str, float] = {}
+    report_extra: dict = {}  # shortlist and weekly balance (F39), filled once the selection is done
     try:
         now = deps.now()
         with timer.step("collecte"):
@@ -180,6 +201,9 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
             articles, counts = filter_sources(articles, settings)
             funnel.update(counts)
             funnel["after_source_filter"] = len(articles)
+            reserve = mem.load_reserve(out_root / RESERVE_FILE, day, settings, articles, history)
+            articles += reserve
+            funnel["from_reserve"] = len(reserve)
             embedder = deps.embedder
             if embedder is None:
                 embedder, alert = default_embedder(settings.embedding_model)
@@ -190,21 +214,29 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
             articles, removed = merge_duplicates(articles, settings, embedder)
             funnel["duplicates"] = len(removed)
             funnel["after_duplicates"] = len(articles)
+        with timer.step("classement"):
+            funnel["classification"] = classify_articles(articles, settings, embedder, theme_weights)
+        with timer.step("filtre_doublons"):
             articles, rebroadcast = drop_already_broadcast(articles, history, day, settings, embedder)
             funnel.update(rebroadcast)
             if hasattr(embedder, "save"):
                 embedder.save()
                 funnel["embeddings_cached"], funnel["embeddings_computed"] = embedder.hits, embedder.misses
         funnel["scored"] = len(articles)
+        feedback = load_feedback(out_root / FEEDBACK_FILE)
+        funnel["feedback_votes"] = len(feedback)
         with timer.step("embeddings_score"):
-            score_articles(articles, theme_weights, history, settings, embedder, now, day)
+            score_articles(articles, theme_weights, history, settings, embedder, now, day, feedback)
             candidates = shortlist(articles, settings)
         funnel["shortlisted"] = len(candidates)
         with timer.step("tri_ia"):
             if llm.available and candidates:
                 try:
-                    notes = llm.ask_json(scr.triage_prompt(candidates), step="tri",
-                                         thinking=settings.thinking_triage).get("notes", {})
+                    allowed = sorted(theme_weights)
+                    answer = llm.ask_json(scr.triage_prompt(candidates, allowed), step="tri",
+                                          thinking=settings.thinking_triage)
+                    notes = answer.get("notes", {})
+                    funnel["ai_relabelled"] = apply_llm_labels(candidates, answer, allowed)
                     apply_llm_importance(candidates, {k: float(v) for k, v in notes.items()
                                                       if isinstance(v, (int, float))}, settings)
                 except (LLMError, ValueError, AttributeError) as exc:
@@ -212,8 +244,12 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
             elif not llm.available:
                 alerts.append("IA non utilisée pour le tri (pas de clé ou quota) : importance par couverture seulement")
         with timer.step("selection"):
-            selected, rejected = select(candidates, settings, embedder)
+            funnel["follow_ups"] = mem.link_follow_ups(candidates, history, day, settings, embedder)
+            selected, rejected = select(candidates, settings, embedder, history, day, feedback)
+            mem.save_reserve(out_root / RESERVE_FILE, [a for a, _ in rejected], day, settings)
         funnel["kept"] = len(selected)
+        report_extra["candidates"] = candidates
+        report_extra["balance_stats"] = balance_stats(settings, history, selected, day, feedback)
 
         weather = None
         with timer.step("meteo"):
@@ -269,7 +305,7 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
         with timer.step("synthese"):
             segments = _build_radio(texts, folder, deps, settings, alerts, synth_durations)
         edition = _edition(day, False, selected, weather, horoscope, segments, alerts)
-        record_edition(out_root / "historique.json", day, selected)
+        record_edition(out_root / "historique.json", day, selected, keep_days=mem.keep_days(settings))
     except Exception as exc:  # noqa: BLE001 - fallback edition (F5)
         alerts.append(f"Échec de la génération, édition de secours : {type(exc).__name__}: {str(exc)[:120]}")
         edition = _edition(day, True, selected, None, None, [], alerts)
@@ -279,7 +315,8 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
     usage = list(getattr(llm, "usage", []) or [])
     report = build_report(day, settings, funnel, selected, rejected, alerts, getattr(llm, "calls", 0),
                           clock.monotonic() - started,
-                          extra={**script_stats, "durations_s": durations, "ai_usage": usage})
+                          extra={**script_stats, "durations_s": durations, "ai_usage": usage},
+                          candidates=report_extra.get("candidates"), balance_stats=report_extra.get("balance_stats"))
     write_report(folder, report)
     if "script_words" in script_stats:  # report.py renders the markdown without these two lines
         with (folder / "rapport.md").open("a", encoding="utf-8") as md:
@@ -328,12 +365,15 @@ def run_stored(day: date, storage: Storage, settings: Settings, deps: Deps, feed
         history = storage.read("historique.json")
         if history is not None:
             (work / "historique.json").write_bytes(history)
-        cache = storage.read("embeddings.npz")
-        if cache is not None:
-            (work / "embeddings.npz").write_bytes(cache)
+        for name in ["embeddings.npz", RESERVE_FILE, FEEDBACK_FILE, *archive_names(day, history)]:
+            data = storage.read(name)
+            if data is not None:
+                (work / name).parent.mkdir(parents=True, exist_ok=True)
+                (work / name).write_bytes(data)
         settings, birth_path = apply_profile(load_profile(storage), settings, work)
         edition = run(day, settings, deps, feeds, theme_weights, work, birth_path)
-        for f in sorted(p for p in work.rglob("*") if p.is_file() and p.suffix != ".yaml"):
+        # The votes are only read here: the API may record a new one during the generation.
+        for f in sorted(p for p in work.rglob("*") if p.is_file() and p.suffix != ".yaml" and p.name != FEEDBACK_FILE):
             storage.write(f.relative_to(work).as_posix(), f.read_bytes())
     return edition
 

@@ -24,9 +24,9 @@ gcloud storage buckets describe "gs://${COMPARTIMENT}" >/dev/null 2>&1 \
   || gcloud storage buckets create "gs://${COMPARTIMENT}" --location="$REGION" --uniform-bucket-level-access
 gcloud storage buckets add-iam-policy-binding "gs://${COMPARTIMENT}" \
   --member="serviceAccount:${COMPTE_SERVICE}" --role=roles/storage.objectAdmin >/dev/null
-# Supprime les éditions de plus de 120 jours (le profil et l'historique sont à la racine : ils restent)
+# Cycle de vie : audio (.ogg) supprimé à 30 jours, reste des éditions gardé 365 jours (profil, historique, archives et réserve sont à la racine : ils restent)
 cat > /tmp/suzette-cycle.json <<JSON
-{"rule":[{"action":{"type":"Delete"},"condition":{"age":120,"matchesPrefix":["20"]}}]}
+{"rule":[{"action":{"type":"Delete"},"condition":{"age":30,"matchesPrefix":["20"],"matchesSuffix":[".ogg"]}},{"action":{"type":"Delete"},"condition":{"age":365,"matchesPrefix":["20"]}}]}
 JSON
 gcloud storage buckets update "gs://${COMPARTIMENT}" --lifecycle-file=/tmp/suzette-cycle.json
 rm -f /tmp/suzette-cycle.json

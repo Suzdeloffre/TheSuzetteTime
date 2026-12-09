@@ -1,8 +1,11 @@
 """Stage 4: greedy composition with a redundancy penalty (MMR-like)."""
 from __future__ import annotations
 
+from datetime import date
+
 import numpy as np
 
+from .balance import BalanceState
 from .config import Settings
 from .embed import Embedder
 from .models import Article
@@ -14,12 +17,13 @@ def redundancy_from_similarity(sim: float, settings: Settings) -> float:
     return clip01((sim - lo) / (hi - lo))
 
 
-def select(candidates: list[Article], settings: Settings,
-           embedder: Embedder) -> tuple[list[Article], list[tuple[Article, str]]]:
+def select(candidates: list[Article], settings: Settings, embedder: Embedder, history: list | None = None,
+           day: date | None = None, feedback: list[dict] | None = None) -> tuple[list[Article], list[tuple[Article, str]]]:
     """Pick up to ``max_articles``: at most ``max_per_theme`` per theme, at least ``min_themes`` themes when possible.
 
     Returns (selected, ranked rejects with their reason). ``components['redundancy']`` is the value that
-    applied when the article was chosen.
+    applied when the article was chosen, likewise ``components['balance']`` (recomputed after every retained
+    article from the last days of ``history``, the articles already chosen today and the ``feedback`` votes).
     """
     if not candidates:
         return [], []
@@ -27,6 +31,7 @@ def select(candidates: list[Article], settings: Settings,
     selected: list[Article] = []
     theme_count: dict[str, int] = {}
     pool = list(candidates)
+    balance = BalanceState(settings, history, day, feedback)
 
     def redundancy(a: Article) -> tuple[float, Article | None]:
         if not selected:
@@ -44,13 +49,16 @@ def select(candidates: list[Article], settings: Settings,
             allowed = fresh or allowed
         if not allowed:
             break
-        best, best_val, best_red = None, -1e9, 0.0
+        best, best_val, best_red, best_bal = None, -1e9, 0.0, 0.0
         for a in sorted(allowed, key=lambda x: (-x.score_raw, x.id)):
             red, _ = redundancy(a)
-            val = total({**a.components, "redundancy": red}, settings)
+            bal = balance.value(a.theme, a.source)
+            val = total({**a.components, "redundancy": red, "balance": bal}, settings)
             if val > best_val + 1e-12:
-                best, best_val, best_red = a, val, red
+                best, best_val, best_red, best_bal = a, val, red, bal
         best.components["redundancy"] = best_red
+        best.components["balance"] = best_bal
+        balance.add(best.theme)
         best.score_raw = best_val
         max_score = sum(settings.weights[k] for k in settings.weights if k != "redundancy")
         best.score = clip01(best_val / max_score)

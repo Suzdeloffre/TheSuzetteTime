@@ -54,3 +54,38 @@ Les rapports ne gardent que les 10 premiers rejetés : pour analyser les choix, 
 `compute_facts` garde les 6 transits les plus serrés (orbe 3°) : ce sont surtout les planètes lentes, qui ne changent
 presque pas d'un jour à l'autre ; la Lune, seule à bouger vraiment chaque jour, en sort souvent. Ni phase lunaire,
 ni maisons, ni domaine de vie (travail, argent, relations), ni mémoire des horoscopes précédents.
+
+## Lot B : simulation de l'équilibre et poids (9 décembre)
+
+### Résultat de la simulation de l'A-90 (graine 3, 42 articles)
+
+| Famille | Cible (sur 42) | Avec l'équilibre | Sans l'équilibre |
+|---|---|---|---|
+| Art et culture | 8,4 | 8 | 8 |
+| Sciences, innovation, écologie | 10,5 | 11 | 10 |
+| Économie | 6,3 | 6 | 1 |
+| International | 4,2 | 4 | 2 |
+| Voyage et art de vivre | 4,2 | 5 | 13 |
+| F1, moto, mécanique | 4,2 | 4 | 1 |
+| Politique française | 2,1 | 2 | 3 |
+| Région BFC | 2,1 | 2 | 4 |
+
+Écart maximal : 0,8 article avec l'équilibre, 8,8 sans (voyage).
+
+### Poids proposés (`reglages.yaml`)
+
+`interest` 0,30 (avant 0,25), `novelty` 0,20, `importance` 0,10 (0,20), `freshness` 0,10, `source` 0,05 (0,10),
+`rotation` 0 (0,10, remplacée par l'équilibre), `redundancy` 0,20 (0,10), `balance` 0,25. Somme des termes positifs : 1,0.
+
+## Bilan des lots A, B, C (9 décembre)
+
+- Trois agents Sonnet en parallèle, chacun dans son worktree, avec des fichiers séparés ; contrats communs posés avant
+  (champs d'`Article`, blocs `classification`, `balance`, `memory` des réglages). Environ 400 000 jetons au total
+  (A environ 110 000, en deux passes ; B environ 150 000 ; C environ 75 000), 8 à 10 minutes chacun.
+- Intégration par la session principale : `generate.py` (réserve, classement, votes, liens, réserve sauvegardée, rapport),
+  test du pipeline A-101, archives copiées pour tous les mois de l'historique (A-105).
+- Calibrage du classement avec le vrai modèle sur les 52 articles de la semaine : les 3 faux BFC sortent, Israël passe en
+  international ; restent discutables Jensen Huang → `verification_faits`, EPR2 (Next) en `informatique`. Le tri par
+  Gemini (thème et étiquettes de la shortlist) corrige ensuite les 25 candidats.
+- À éviter la prochaine fois : deux worktrees sont partis de `main` et non de la branche des contrats (les agents ont
+  dû se recaler) ; les numéros de scénarios doivent être réservés par lot avant le lancement (A-90/A-91 en double).

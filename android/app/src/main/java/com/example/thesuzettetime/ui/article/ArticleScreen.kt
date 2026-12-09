@@ -20,6 +20,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.thesuzettetime.edition.Article
+import com.example.thesuzettetime.feedback.FeedbackButtons
+import com.example.thesuzettetime.feedback.FeedbackController
+import com.example.thesuzettetime.feedback.rememberFeedbackController
 import com.example.thesuzettetime.ui.Steampunk
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -50,6 +53,7 @@ fun ArticleScreen(
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
     onOpenOriginal: (String) -> Unit = {},
+    feedback: FeedbackController = rememberFeedbackController(),
 ) {
     val context = LocalContext.current
     Column(
@@ -73,5 +77,6 @@ fun ArticleScreen(
             openInBrowser(context, article.url)
             onOpenOriginal(article.url)
         }) { Text("Lire l'original") }
+        FeedbackButtons(article, feedback)
     }
 }

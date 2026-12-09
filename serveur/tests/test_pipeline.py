@@ -178,3 +178,59 @@ def test_english_tags_never_reach_the_edition(feeds_and_fetch, tmp_path):
     written = (tmp_path / "2026-12-03" / "edition.json").read_text(encoding="utf-8")
     assert "<en>" not in written and "</en>" not in written
     assert "Nature" in written
+
+
+def test_A101_v2_stages_are_wired_into_the_generation(feeds_and_fetch, tmp_path):
+    """F25-F30, F39: classification, weekly balance, votes, follow-ups and reserve run in the real pipeline."""
+    from datetime import date
+    from suzette.config import load_settings
+    feeds, tw, fetch = feeds_and_fetch
+    settings = load_settings()  # the real reglages.yaml: balance weight, families, memory thresholds
+    (tmp_path / "retours.json").write_text(json.dumps(
+        {"votes": {"x": {"vote": 1, "date": "2026-12-02", "theme": "voyage", "source": "S"}}}), encoding="utf-8")
+    run(date(2026, 12, 3), settings, _deps(fetch, FakeLLM()), feeds, tw, tmp_path)
+    report = json.loads((tmp_path / "2026-12-03" / "rapport.json").read_text(encoding="utf-8"))
+    funnel = report["funnel"]
+    assert set(funnel["classification"]) >= {"reclassified_to_bfc", "reclassified_out_of_bfc", "kept"}
+    assert funnel["feedback_votes"] == 1 and "follow_ups" in funnel and "from_reserve" in funnel
+    assert report["candidates"] and report["balance"]
+    assert all("balance" in c["components"] for c in report["candidates"])
+    assert (tmp_path / "reserve.json").exists()
+    history = json.loads((tmp_path / "historique.json").read_text(encoding="utf-8"))["entries"]
+    assert history and all("tags" in e and "themes" in e for e in history)
+    # The next day, the reserve is offered again (articles still within their window, not yet broadcast)
+    run(date(2026, 12, 4), settings, _deps(fetch, FakeLLM()), feeds, tw, tmp_path)
+    report2 = json.loads((tmp_path / "2026-12-04" / "rapport.json").read_text(encoding="utf-8"))
+    assert "from_reserve" in report2["funnel"]
+
+
+def test_A101_run_stored_never_writes_back_the_votes(feeds_and_fetch, tmp_path):
+    """The API may record a vote during the generation: retours.json is read, never overwritten."""
+    from datetime import date
+    from suzette.generate import run_stored
+    from suzette.storage import LocalStorage
+    feeds, tw, fetch = feeds_and_fetch
+    store = LocalStorage(tmp_path / "stock")
+    store.write("retours.json", b'{"votes": {}}')
+    written = []
+    original = store.write
+    store.write = lambda path, data: (written.append(path), original(path, data))[1]
+    run_stored(date(2026, 12, 3), store, Settings(), _deps(fetch, FakeLLM()), feeds, tw)
+    assert "retours.json" not in written and "reserve.json" in written and "historique.json" in written
+
+
+def test_A105_old_archive_is_extended_never_replaced_after_a_long_pause(feeds_and_fetch, tmp_path):
+    """After more than a month without generation, entries of an old month go to its stored archive, kept whole."""
+    from datetime import date
+    from suzette.generate import archive_names, run_stored
+    from suzette.storage import LocalStorage
+    feeds, tw, fetch = feeds_and_fetch
+    store = LocalStorage(tmp_path / "stock")
+    old = {"date": "2026-09-10", "title": "Ancien", "theme": "voyage", "url": "https://ex/ancien"}
+    store.write("historique.json", json.dumps({"entries": [
+        {"date": "2026-09-20", "title": "Septembre", "theme": "art", "url": "https://ex/sept"}]}).encode())
+    store.write("archives/historique-2026-09.json", json.dumps({"entries": [old]}).encode())
+    assert "archives/historique-2026-09.json" in archive_names(date(2026, 12, 3), store.read("historique.json"))
+    run_stored(date(2026, 12, 3), store, Settings(), _deps(fetch, FakeLLM()), feeds, tw)
+    titles = {e["title"] for e in json.loads(store.read("archives/historique-2026-09.json"))["entries"]}
+    assert titles == {"Ancien", "Septembre"}

@@ -2,7 +2,7 @@
 max_articles: 6          # 5 à 10
 max_per_theme: 2
 min_themes: 3
-weights: {interest: 0.25, novelty: 0.25, importance: 0.20, freshness: 0.10, source: 0.10, rotation: 0.10, redundancy: 0.10}
+weights: {interest: 0.30, novelty: 0.20, importance: 0.10, freshness: 0.10, source: 0.05, rotation: 0.0, redundancy: 0.20, balance: 0.25}
 # Fenêtres : les articles plus vieux sont écartés dès la collecte
 news_window_days: 5       # actualités (thèmes hors deep_themes)
 deep_window_days: 15      # centres d'intérêt (deep_themes)
@@ -40,10 +40,37 @@ embedding_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 voice_model: fr_FR-siwis-medium
 
 # --- V2, lot A : classement par le contenu (suzette/classify.py) ---
-classification: {}
+classification:
+  feed_bonus: 0.04          # a priori en faveur du thème du flux (ajouté à sa similarité)
+  switch_margin: 0.06       # un autre thème doit gagner d'autant pour remplacer celui du flux
+  min_similarity: 0.15      # sous ce score le contenu ne dit rien : on garde le thème du flux
+  secondary_threshold: 0.35 # similarité à partir de laquelle un thème devient secondaire
+  max_secondary: 2
+  max_tags: 12
+  thematic_margin: 0.15     # un flux thématique ne change de sujet qu'avec cette marge
 
 # --- V2, lot B : équilibre sur 7 jours et retours 👍/👎 (suzette/balance.py) ---
-balance: {}
+# Parts en pourcentage (somme 100), familles de thèmes, effet des votes.
+balance:
+  window_days: 7
+  span: 1.5               # écart (en articles) qui fait passer la composante de 0,5 à 1 ou 0
+  shares: {art_culture: 20, science_innovation_ecology: 25, economy: 15, international: 10, travel_lifestyle: 10, motorsport_mechanics: 10, french_politics: 5, region_bfc: 5}
+  families:
+    art_culture: [art, musique, danse, architecture_design, mode, couture_crochet_broderie, luxe]
+    science_innovation_ecology: [sciences_nature, environnement, informatique, innovation, psychologie, verification_faits]
+    economy: [economie_alternative, economie_finance]
+    international: [international_geo]
+    travel_lifestyle: [voyage, hotellerie_luxe]
+    motorsport_mechanics: [f1, moto, mecanique]
+    french_politics: [france]
+    region_bfc: [region_bfc]
+  feedback: {step: 2.0, half_life_days: 30, min_ratio: 0.5, max_ratio: 2.0, source_step: 0.03, source_cap: 0.10}
 
 # --- V2, lot C : mémoire d'un mois et réserve (suzette/memory.py) ---
-memory: {}
+memory:
+  keep_days: 30           # jours gardés dans historique.json ; au-delà : archives/historique-AAAA-MM.json
+  follow_up_sim_low: 0.60 # similarité minimale du lien « Nous vous en parlions » (au-dessus de novelty_sim_high : redite écartée)
+  follow_up_days: 30
+  reserve_min_score: 0.60 # note minimale d'un article écarté pour entrer dans la réserve
+  reserve_max: 10
+  reserve_days: 3

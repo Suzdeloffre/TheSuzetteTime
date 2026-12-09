@@ -1,0 +1,50 @@
+# Repérage déterministe de la Bourgogne-Franche-Comté (lot A, suzette/classify.py).
+# Correspondance sur mots entiers, sans accents ni majuscules, sur titre + extrait. Tirets et apostrophes valent une espace.
+# sur     : un seul de ces termes suffit à dire « région BFC ».
+# faibles : ambigus (la Saône rivière, « Sens » le mot, « Gray » le nom...) ; ne comptent que si un terme sûr est aussi présent.
+# exclusions : si l'un de ces mots est dans le texte, le terme (clé) est ignoré (ex. Jura suisse, canton du Jura).
+sur:
+  departements: [Doubs, Jura, Côte-d'Or, Saône-et-Loire, Haute-Saône, Yonne, Nièvre, Territoire de Belfort]
+  regions: [Bourgogne-Franche-Comté, Bourgogne, Franche-Comté, Morvan, Haut-Doubs, Bresse bourguignonne, Auxois, Chablisien, Clunisois, Puisaye]
+  villes: [Dijon, Besançon, Belfort, Montbéliard, Auxerre, Nevers, Mâcon, Chalon-sur-Saône, Le Creusot, Lons-le-Saunier,
+           Vesoul, Beaune, Pontarlier, Autun, Montceau-les-Mines, Cosne-sur-Loire, Joigny, Avallon, Héricourt, Morteau,
+           Saint-Claude, Luxeuil-les-Bains, Paray-le-Monial, Louhans, Tournus, Clamecy, Semur-en-Auxois, Arbois, Poligny,
+           Salins-les-Bains, Baume-les-Dames, Ornans, Champagnole, Montbard, Nuits-Saint-Georges, Is-sur-Tille, Genlis,
+           Chenôve, Talant, Quetigny, Fontaine-lès-Dijon, Auxonne, Saint-Apollinaire, Mercey-le-Grand, Valdahon, Maîche,
+           Audincourt, Grandvillars, Saint-Vit, Gevrey-Chambertin, Vézelay, Cluny, Charolles, Digoin, Gueugnon,
+           Bourbon-Lancy, Pouilly-sur-Loire, La Charité-sur-Loire, Tonnerre, Migennes, Saint-Florentin,
+           Villeneuve-sur-Yonne, Saint-Amour, Moirans-en-Montagne, Les Rousses, Métabief, Mouthe, Levier, Quingey]
+  gentiles: [franc-comtois, franc-comtoise, franc-comtoises, bourguignon, bourguignonne, bourguignons, bourguignonnes,
+             bisontin, bisontine, bisontins, bisontines, dijonnais, dijonnaise, belfortain, belfortaine, montbéliardais,
+             nivernais, nivernaise, auxerrois, auxerroise, mâconnais, chalonnais, icaunais, icaunaise, morvandiau,
+             haut-saônois, côte-d'orien, pontissalien, vésulien, lédonien, beaunois, autunois]
+faibles: [Saône, Sens, Gray, Dole, Decize, Delle, Bresse, Jurassien, Jurassienne]
+exclusions:
+  jura: [suisse, canton, neuchatel, bernois, delemont, geneve, vaud, jura bernois]
+  jurassien: [suisse, canton, neuchatel, bernois, delemont]
+  sens: [sens unique, sens interdit, sens de, sens du, dans le sens, au sens, ce sens]
+  gray: [dorian gray, earl gray, lady gray, jean gray, macy gray]
+# Pas BFC : ailleurs en France (un article régional qui en parle va vers « france », sauf lieu BFC présent).
+autres_lieux_france:
+  departements: [Pas-de-Calais, Nord, Somme, Aisne, Oise, Seine-Maritime, Eure, Calvados, Manche, Orne, Finistère, Morbihan,
+                 Côtes-d'Armor, Ille-et-Vilaine, Loire-Atlantique, Vendée, Gironde, Landes, Dordogne, Haute-Garonne, Hérault,
+                 Gard, Bouches-du-Rhône, Var, Alpes-Maritimes, Vaucluse, Isère, Savoie, Haute-Savoie, Rhône, Ain,
+                 Puy-de-Dôme, Cantal, Corrèze, Creuse, Haute-Vienne, Charente, Deux-Sèvres, Indre-et-Loire, Loiret,
+                 Eure-et-Loir, Sarthe, Mayenne, Maine-et-Loire, Seine-et-Marne, Yvelines, Essonne, Hauts-de-Seine,
+                 Seine-Saint-Denis, Val-de-Marne, Val-d'Oise, Haute-Marne, Marne, Ardennes, Aube, Meuse, Meurthe-et-Moselle,
+                 Moselle, Bas-Rhin, Haut-Rhin, Vosges, Corse, Guadeloupe, Martinique, Mayotte, Nouvelle-Calédonie]
+  regions: [Hauts-de-France, Normandie, Bretagne, Pays de la Loire, Centre-Val de Loire, Île-de-France, Grand Est, Alsace, Lorraine,
+            Nouvelle-Aquitaine, Occitanie, Provence-Alpes-Côte d'Azur, Auvergne-Rhône-Alpes, Provence, Aquitaine]
+  villes: [Paris, Lyon, Marseille, Toulouse, Bordeaux, Lille, Nantes, Strasbourg, Rennes, Nice, Montpellier, Grenoble, Rouen, Toulon,
+           Reims, Le Havre, Saint-Étienne, Clermont-Ferrand, Amiens, Limoges, Metz, Nancy, Orléans, Caen, Brest, Perpignan, Ajaccio]
+# Pays étrangers (noms français et anglais) : un article d'actualité qui les cite va vers « international_geo ».
+pays: [Allemagne, Germany, États-Unis, USA, United States, Royaume-Uni, United Kingdom, Angleterre, Écosse, Irlande,
+       Espagne, Spain, Italie, Italy, Portugal, Belgique, Belgium, Suisse, Switzerland, Pays-Bas, Netherlands, Luxembourg, Autriche,
+       Pologne, Poland, Hongrie, Roumanie, Bulgarie, Grèce, Greece, Turquie, Turkey, Ukraine, Russie, Russia, Biélorussie, Géorgie,
+       Arménie, Azerbaïdjan, Moldavie, Serbie, Croatie, Slovénie, Suède, Sweden, Norvège, Norway, Danemark, Finlande, Islande,
+       Chine, China, Japon, Japan, Corée du Sud, Corée du Nord, Taïwan, Taiwan, Inde, India, Pakistan, Afghanistan, Iran, Irak, Iraq,
+       Syrie, Syria, Liban, Lebanon, Israël, Israel, Palestine, Gaza, Cisjordanie, Jordanie, Égypte, Egypt, Arabie saoudite,
+       Yémen, Qatar, Émirats arabes unis, Maroc, Morocco, Algérie, Algeria, Tunisie, Tunisia, Libye, Soudan, Éthiopie, Nigeria,
+       Mali, Sénégal, Cameroun, Kenya, Afrique du Sud, South Africa, Canada, Mexique, Mexico, Brésil, Brazil,
+       Argentine, Colombie, Venezuela, Cuba, Pérou, Australie, Australia, Nouvelle-Zélande, Indonésie, Thaïlande, Vietnam,
+       Philippines, Birmanie, Bangladesh, Kremlin, Maison-Blanche, Washington, Moscou, Pékin, Bruxelles, Berlin, Londres, Kiev, Téhéran]
