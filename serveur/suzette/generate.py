@@ -16,10 +16,12 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from . import context as ctx
 from . import fulltext
 from . import horoscope as horo
 from . import script as scr
 from . import voice as vox
+from . import wake as wk
 from .collect import Fetcher, collect, http_fetch
 from . import memory as mem
 from .balance import balance_stats, load_feedback
@@ -38,6 +40,8 @@ from .weather import JsonFetcher, fetch_weather, http_json
 
 PARIS = ZoneInfo("Europe/Paris")
 FEEDBACK_FILE = "retours.json"  # 👍/👎 votes written by the API (F28)
+DOSSIERS_FILE = "dossiers.json"  # notes of the three dossiers, in the day folder (9:30 update)
+HOROSCOPES_FILE = "horoscopes.json"  # horoscopes of the last days, so as not to repeat them (F37)
 RESERVE_FILE = "reserve.json"  # good articles left aside, offered again the next days (F30)
 
 
@@ -62,6 +66,8 @@ class Deps:
     fetch: Fetcher = http_fetch
     page_fetch: Fetcher = http_fetch  # article pages (full text for the radio)
     page_delay_s: float = fulltext.PAGE_DELAY_S
+    context_fetch: Fetcher = ctx.http_get  # French Wikipedia summaries (dossiers)
+    context_delay_s: float = ctx.DELAY_S
     weather_fetch: JsonFetcher = http_json
     embedder: Embedder | None = None
     llm: LLM | None = None
@@ -114,14 +120,15 @@ def _horoscope_facts(birth_path: Path | None, day: date, alerts: list[str]) -> d
 
 
 def _build_radio(texts: dict[str, str], folder: Path, deps: Deps, settings: Settings, alerts: list[str],
-                 durations: dict[str, float] | None = None) -> list[dict]:
+                 durations: dict[str, float] | None = None,
+                 order: list[tuple[str, str]] | None = None) -> list[dict]:
     synth = deps.synthesizer
     if synth is None:
         try:
             synth = deps.synth_factory() if deps.synth_factory else vox.PiperSynthesizer(settings.voice_model)
         except Exception as exc:  # noqa: BLE001
             alerts.append(f"Voix indisponible, rubriques sans audio ({type(exc).__name__}: {str(exc)[:80]})")
-    ids = [(seg_id, title) for seg_id, title in scr.SEGMENTS if seg_id in texts]
+    ids = [(seg_id, title) for seg_id, title in (order or scr.JOURNAL_SEGMENTS) if seg_id in texts]
 
     def render(seg_id: str) -> tuple[str, float | None, str | None, float]:
         t0 = clock.monotonic()
@@ -152,32 +159,292 @@ def _build_radio(texts: dict[str, str], folder: Path, deps: Deps, settings: Sett
     return segments
 
 
-def _apply_summaries(selected: list[Article], cross_texts: dict[str, list[dict]], resumes) -> None:
-    """Front-page summary of the paywalled articles that got free texts from other sources.
-
-    Without such a text (excerpt only) there is no summary. The <en> tags never reach the edition.
-    """
-    if not isinstance(resumes, dict):
-        return
-    for a in selected:
-        text = resumes.get(a.id)
-        sources = [t["source"] for t in cross_texts.get(a.id, [])]
-        if a.paywall and sources and isinstance(text, str) and vox.strip_tags(text).strip():
-            a.summary = {"text": " ".join(vox.strip_tags(text).split()), "sources": sources}
-
-
-def _edition(day: date, fallback: bool, articles: list[Article], weather, horoscope, segments, alerts) -> dict:
-    return {
-        "schema_version": 1, "date": day.isoformat(),
-        "generated_at": datetime.now(PARIS).isoformat(timespec="seconds"), "fallback": fallback,
+def _edition(day: date, fallback: bool, articles: list[Article], weather, horoscope, segments, alerts,
+             wake_segments: list[dict] | None = None, revision: int = 1, updated_at: str | None = None,
+             generated_at: str | None = None) -> dict:
+    """Edition of the contract, schema_version 2 (``wake`` only when the wake-up was built)."""
+    edition = {
+        "schema_version": 2, "revision": revision, "date": day.isoformat(),
+        "generated_at": generated_at or datetime.now(PARIS).isoformat(timespec="seconds"), "fallback": fallback,
         "articles": [a.to_contract() for a in articles], "weather": weather, "horoscope": horoscope,
         "radio": {"segments": segments}, "report": {"json": "rapport.json", "markdown": "rapport.md"},
         "alerts": list(alerts),
     }
+    if updated_at:
+        edition["updated_at"] = updated_at
+    if wake_segments is not None:
+        edition["wake"] = {"segments": wake_segments}
+    return edition
+
+
+def _sources_of(a: Article, cross_texts: dict[str, list[dict]], encyclopedia: bool = False) -> list[str]:
+    names = [a.source, *[t["source"] for t in cross_texts.get(a.id, [])]]
+    if encyclopedia:
+        names.append("Wikipédia")
+    return list(dict.fromkeys(names))
+
+
+def _set_long(a: Article, long_version: dict | None, cross_texts: dict[str, list[dict]],
+              encyclopedia: bool = False) -> bool:
+    """Store the written long version; a paywalled article with free sources also gets the short ``summary``."""
+    if not long_version:
+        return False
+    a.long_summary = {"paragraphs": list(long_version["paragraphs"]),
+                      "sources": _sources_of(a, cross_texts, encyclopedia)}
+    if long_version.get("author"):
+        a.long_summary["author"] = long_version["author"]
+    free = [t["source"] for t in cross_texts.get(a.id, [])]
+    if a.paywall and free:
+        a.summary = {"text": long_version["paragraphs"][0], "sources": free}
+    return True
+
+
+def _ask(llm, alerts: list[str], prompt: str, step: str, thinking: str | None, tier: str, label: str) -> dict | None:
+    """One Gemini call; any failure is a non-blocking alert and returns None."""
+    try:
+        return llm.ask_json(prompt, step=step, thinking=thinking, tier=tier)
+    except (LLMError, ValueError, AttributeError) as exc:
+        alerts.append(f"{label} : {exc}")
+        return None
+
+
+def _build_content(day: date, selected: list[Article], settings: Settings, deps: Deps, llm, alerts: list[str],
+                   stats: dict, timer: Timer, dossier_ids: list[str], summary_ids: list[str],
+                   dossiers: dict[str, dict], extra_cross: dict[str, list[dict]] | None = None) -> dict[str, list[dict]]:
+    """Texts, context and Gemini calls for the dossiers (Flash, one call each) and the long versions of the other
+    articles (one Flash-Lite call). ``dossiers`` is updated in place ({id: {"analyse", "notes_radio", "long"}}).
+    Returns the cross texts. Without AI nothing is written (the template journal is used)."""
+    want = [a for a in selected if a.id in set(dossier_ids) | set(summary_ids)]
+    full_texts: dict[str, str] = {}
+    cross_texts: dict[str, list[dict]] = {}
+    authors: dict[str, str] = {}
+    if not llm.available and want:
+        alerts.append("Dossiers et versions longues sans IA (extraits seulement)")
+    if not (llm.available and want):  # the texts only feed the AI
+        return cross_texts
+    with timer.step("textes_complets"):
+        full_texts, text_alerts = fulltext.fetch_full_texts(want, settings, deps.page_fetch, delay_s=deps.page_delay_s,
+                                                            authors=authors)
+        alerts += text_alerts
+        cross_texts, cross_alerts = fulltext.fetch_cross_texts(
+            want, settings, deps.page_fetch, delay_s=deps.page_delay_s, delay_first=bool(full_texts),
+            free_ids=frozenset(dossier_ids), max_pages=fulltext.MAX_CROSS_PAGES + 2 * len(dossier_ids))
+        alerts += cross_alerts
+    for aid, extra in (extra_cross or {}).items():
+        cross_texts.setdefault(aid, []).extend(extra)
+    stats["fulltext_articles"] = stats.get("fulltext_articles", 0) + len(full_texts)
+    stats["fulltext_chars"] = stats.get("fulltext_chars", 0) + sum(len(t) for t in full_texts.values())
+    stats["cross_texts"] = stats.get("cross_texts", 0) + sum(len(v) for v in cross_texts.values())
+    stats["cross_chars"] = stats.get("cross_chars", 0) + sum(len(t["texte"]) for v in cross_texts.values() for t in v)
+    rank_of = {a.id: n for n, a in enumerate(selected, 1)}
+    needs_long = list(summary_ids)
+    for aid in dossier_ids:
+        a = next(x for x in selected if x.id == aid)
+        with timer.step("contexte"):
+            context, ctx_alerts = ctx.fetch_context(a, authors.get(a.id, ""), deps.context_fetch,
+                                                    delay_s=deps.context_delay_s)
+            alerts += ctx_alerts
+            stats["context_items"] = stats.get("context_items", 0) + len(context)
+        parsed = None
+        if llm.available:
+            with timer.step("dossiers_ia"):
+                prompt = scr.dossier_prompt(day, a, rank_of[a.id], full_texts.get(a.id), cross_texts.get(a.id),
+                                            context, authors.get(a.id, ""))
+                answer = _ask(llm, alerts, prompt, f"dossier_{rank_of[a.id]}", settings.thinking_dossier, "flash",
+                              f"Dossier IA indisponible pour « {a.title[:40]} », texte modèle utilisé")
+            parsed = scr.parse_dossier_answer(answer) if answer is not None else None
+            if answer is not None and parsed is None:
+                alerts.append(f"Dossier vide dans la réponse de l'IA pour « {a.title[:40]} », texte modèle utilisé")
+        if parsed:
+            dossiers[a.id] = parsed
+            if not _set_long(a, parsed["long"], cross_texts, bool(context)):
+                needs_long.append(a.id)
+        else:
+            needs_long.append(a.id)
+    todo = [a for a in selected if a.id in needs_long]
+    if todo and llm.available:
+        with timer.step("resumes_ia"):
+            answer = _ask(llm, alerts, scr.summaries_prompt(day, todo, full_texts, cross_texts), "resumes",
+                          settings.thinking_summaries, "lite", "Versions longues indisponibles")
+        resumes = answer.get("resumes") if isinstance(answer, dict) else None
+        for a in todo:
+            long_version = scr.parse_long_version(resumes.get(a.id)) if isinstance(resumes, dict) else None
+            if not _set_long(a, long_version, cross_texts):
+                alerts.append(f"Pas de version longue pour « {a.title[:40]} »")
+    return cross_texts
+
+
+def _build_journal(day: date, selected: list[Article], dossiers: dict[str, dict], settings: Settings, llm,
+                   alerts: list[str], timer: Timer) -> dict[str, str]:
+    """Texts of the journal: the AI's, the template for anything missing (an alert for a missing dossier)."""
+    template = scr.template_journal(day, selected, dossiers)
+    texts = template
+    with timer.step("script_ia"):
+        if llm.available:
+            brief = {a.id: (a.long_summary or {}).get("paragraphs", []) for a in selected[scr.DOSSIERS:]}
+            answer = _ask(llm, alerts, scr.journal_prompt(day, selected, dossiers, brief), "journal",
+                          settings.thinking_script, "flash", "Journal IA indisponible, script modèle utilisé")
+            if answer is not None:
+                # The answer may nest the texts under "script" (older habit): both shapes are read.
+                ai = answer.get("script") if isinstance(answer.get("script"), dict) else answer
+                texts, missing = scr.check_journal(ai, selected, template)
+                alerts += missing
+        else:
+            alerts.append("Journal sans IA (script modèle)")
+    texts, cut = scr.fit_duration(texts)
+    if cut:
+        alerts.append(f"Journal raccourci pour tenir en {scr.MAX_MINUTES:.0f} minutes")
+    return texts
+
+
+def _build_wake(day: date, weather, facts, settings: Settings, llm, alerts: list[str], timer: Timer,
+                recent_path: Path) -> tuple[dict[str, str], dict | None]:
+    """Wake-up texts (one Flash-Lite call) and the ``horoscope`` object of the edition (F36, F37)."""
+    template = wk.template_wake(day, weather, facts)
+    parsed = None
+    with timer.step("reveil_ia"):
+        if llm.available and (weather or facts):
+            answer = _ask(llm, alerts, wk.wake_prompt(day, weather, facts, wk.load_recent(recent_path, day)), "reveil",
+                          settings.thinking_wake, "lite", "Réveil IA indisponible, texte modèle utilisé")
+            parsed = wk.parse_wake_answer(answer) if answer is not None else None
+            if answer is not None and parsed is None:
+                alerts.append("Réveil : réponse de l'IA inutilisable, texte modèle utilisé")
+        elif not llm.available:
+            alerts.append("Réveil sans IA (texte modèle)")
+    keys = ("reveil_meteo", "reveil_horoscope", "western", "chinese")
+    merged = {k: ((parsed or {}).get(k) or template.get(k, "")).strip() for k in keys}
+    # Written texts of the front page: language tags must never leak there. The spoken texts keep them (English
+    # pronunciation); the subtitles drop them when the audio is built.
+    for k in ("western", "chinese"):
+        merged[k] = vox.strip_tags(merged[k]).strip()
+    section = None
+    if facts is not None:
+        ai_text = bool(parsed and parsed.get("western") and parsed.get("chinese"))
+        section = {"western": merged["western"], "chinese": merged["chinese"],
+                   "disclaimer": horo.DISCLAIMER if ai_text else horo.DISCLAIMER_TEMPLATE}
+        wk.save_recent(recent_path, day, merged)  # spoken and written texts: not repeated next days
+    texts = {"reveil_meteo": merged["reveil_meteo"]}
+    if facts is not None and merged["reveil_horoscope"]:
+        spoken = merged["reveil_horoscope"]
+        texts["reveil_horoscope"] = spoken if "Divertissement" in spoken else f"{spoken} {section['disclaimer']}."
+    return {k: v for k, v in texts.items() if v.strip()}, section
+
+
+def _prepare(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weights: dict[str, float],
+             out_root: Path, llm, timer: Timer, alerts: list[str], funnel: dict,
+             exclude_urls: frozenset[str] = frozenset(), use_reserve: bool = True):
+    """Collection, filters, classification, scoring, short list and triage (one Flash-Lite call).
+
+    ``exclude_urls`` (9:30 update): articles already in today's edition are left out of the short list, and the
+    reserve (articles rejected earlier) is not offered again (``use_reserve=False``).
+    Returns (candidates, history, embedder, feedback)."""
+    now = deps.now()
+    with timer.step("collecte"):
+        articles, feed_alerts, stats = collect(feeds, settings, now, deps.fetch)
+    alerts += feed_alerts
+    funnel.update(feeds=stats["feeds"], feeds_ok=stats["feeds_ok"], collected=len(articles))
+    history = load_history(out_root / "historique.json")
+    with timer.step("filtre_doublons"):
+        articles, counts = filter_sources(articles, settings)
+        funnel.update(counts)
+        funnel["after_source_filter"] = len(articles)
+        reserve = mem.load_reserve(out_root / RESERVE_FILE, day, settings, articles, history) if use_reserve else []
+        articles += reserve
+        funnel["from_reserve"] = len(reserve)
+        embedder = deps.embedder
+        if embedder is None:
+            embedder, alert = default_embedder(settings.embedding_model)
+            if alert:
+                alerts.append(alert)
+            else:
+                embedder = CachedEmbedder(embedder, out_root / "embeddings.npz", settings.embedding_model)
+        articles, removed = merge_duplicates(articles, settings, embedder)
+        funnel["duplicates"] = len(removed)
+        funnel["after_duplicates"] = len(articles)
+    with timer.step("classement"):
+        funnel["classification"] = classify_articles(articles, settings, embedder, theme_weights)
+    with timer.step("filtre_doublons"):
+        articles, rebroadcast = drop_already_broadcast(articles, history, day, settings, embedder)
+        funnel.update(rebroadcast)
+        if hasattr(embedder, "save"):
+            embedder.save()
+            funnel["embeddings_cached"], funnel["embeddings_computed"] = embedder.hits, embedder.misses
+    funnel["scored"] = len(articles)
+    feedback = load_feedback(out_root / FEEDBACK_FILE)
+    funnel["feedback_votes"] = len(feedback)
+    with timer.step("embeddings_score"):
+        score_articles(articles, theme_weights, history, settings, embedder, now, day, feedback)
+        candidates = shortlist([a for a in articles if a.url not in exclude_urls], settings)
+    funnel["shortlisted"] = len(candidates)
+    with timer.step("tri_ia"):
+        if llm.available and candidates:
+            allowed = sorted(theme_weights)
+            answer = _ask(llm, alerts, scr.triage_prompt(candidates, allowed), "tri", settings.thinking_triage,
+                          "lite", "Tri final par l'IA indisponible")
+            if answer is not None:
+                try:
+                    notes = answer.get("notes", {})
+                    funnel["ai_relabelled"] = apply_llm_labels(candidates, answer, allowed)
+                    apply_llm_importance(candidates, {k: float(v) for k, v in notes.items()
+                                                      if isinstance(v, (int, float))}, settings)
+                except (ValueError, AttributeError) as exc:
+                    alerts.append(f"Tri final par l'IA indisponible : {exc}")
+        elif not llm.available:
+            alerts.append("IA non utilisée pour le tri (pas de clé ou quota) : importance par couverture seulement")
+    return candidates, history, embedder, feedback
+
+
+def _ai_calls_summary(llm) -> dict:
+    """Calls per model and per step, from the usage the LLM recorded (report, F32 budget)."""
+    by_model: dict[str, int] = {}
+    by_step: dict[str, dict[str, int]] = {}
+    for u in list(getattr(llm, "usage", []) or []):
+        by_model[u["model"]] = by_model.get(u["model"], 0) + 1
+        step = by_step.setdefault(u["step"] or "?", {})
+        step[u["model"]] = step.get(u["model"], 0) + 1
+    return {"total": getattr(llm, "calls", 0), "flash": getattr(llm, "flash_calls", 0), "par_modele": by_model,
+            "par_etape": by_step}
+
+
+def _finish_report(folder: Path, day: date, settings: Settings, funnel: dict, selected, rejected, alerts, llm,
+                   started: float, script_stats: dict, timer: Timer, synth_durations: dict, report_extra: dict,
+                   name: str = "rapport") -> None:
+    durations = {**timer.steps}
+    if synth_durations:
+        durations["synthese_par_rubrique"] = synth_durations
+    usage = list(getattr(llm, "usage", []) or [])
+    calls = _ai_calls_summary(llm)
+    report = build_report(day, settings, funnel, selected, rejected, alerts, getattr(llm, "calls", 0),
+                          clock.monotonic() - started,
+                          extra={**script_stats, "durations_s": durations, "ai_usage": usage, "ai_calls": calls},
+                          candidates=report_extra.get("candidates"), balance_stats=report_extra.get("balance_stats"))
+    if name == "rapport":
+        write_report(folder, report)
+    else:  # 9:30 update: the night's report stays, the update's is written next to it
+        with tempfile.TemporaryDirectory(prefix="suzette-rapport-") as tmp:
+            write_report(Path(tmp), report)
+            for ext in ("json", "md"):
+                (folder / f"{name}.{ext}").write_bytes((Path(tmp) / f"rapport.{ext}").read_bytes())
+    md = folder / f"{name}.md"
+    lines = []
+    if "script_words" in script_stats:  # report.py renders the markdown without these lines
+        lines.append(f"\n## Journal\n\n- Mots : {script_stats['script_words']}\n"
+                     f"- Durée estimée : {script_stats['script_minutes']} min\n"
+                     f"- Textes complets utilisés : {script_stats.get('fulltext_articles', 0)} article(s), "
+                     f"{script_stats.get('fulltext_chars', 0)} caractères\n"
+                     f"- Textes croisés (articles gratuits du même sujet) : {script_stats.get('cross_texts', 0)} "
+                     f"texte(s), {script_stats.get('cross_chars', 0)} caractères\n"
+                     f"- Contexte encyclopédique : {script_stats.get('context_items', 0)} résumé(s)\n")
+    lines.append(f"\n## Appels Gemini\n\n- Total : {calls['total']} (dont {calls['flash']} sur Flash)\n"
+                 + "".join(f"- {step} : " + ", ".join(f"{m} ×{n}" for m, n in models.items()) + "\n"
+                          for step, models in calls["par_etape"].items()))
+    with md.open("a", encoding="utf-8") as f:
+        f.write("".join(lines))
 
 
 def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weights: dict[str, float],
         out_root: Path = OUTPUT_DIR, birth_path: Path | None = None) -> dict:
+    """Night edition (revision 1): wake-up, six articles in long version, three dossiers, journal of about 10 min."""
     started = clock.monotonic()
     folder = out_root / day.isoformat()
     folder.mkdir(parents=True, exist_ok=True)
@@ -191,62 +458,14 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
     synth_durations: dict[str, float] = {}
     report_extra: dict = {}  # shortlist and weekly balance (F39), filled once the selection is done
     try:
-        now = deps.now()
-        with timer.step("collecte"):
-            articles, feed_alerts, stats = collect(feeds, settings, now, deps.fetch)
-        alerts += feed_alerts
-        funnel.update(feeds=stats["feeds"], feeds_ok=stats["feeds_ok"], collected=len(articles))
-        history = load_history(out_root / "historique.json")
-        with timer.step("filtre_doublons"):
-            articles, counts = filter_sources(articles, settings)
-            funnel.update(counts)
-            funnel["after_source_filter"] = len(articles)
-            reserve = mem.load_reserve(out_root / RESERVE_FILE, day, settings, articles, history)
-            articles += reserve
-            funnel["from_reserve"] = len(reserve)
-            embedder = deps.embedder
-            if embedder is None:
-                embedder, alert = default_embedder(settings.embedding_model)
-                if alert:
-                    alerts.append(alert)
-                else:
-                    embedder = CachedEmbedder(embedder, out_root / "embeddings.npz", settings.embedding_model)
-            articles, removed = merge_duplicates(articles, settings, embedder)
-            funnel["duplicates"] = len(removed)
-            funnel["after_duplicates"] = len(articles)
-        with timer.step("classement"):
-            funnel["classification"] = classify_articles(articles, settings, embedder, theme_weights)
-        with timer.step("filtre_doublons"):
-            articles, rebroadcast = drop_already_broadcast(articles, history, day, settings, embedder)
-            funnel.update(rebroadcast)
-            if hasattr(embedder, "save"):
-                embedder.save()
-                funnel["embeddings_cached"], funnel["embeddings_computed"] = embedder.hits, embedder.misses
-        funnel["scored"] = len(articles)
-        feedback = load_feedback(out_root / FEEDBACK_FILE)
-        funnel["feedback_votes"] = len(feedback)
-        with timer.step("embeddings_score"):
-            score_articles(articles, theme_weights, history, settings, embedder, now, day, feedback)
-            candidates = shortlist(articles, settings)
-        funnel["shortlisted"] = len(candidates)
-        with timer.step("tri_ia"):
-            if llm.available and candidates:
-                try:
-                    allowed = sorted(theme_weights)
-                    answer = llm.ask_json(scr.triage_prompt(candidates, allowed), step="tri",
-                                          thinking=settings.thinking_triage)
-                    notes = answer.get("notes", {})
-                    funnel["ai_relabelled"] = apply_llm_labels(candidates, answer, allowed)
-                    apply_llm_importance(candidates, {k: float(v) for k, v in notes.items()
-                                                      if isinstance(v, (int, float))}, settings)
-                except (LLMError, ValueError, AttributeError) as exc:
-                    alerts.append(f"Tri final par l'IA indisponible : {exc}")
-            elif not llm.available:
-                alerts.append("IA non utilisée pour le tri (pas de clé ou quota) : importance par couverture seulement")
+        candidates, history, embedder, feedback = _prepare(day, settings, deps, feeds, theme_weights, out_root, llm,
+                                                           timer, alerts, funnel)
         with timer.step("selection"):
             funnel["follow_ups"] = mem.link_follow_ups(candidates, history, day, settings, embedder)
             selected, rejected = select(candidates, settings, embedder, history, day, feedback)
             mem.save_reserve(out_root / RESERVE_FILE, [a for a, _ in rejected], day, settings)
+        for rank, a in enumerate(selected, 1):  # the three best according to the balance are the dossiers
+            a.dossier = rank if rank <= scr.DOSSIERS else 0
         funnel["kept"] = len(selected)
         report_extra["candidates"] = candidates
         report_extra["balance_stats"] = balance_stats(settings, history, selected, day, feedback)
@@ -259,75 +478,168 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
                 alerts.append(f"Météo indisponible ({type(exc).__name__}: {str(exc)[:80]})")
             facts = _horoscope_facts(birth_path, day, alerts)
 
-        full_texts: dict[str, str] = {}
-        cross_texts: dict[str, list[dict]] = {}
-        with timer.step("textes_complets"):
-            if llm.available:  # the full text only feeds the AI script
-                full_texts, text_alerts = fulltext.fetch_full_texts(selected, settings, deps.page_fetch,
-                                                                    delay_s=deps.page_delay_s)
-                alerts += text_alerts
-                cross_texts, cross_alerts = fulltext.fetch_cross_texts(
-                    selected, settings, deps.page_fetch, delay_s=deps.page_delay_s, delay_first=bool(full_texts))
-                alerts += cross_alerts
-        script_stats["fulltext_articles"] = len(full_texts)
-        script_stats["fulltext_chars"] = sum(len(t) for t in full_texts.values())
-        script_stats["cross_texts"] = sum(len(v) for v in cross_texts.values())
-        script_stats["cross_chars"] = sum(len(t["texte"]) for v in cross_texts.values() for t in v)
-
-        texts = scr.template_script(day, selected, weather, facts is not None,
-                                    horo.template_texts(facts) if facts else None)
-        horo_texts = None
-        with timer.step("script_ia"):
-            if llm.available:
-                try:
-                    answer = llm.ask_json(scr.script_prompt(day, selected, weather, facts, full_texts, cross_texts),
-                                          step="script", thinking=settings.thinking_script)
-                    ai_script = answer.get("script", {})
-                    texts.update({k: v for k, v in ai_script.items()
-                                  if k in texts and isinstance(v, str) and v.strip()})
-                    ht = answer.get("horoscope")
-                    if facts and isinstance(ht, dict) and isinstance(ht.get("western"), str) \
-                            and isinstance(ht.get("chinese"), str):
-                        # Shown as text in the edition: language tags must never leak there.
-                        horo_texts = {"western": vox.strip_tags(ht["western"]).strip(),
-                                      "chinese": vox.strip_tags(ht["chinese"]).strip()}
-                    _apply_summaries(selected, cross_texts, answer.get("resumes"))
-                except (LLMError, ValueError, AttributeError) as exc:
-                    alerts.append(f"Script IA indisponible, script modèle utilisé : {exc}")
-            else:
-                alerts.append("Script radio sans IA (script modèle)")
-        if horo_texts:
-            # The radio reads the AI horoscope too, not the computed template.
-            texts["horoscope"] = f"{horo_texts['western']} {horo_texts['chinese']} {horo.DISCLAIMER}."
-        words = scr.word_count(texts)
+        dossiers: dict[str, dict] = {}
+        wake_texts, horoscope = _build_wake(day, weather, facts, settings, llm, alerts, timer,
+                                            out_root / HOROSCOPES_FILE)
+        ids = [a.id for a in selected]
+        _build_content(day, selected, settings, deps, llm, alerts, script_stats, timer,
+                       ids[:scr.DOSSIERS], ids[scr.DOSSIERS:], dossiers)
+        script_stats.setdefault("fulltext_articles", 0)
+        journal = _build_journal(day, selected, dossiers, settings, llm, alerts, timer)
+        words = scr.word_count(journal)
         script_stats.update(script_words=words, script_minutes=round(scr.estimated_minutes(words), 1))
-        horoscope = horo.build_section(facts, horo_texts)
         with timer.step("synthese"):
-            segments = _build_radio(texts, folder, deps, settings, alerts, synth_durations)
-        edition = _edition(day, False, selected, weather, horoscope, segments, alerts)
+            segments = _build_radio({**wake_texts, **journal}, folder, deps, settings, alerts, synth_durations,
+                                    scr.WAKE_SEGMENTS + scr.JOURNAL_SEGMENTS)
+        wake_ids = {s for s, _ in scr.WAKE_SEGMENTS}
+        _write_dossiers(folder, selected, dossiers)
+        edition = _edition(day, False, selected, weather, horoscope, [s for s in segments if s["id"] not in wake_ids],
+                           alerts, [s for s in segments if s["id"] in wake_ids])
         record_edition(out_root / "historique.json", day, selected, keep_days=mem.keep_days(settings))
     except Exception as exc:  # noqa: BLE001 - fallback edition (F5)
         alerts.append(f"Échec de la génération, édition de secours : {type(exc).__name__}: {str(exc)[:120]}")
         edition = _edition(day, True, selected, None, None, [], alerts)
-    durations = {**timer.steps}
-    if synth_durations:
-        durations["synthese_par_rubrique"] = synth_durations
-    usage = list(getattr(llm, "usage", []) or [])
-    report = build_report(day, settings, funnel, selected, rejected, alerts, getattr(llm, "calls", 0),
-                          clock.monotonic() - started,
-                          extra={**script_stats, "durations_s": durations, "ai_usage": usage},
-                          candidates=report_extra.get("candidates"), balance_stats=report_extra.get("balance_stats"))
-    write_report(folder, report)
-    if "script_words" in script_stats:  # report.py renders the markdown without these two lines
-        with (folder / "rapport.md").open("a", encoding="utf-8") as md:
-            md.write(f"\n## Script\n\n- Mots : {script_stats['script_words']}\n"
-                     f"- Durée estimée : {script_stats['script_minutes']} min\n"
-                     f"- Textes complets utilisés : {script_stats['fulltext_articles']} article(s), "
-                     f"{script_stats['fulltext_chars']} caractères\n"
-                     f"- Textes croisés (articles gratuits du même sujet) : {script_stats['cross_texts']} texte(s), "
-                     f"{script_stats['cross_chars']} caractères\n")
+    _finish_report(folder, day, settings, funnel, selected, rejected, alerts, llm, started, script_stats, timer,
+                   synth_durations, report_extra)
     (folder / "edition.json").write_text(json.dumps(edition, ensure_ascii=False, indent=1), encoding="utf-8")
     return edition
+
+
+def _write_dossiers(folder: Path, selected: list[Article], dossiers: dict[str, dict]) -> None:
+    """Notes of the current dossiers, kept next to the edition: the 9:30 update rewrites the journal from them."""
+    keep = {a.id: {"analyse": dossiers[a.id].get("analyse", {}), "notes_radio": dossiers[a.id].get("notes_radio", "")}
+            for a in selected[:scr.DOSSIERS] if a.id in dossiers}
+    (folder / DOSSIERS_FILE).write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+# --- 9:30 update (F31) --------------------------------------------------------------------------------------
+
+def _article_from_edition(d: dict, history: list) -> Article:
+    """Article rebuilt from the contract (title, score, long version...) and, for the tags, from today's history."""
+    a = Article(title=d["title"], excerpt=d.get("excerpt", ""), source=d["source"], theme=d["theme"], url=d["url"],
+                lang=d.get("lang", "fr"), published_at=datetime.fromisoformat(d["published_at"]),
+                paywall=bool(d.get("paywall", False)), also_covered_by=list(d.get("also_covered_by", [])))
+    a.score = a.score_raw = float(d.get("score", 0.0))
+    a.dossier = int(d.get("dossier", 0))
+    a.long_summary = d.get("long_summary")
+    a.summary = d.get("summary")
+    a.follow_up = d.get("follow_up")
+    for e in history:
+        if e.url == a.url:
+            a.tags, a.themes = list(e.tags), list(e.themes)
+    return a
+
+
+def _same_subject(new: Article, current: list[Article], settings: Settings, embedder: Embedder) -> int | None:
+    """Index of the article of the day that ``new`` is about (similar enough, or a shared tag), else None."""
+    vectors = embedder.embed([new.text, *[a.text for a in current]])
+    best, best_sim = None, -1.0
+    for i, a in enumerate(current):
+        sim = float(vectors[0] @ vectors[i + 1])
+        shared = bool({t.casefold() for t in new.tags} & {t.casefold() for t in a.tags})
+        if (sim >= settings.cross_sim_threshold or shared) and sim > best_sim:
+            best, best_sim = i, sim
+    return best
+
+
+def update(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weights: dict[str, float],
+           out_root: Path = OUTPUT_DIR, birth_path: Path | None = None) -> dict | None:
+    """9:30 update: new collection; a clearly more important new article replaces the weakest article of the day
+    (which goes to the reserve) or completes the article on the same subject. Only the touched dossier and the audio
+    of the journal are redone (2 Flash calls at most); ``revision`` + 1. Returns None, writing nothing, when nothing
+    changes (or when there is no usable edition to update: the caller then generates the whole day)."""
+    started = clock.monotonic()
+    folder = out_root / day.isoformat()
+    try:
+        edition = json.loads((folder / "edition.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if edition.get("fallback") or not edition.get("articles"):
+        return None
+    alerts: list[str] = []
+    llm = deps.llm or NoLLM()
+    funnel: dict = {"update": True}
+    script_stats: dict = {}
+    timer = Timer()
+    synth_durations: dict[str, float] = {}
+    history_now = load_history(out_root / "historique.json")
+    current = [_article_from_edition(d, [e for e in history_now if e.date == day]) for d in edition["articles"]]
+    candidates, history, embedder, _ = _prepare(day, settings, deps, feeds, theme_weights, out_root, llm, timer,
+                                                alerts, funnel, frozenset(a.url for a in current),
+                                                use_reserve=False)
+    funnel["update_candidates"] = len(candidates)
+    if not candidates:
+        return None
+    new = max(candidates, key=lambda a: (a.score, a.id))
+    pool = range(scr.DOSSIERS, len(current)) if len(current) > scr.DOSSIERS else range(len(current))
+    weakest = min(pool, key=lambda i: current[i].score)
+    funnel["update_best_new"] = round(new.score, 3)
+    funnel["update_weakest"] = round(current[weakest].score, 3)
+    if new.score < current[weakest].score + settings.update_margin:
+        return None  # nothing more important arrived: nothing is rewritten
+    mem.link_follow_ups([new], history, day, settings, embedder)
+    try:
+        dossiers: dict[str, dict] = json.loads((folder / DOSSIERS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        dossiers = {}
+    extra_cross: dict[str, list[dict]] = {}
+    removed: Article | None = None
+    same = _same_subject(new, current, settings, embedder)
+    if same is not None:  # complete the article of the same subject
+        target = current[same]
+        texts, text_alerts = fulltext.fetch_full_texts([new], settings, deps.page_fetch, delay_s=deps.page_delay_s)
+        alerts += text_alerts
+        extra_cross[target.id] = [{"source": new.source, "texte": texts.get(new.id) or new.excerpt}]
+        if new.source not in target.also_covered_by and new.source != target.source:
+            target.also_covered_by.append(new.source)
+        selected = current
+        dossier_ids = [target.id] if same < scr.DOSSIERS else []
+        summary_ids = [] if same < scr.DOSSIERS else [target.id]
+        funnel["update_action"] = f"complète « {target.title[:50]} »"
+    else:  # replace the weakest, the new article takes its place by score
+        removed = current[weakest]
+        rest = [a for i, a in enumerate(current) if i != weakest]
+        at = next((i for i, a in enumerate(rest) if a.score < new.score), len(rest))
+        selected = rest[:at] + [new] + rest[at:]
+        if at < scr.DOSSIERS:
+            dossier_ids, summary_ids = [new.id], []
+        else:
+            dossier_ids, summary_ids = [], [new.id]
+        funnel["update_action"] = f"remplace « {removed.title[:50]} » par « {new.title[:50]} »"
+    for rank, a in enumerate(selected, 1):
+        a.dossier = rank if rank <= scr.DOSSIERS else 0
+    for aid in [k for k in dossiers if k not in {a.id for a in selected[:scr.DOSSIERS]}]:
+        del dossiers[aid]  # an article pushed out of the top three keeps its long version, not its dossier
+    # An article that moved up into the top three without notes would need a dossier too: only one is allowed.
+    missing = [a.id for a in selected[:scr.DOSSIERS] if a.id not in dossiers and a.id not in dossier_ids]
+    if missing:
+        dossier_ids = [*dossier_ids, missing[0]]
+        alerts.append("Mise à jour : un dossier sans notes a dû être refait")
+    _build_content(day, selected, settings, deps, llm, alerts, script_stats, timer, dossier_ids, summary_ids, dossiers,
+                   extra_cross)
+    journal = _build_journal(day, selected, dossiers, settings, llm, alerts, timer)
+    words = scr.word_count(journal)
+    script_stats.update(script_words=words, script_minutes=round(scr.estimated_minutes(words), 1))
+    with timer.step("synthese"):
+        segments = _build_radio(journal, folder, deps, settings, alerts, synth_durations, scr.JOURNAL_SEGMENTS)
+    _write_dossiers(folder, selected, dossiers)
+    if removed is not None:
+        # The reserve keeps its best scores only; the article just displaced must not be cut for the sake of the
+        # night's rejects (it is rescored when it is offered again), so it enters at the top.
+        removed.score = max(removed.score, 1.0)
+        mem.add_to_reserve(out_root / RESERVE_FILE, [removed], day, settings)
+    record_edition(out_root / "historique.json", day, selected, keep_days=mem.keep_days(settings))
+    result = _edition(day, False, selected, edition.get("weather"), edition.get("horoscope"), segments,
+                      [*edition.get("alerts", []), *alerts], edition.get("wake", {}).get("segments"),
+                      int(edition.get("revision", 1)) + 1,
+                      datetime.now(PARIS).isoformat(timespec="seconds"), edition.get("generated_at"))
+    if "wake" not in edition:
+        result.pop("wake", None)
+    # The update's report lists the articles it scored (the others, rebuilt from the edition, have no score detail)
+    _finish_report(folder, day, settings, funnel, [a for a in selected if a.components], [], alerts, llm, started,
+                   script_stats, timer, synth_durations, {"candidates": candidates}, name="rapport-maj")
+    (folder / "edition.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    return result
 
 
 def apply_profile(profile: dict | None, settings: Settings, workdir: Path) -> tuple[Settings, Path | None]:
@@ -358,24 +670,43 @@ def apply_profile(profile: dict | None, settings: Settings, workdir: Path) -> tu
 
 
 def run_stored(day: date, storage: Storage, settings: Settings, deps: Deps, feeds: list[Feed],
-               theme_weights: dict[str, float]) -> dict:
-    """Generate in a temporary folder, using the stored profile and history, then copy into the storage."""
+               theme_weights: dict[str, float], update_only: bool = False) -> dict | None:
+    """Generate in a temporary folder, using the stored profile and history, then copy into the storage.
+
+    ``update_only`` (9:30): read today's stored edition and update it; nothing is written when nothing changes
+    (returns None, also when there is no usable edition to update)."""
+    day_files = [f"{day.isoformat()}/edition.json", f"{day.isoformat()}/{DOSSIERS_FILE}"] if update_only else []
     with tempfile.TemporaryDirectory(prefix="suzette-") as tmp:
         work = Path(tmp)
         history = storage.read("historique.json")
         if history is not None:
             (work / "historique.json").write_bytes(history)
-        for name in ["embeddings.npz", RESERVE_FILE, FEEDBACK_FILE, *archive_names(day, history)]:
+        for name in ["embeddings.npz", RESERVE_FILE, FEEDBACK_FILE, HOROSCOPES_FILE, *archive_names(day, history),
+                     *day_files]:
             data = storage.read(name)
             if data is not None:
                 (work / name).parent.mkdir(parents=True, exist_ok=True)
                 (work / name).write_bytes(data)
         settings, birth_path = apply_profile(load_profile(storage), settings, work)
-        edition = run(day, settings, deps, feeds, theme_weights, work, birth_path)
+        if update_only:
+            edition = update(day, settings, deps, feeds, theme_weights, work, birth_path)
+            if edition is None:
+                return None
+        else:
+            edition = run(day, settings, deps, feeds, theme_weights, work, birth_path)
         # The votes are only read here: the API may record a new one during the generation.
         for f in sorted(p for p in work.rglob("*") if p.is_file() and p.suffix != ".yaml" and p.name != FEEDBACK_FILE):
             storage.write(f.relative_to(work).as_posix(), f.read_bytes())
     return edition
+
+
+def _stored_edition_usable(storage: Storage, day: date) -> bool:
+    data = storage.read(f"{day.isoformat()}/edition.json")
+    try:
+        edition = json.loads(data.decode("utf-8")) if data else None
+    except ValueError:
+        return False
+    return bool(edition) and not edition.get("fallback") and bool(edition.get("articles"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -383,17 +714,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--date", required=True, help="AAAA-MM-JJ ou « today » (date de Paris)")
     parser.add_argument("--out", type=Path, default=None,
                         help="dossier local (sinon SUZETTE_STOCKAGE : dossier ou gs://compartiment)")
+    parser.add_argument("--mise-a-jour", action="store_true",
+                        help="mise à jour de 9 h 30 : relit l'édition du jour, remplace ou complète un article")
     args = parser.parse_args(argv)
     day = datetime.now(PARIS).date() if args.date == "today" else date.fromisoformat(args.date)
     settings = load_settings()
     feeds, theme_weights = load_sources()
     settings = with_feed_reliability(settings, feeds)
-    llm = GeminiLLM(settings.gemini_model, settings.max_llm_calls, fallback_model=settings.gemini_fallback_model) if os.environ.get("GEMINI_API_KEY") else NoLLM()
     storage = LocalStorage(args.out) if args.out else open_storage()
+    # No usable edition to update (night run failed): the whole day is generated, with the full budget.
+    updating = args.mise_a_jour and _stored_edition_usable(storage, day)
+    calls = (settings.update_max_llm_calls, settings.update_max_flash_calls) if updating \
+        else (settings.max_llm_calls, settings.max_flash_calls)
+    llm = GeminiLLM(settings.gemini_model, calls[0], fallback_model=settings.gemini_fallback_model,
+                    max_flash_calls=calls[1]) if os.environ.get("GEMINI_API_KEY") else NoLLM()
     t0 = clock.monotonic()
-    edition = run_stored(day, storage, settings, Deps(llm=llm), feeds, theme_weights)
-    print(f"Édition {edition['date']} écrite dans le stockage en {clock.monotonic() - t0:.0f} s "
-          f"({len(edition['articles'])} articles, secours : {edition['fallback']}, alertes : {len(edition['alerts'])})")
+    edition = run_stored(day, storage, settings, Deps(llm=llm), feeds, theme_weights, update_only=updating)
+    if edition is None:
+        print("Mise à jour de 9 h 30 : aucun changement, rien n'est réécrit")
+        return 0
+    print(f"Édition {edition['date']} (révision {edition['revision']}) écrite dans le stockage en "
+          f"{clock.monotonic() - t0:.0f} s ({len(edition['articles'])} articles, secours : {edition['fallback']}, "
+          f"alertes : {len(edition['alerts'])}, appels IA : {getattr(llm, 'calls', 0)})")
     return 0
 
 

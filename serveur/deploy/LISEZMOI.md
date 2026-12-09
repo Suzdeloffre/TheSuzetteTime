@@ -1,7 +1,7 @@
 # Mettre The Suzette Time en ligne (Google Cloud, gratuit)
 
 Ce qui sera créé : un petit serveur (l'API que l'application interroge), une tâche qui prépare l'édition
-chaque nuit à 4 h 00 (heure de Paris), un espace de stockage pour les éditions, et une alerte si les frais
+chaque nuit à 4 h 00 (heure de Paris), une mise à jour à 9 h 30 (`suzette-maj`), un espace de stockage pour les éditions, et une alerte si les frais
 dépassent 1 €. Dans l'usage prévu (une personne, une édition par jour), tout reste dans les offres gratuites.
 
 ## Avant de commencer (une seule fois)
@@ -47,6 +47,13 @@ nombre d'articles) depuis les réglages : il est gardé sur le serveur, jamais d
 - Changer le jeton : `printf 'nouveau' | gcloud secrets versions add SUZETTE_API_TOKEN --data-file=-`, puis
   relancer `deploy.sh` (ou `gcloud run services update suzette-api --region europe-west9`).
 - Heure de la génération : `gcloud scheduler jobs update http suzette-nuit --location europe-west9 --schedule "0 5 * * *"`.
+- Mise à jour de 9 h 30 : même job, avec les arguments `--mise-a-jour` (tâche Cloud Scheduler `suzette-maj`).
+  Elle relit l'édition du jour, refait une collecte et, si un article nettement plus important est arrivé, le fait
+  remplacer le moins pertinent ou compléter l'article du même sujet ; sinon rien n'est réécrit. Heure :
+  `gcloud scheduler jobs update http suzette-maj --location europe-west9 --schedule "45 9 * * *"`.
+- Budget Gemini (offre gratuite) : au plus 10 appels par jour, dont 6 sur Flash (nuit : 7 appels dont 4 sur Flash ;
+  mise à jour : 3 appels dont 2 sur Flash). Réglages `max_llm_calls`, `max_flash_calls`, `update_max_llm_calls`,
+  `update_max_flash_calls` dans `config/reglages.yaml`.
 - Si un jour la facture dépasse 1 € : `gcloud scheduler jobs pause suzette-nuit --location europe-west9`
-  arrête les générations.
+  (et `suzette-maj`) arrête les générations.
 - Au-delà de 30 jours, l'audio (`.ogg`) d'une édition est supprimé automatiquement ; le texte (édition, rapport) est gardé 365 jours.

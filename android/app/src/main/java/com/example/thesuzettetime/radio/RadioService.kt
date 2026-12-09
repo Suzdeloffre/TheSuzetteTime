@@ -49,6 +49,7 @@ class RadioService : MediaSessionService(), WakeOutput {
     private val handler = Handler(Looper.getMainLooper())
     private var wake: WakeSequence? = null
     private var radioJob: Job? = null
+    private var alarmSound: String? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -85,7 +86,7 @@ class RadioService : MediaSessionService(), WakeOutput {
         if (action != null && action.startsWith(PREFIX)) {
             ensureForeground()
             when (action) {
-                ACTION_START_RADIO -> startRadio(autoPlay = true)
+                ACTION_START_RADIO -> startRadio(autoPlay = true, mode = RadioMode.fromExtra(intent.getStringExtra(RadioMode.EXTRA)))
                 ACTION_START_WAKE -> startWake()
                 ACTION_STOP -> { wake?.stop(); stopAll() }
                 ACTION_SNOOZE -> { wake?.snooze(); AlarmScheduler.snooze(this); stopAll() }
@@ -110,6 +111,7 @@ class RadioService : MediaSessionService(), WakeOutput {
     private fun startWake() {
         scope.launch {
             val s = settingsRepository().current()
+            alarmSound = s.alarmSound
             wake = WakeSequence(this@RadioService, s.musicMinutes, System::currentTimeMillis).also { it.start() }
             handler.removeCallbacks(ticker)
             handler.post(ticker)
@@ -119,7 +121,8 @@ class RadioService : MediaSessionService(), WakeOutput {
     // --- WakeOutput -----------------------------------------------------------------------------
 
     override fun startMusic() {
-        val uri: Uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+        val uri: Uri = alarmSound?.let { Uri.parse(it) }
+            ?: RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         player.setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_ALARM).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false
@@ -138,26 +141,48 @@ class RadioService : MediaSessionService(), WakeOutput {
         player.volume = 1f
     }
 
-    override fun startRadio() = startRadio(autoPlay = true)
+    // The wake sequence hands over to the wake-up broadcast (not the journal).
+    override fun startRadio() = startRadio(autoPlay = true, mode = RadioMode.WAKE)
 
     // --- Radio ----------------------------------------------------------------------------------
 
-    private fun startRadio(autoPlay: Boolean) {
+    private fun startRadio(autoPlay: Boolean, mode: RadioMode) {
         radioJob?.cancel()
         radioJob = scope.launch {
             player.setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true
             )
-            val items = withContext(Dispatchers.IO) {
+            val settings = settingsRepository().current()
+            val built = withContext(Dispatchers.IO) {
                 val edition = EditionSources.get(this@RadioService).loadToday().edition
-                val events = runCatching { CalendarReader(this@RadioService).readToday() }.getOrDefault(emptyList())
-                val tasks = runCatching { TodoTodayReader(this@RadioService).readTop(3) }.getOrDefault(emptyList())
-                RadioPlaylist.build(edition, events, tasks)
+                // The journal never reads the agenda nor the tasks (V2); V1 editions keep reading them.
+                val local = !(mode == RadioMode.JOURNAL && edition.wake != null)
+                val events = if (local) runCatching { CalendarReader(this@RadioService).readToday() }.getOrDefault(emptyList()) else emptyList()
+                // The wake-up advice looks beyond the top 3 (deadlines in the next days); the V1 broadcast reads 3.
+                val tasks = if (!local) emptyList() else runCatching {
+                    TodoTodayReader(this@RadioService).readTop(if (mode == RadioMode.WAKE && edition.wake != null) 10 else 3)
+                }.getOrDefault(emptyList())
+                RadioPlaylist.forMode(mode, edition, events, tasks, settings)
             }
+            // The first sections must come first: render the leading local ones (the greeting) before starting.
+            val items = renderLeading(built)
             // Server sections start at once; agenda and tasks are rendered in the background and inserted when ready.
             RadioLoader(player) { item -> speech.synthesize(item.id, item.localText!!)?.let { Uri.fromFile(it) } }
                 .start(this, items, autoPlay)
         }
+    }
+
+    /** Replaces the local sections at the very start of [items] by their rendered audio (dropped if rendering fails). */
+    private suspend fun renderLeading(items: List<RadioItem>): List<RadioItem> {
+        val lead = items.takeWhile { it.isLocalSpeech }
+        if (lead.isEmpty()) return items
+        val rendered = lead.mapNotNull { item ->
+            val uri = withContext(Dispatchers.IO) {
+                try { speech.synthesize(item.id, item.localText!!) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+            }
+            uri?.let { RadioItem(item.id, item.title, Uri.fromFile(it).toString(), null) }
+        }
+        return rendered + items.drop(lead.size)
     }
 
     private fun stopAll() {

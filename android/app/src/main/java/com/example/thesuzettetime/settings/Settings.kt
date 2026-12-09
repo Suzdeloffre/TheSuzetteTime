@@ -38,6 +38,12 @@ data class Settings(
     val weatherPlace: String = "Besançon",
     val weatherLatitude: Double = 47.24,
     val weatherLongitude: Double = 6.02,
+    // V2 (F32): the "letter" (10 o'clock journal) alarm, every day by default.
+    val letterEnabled: Boolean = true,
+    val letterHour: Int = 10,
+    val letterMinute: Int = 0,
+    // V2 (F16): wake-up music = an alarm sound of the phone (URI string); null = the phone's default alarm sound.
+    val alarmSound: String? = null,
 )
 
 /**
@@ -70,6 +76,10 @@ class SettingsRepository(
         val W_PLACE = stringPreferencesKey("weather_place")
         val W_LAT = doublePreferencesKey("weather_lat")
         val W_LON = doublePreferencesKey("weather_lon")
+        val LETTER_ON = booleanPreferencesKey("letter_enabled")
+        val LETTER_HOUR = intPreferencesKey("letter_hour")
+        val LETTER_MINUTE = intPreferencesKey("letter_minute")
+        val ALARM_SOUND = stringPreferencesKey("alarm_sound")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -94,6 +104,10 @@ class SettingsRepository(
             weatherPlace = p[Keys.W_PLACE] ?: d.weatherPlace,
             weatherLatitude = p[Keys.W_LAT] ?: d.weatherLatitude,
             weatherLongitude = p[Keys.W_LON] ?: d.weatherLongitude,
+            letterEnabled = p[Keys.LETTER_ON] ?: d.letterEnabled,
+            letterHour = p[Keys.LETTER_HOUR] ?: d.letterHour,
+            letterMinute = p[Keys.LETTER_MINUTE] ?: d.letterMinute,
+            alarmSound = p[Keys.ALARM_SOUND]?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -120,6 +134,10 @@ class SettingsRepository(
             p[Keys.W_PLACE] = s.weatherPlace
             p[Keys.W_LAT] = s.weatherLatitude
             p[Keys.W_LON] = s.weatherLongitude
+            p[Keys.LETTER_ON] = s.letterEnabled
+            p[Keys.LETTER_HOUR] = s.letterHour.coerceIn(0, 23)
+            p[Keys.LETTER_MINUTE] = s.letterMinute.coerceIn(0, 59)
+            p[Keys.ALARM_SOUND] = s.alarmSound.orEmpty()
         }
     }
 

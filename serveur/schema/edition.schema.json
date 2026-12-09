@@ -1,39 +1,389 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Edition The Suzette Time (docs/contrat-edition.md, schema_version 1)",
+  "title": "Edition The Suzette Time (docs/contrat-edition.md, schema_version 2)",
   "type": "object",
-  "required": ["schema_version", "date", "generated_at", "fallback", "articles", "weather", "horoscope", "radio", "report", "alerts"],
+  "required": [
+    "schema_version",
+    "date",
+    "generated_at",
+    "fallback",
+    "articles",
+    "weather",
+    "horoscope",
+    "radio",
+    "report",
+    "alerts"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
-    "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
-    "generated_at": {"type": "string", "format": "date-time"},
-    "fallback": {"type": "boolean"},
-    "articles": {"type": "array", "maxItems": 10, "items": {
-      "type": "object",
-      "required": ["id", "title", "excerpt", "source", "theme", "url", "lang", "published_at", "paywall", "score", "also_covered_by"],
+    "schema_version": {
+      "const": 2
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fallback": {
+      "type": "boolean"
+    },
+    "articles": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "source",
+          "theme",
+          "url",
+          "lang",
+          "published_at",
+          "paywall",
+          "score",
+          "also_covered_by"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en"
+            ]
+          },
+          "published_at": {
+            "type": "string"
+          },
+          "paywall": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "also_covered_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "text",
+              "sources"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sources": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "dossier": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "long_summary": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "paragraphs",
+              "sources"
+            ],
+            "properties": {
+              "paragraphs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "author": {
+                "type": "string"
+              }
+            }
+          },
+          "follow_up": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "date",
+              "title",
+              "url"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "weather": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "place",
+        "summary_fr",
+        "t_min",
+        "t_max",
+        "precip_mm",
+        "weather_code"
+      ],
       "properties": {
-        "id": {"type": "string"}, "title": {"type": "string"}, "excerpt": {"type": "string"},
-        "source": {"type": "string"}, "theme": {"type": "string"}, "url": {"type": "string", "minLength": 1},
-        "lang": {"enum": ["fr", "en"]}, "published_at": {"type": "string"}, "paywall": {"type": "boolean"},
-        "score": {"type": "number", "minimum": 0, "maximum": 1},
-        "also_covered_by": {"type": "array", "items": {"type": "string"}},
-        "summary": {"type": ["object", "null"], "required": ["text", "sources"],
-          "properties": {"text": {"type": "string", "minLength": 1},
-            "sources": {"type": "array", "minItems": 1, "items": {"type": "string"}}}}}}},
-    "weather": {"type": ["object", "null"], "required": ["place", "summary_fr", "t_min", "t_max", "precip_mm", "weather_code"],
-      "properties": {"place": {"type": "string"}, "summary_fr": {"type": "string"}, "t_min": {"type": "number"},
-        "t_max": {"type": "number"}, "precip_mm": {"type": "number"}, "weather_code": {"type": "integer"}}},
-    "horoscope": {"type": ["object", "null"], "required": ["western", "chinese", "disclaimer"],
-      "properties": {"western": {"type": "string"}, "chinese": {"type": "string"},
-        "disclaimer": {"const": "Divertissement, rédigé par l'IA"}}},
-    "radio": {"type": "object", "required": ["segments"], "properties": {"segments": {"type": "array", "items": {
-      "type": "object", "required": ["id", "title", "audio", "duration_s", "subtitles"],
-      "properties": {"id": {"enum": ["intro", "meteo", "actualites", "horoscope", "cloture"]},
-        "title": {"type": "string"}, "audio": {"type": "string"}, "duration_s": {"type": "number"},
-        "subtitles": {"type": "array", "items": {"type": "object", "required": ["start_s", "end_s", "text"],
-          "properties": {"start_s": {"type": "number"}, "end_s": {"type": "number"}, "text": {"type": "string"}}}}}}}}},
-    "report": {"type": "object", "required": ["json", "markdown"],
-      "properties": {"json": {"type": "string"}, "markdown": {"type": "string"}}},
-    "alerts": {"type": "array", "items": {"type": "string"}}
+        "place": {
+          "type": "string"
+        },
+        "summary_fr": {
+          "type": "string"
+        },
+        "t_min": {
+          "type": "number"
+        },
+        "t_max": {
+          "type": "number"
+        },
+        "precip_mm": {
+          "type": "number"
+        },
+        "weather_code": {
+          "type": "integer"
+        }
+      }
+    },
+    "horoscope": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "western",
+        "chinese",
+        "disclaimer"
+      ],
+      "properties": {
+        "western": {
+          "type": "string"
+        },
+        "chinese": {
+          "type": "string"
+        },
+        "disclaimer": {
+          "enum": [
+            "Divertissement, rédigé par l'IA",
+            "Divertissement, calculé d'après les astres"
+          ]
+        }
+      }
+    },
+    "radio": {
+      "type": "object",
+      "required": [
+        "segments"
+      ],
+      "properties": {
+        "segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "audio",
+              "duration_s",
+              "subtitles"
+            ],
+            "properties": {
+              "id": {
+                "enum": [
+                  "intro",
+                  "dossier_1",
+                  "dossier_2",
+                  "dossier_3",
+                  "en_bref",
+                  "cloture"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "audio": {
+                "type": "string"
+              },
+              "duration_s": {
+                "type": "number"
+              },
+              "subtitles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "start_s",
+                    "end_s",
+                    "text"
+                  ],
+                  "properties": {
+                    "start_s": {
+                      "type": "number"
+                    },
+                    "end_s": {
+                      "type": "number"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "required": [
+        "json",
+        "markdown"
+      ],
+      "properties": {
+        "json": {
+          "type": "string"
+        },
+        "markdown": {
+          "type": "string"
+        }
+      }
+    },
+    "alerts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "wake": {
+      "type": "object",
+      "required": [
+        "segments"
+      ],
+      "properties": {
+        "segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "audio",
+              "duration_s",
+              "subtitles"
+            ],
+            "properties": {
+              "id": {
+                "enum": [
+                  "reveil_meteo",
+                  "reveil_horoscope"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "audio": {
+                "type": "string"
+              },
+              "duration_s": {
+                "type": "number"
+              },
+              "subtitles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "start_s",
+                    "end_s",
+                    "text"
+                  ],
+                  "properties": {
+                    "start_s": {
+                      "type": "number"
+                    },
+                    "end_s": {
+                      "type": "number"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

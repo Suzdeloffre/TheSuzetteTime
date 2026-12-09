@@ -111,15 +111,15 @@ def test_A62_free_article_gets_no_cross_text():
 
 # ---- A-63: summary for the front page ------------------------------------------------------------------------
 
-def test_A63_prompt_carries_cross_texts_and_asks_summaries_for_paid_articles_only():
+def test_A63_prompt_carries_cross_texts_of_paid_articles_only():
     paid, free = _paid_with_duplicates(), _story("franceinfo", title="Autre sujet libre")
     cross = {paid.id: [{"source": "Libre 0", "texte": "MARQUEUR_CROISE texte gratuit."}]}
-    prompt = scr.script_prompt(DAY, [paid, free], None, None, {free.id: "Texte libre."}, cross)
+    prompt = scr.summaries_prompt(DAY, [paid, free], {free.id: "Texte libre."}, cross)
     data = json.loads(prompt.split("DONNÉES DU JOUR (JSON) :\n", 1)[1])
     by_id = {a["id"]: a for a in data["articles"]}
     assert by_id[paid.id]["payant"] is True and by_id[paid.id]["textes_croises"] == cross[paid.id]
     assert "texte" not in by_id[paid.id] and "textes_croises" not in by_id[free.id]
-    assert by_id[free.id]["texte"] == "Texte libre." and data["resumes_a_ecrire"] == [paid.id]
+    assert by_id[free.id]["texte"] == "Texte libre."
 
 
 def _setup_paid_story(prefer_free=False):
@@ -139,12 +139,16 @@ def _setup_paid_story(prefer_free=False):
 
 
 class SummaryLLM(FakeLLM):
-    def ask_json(self, prompt, step="", thinking=None):
-        answer = super().ask_json(prompt, step, thinking)
-        ids = re.search(r'"resumes_a_ecrire": \[(.*?)\]', prompt)
-        if ids is not None:
-            answer["resumes"] = {i: "Un <en>night train</en> relie Paris à Berlin." for i in re.findall(r'"(\w+)"', ids.group(1))}
-        return answer
+    """Gemini whose written versions carry an <en> tag (it must never reach the edition)."""
+
+    def answer(self, prompt, step):
+        out = super().answer(prompt, step)
+        if step.startswith("dossier_"):
+            out["long_summary"]["paragraphs"][0] = "Un <en>night train</en> relie Paris à Berlin."
+        if step == "resumes":
+            for v in out["resumes"].values():
+                v["paragraphs"][0] = "Un <en>night train</en> relie Paris à Berlin."
+        return out
 
 
 def _deps(fetch, llm, **kw):
@@ -164,7 +168,7 @@ def test_A63_summary_filled_with_free_sources_and_valid_schema(tmp_path):
     assert "summary" not in other
     jsonschema.validate(edition, SCHEMA)
     assert "<en>" not in (tmp_path / "2026-12-03" / "edition.json").read_text(encoding="utf-8")
-    assert llm.calls <= 3
+    assert llm.calls <= 10 and llm.flash_calls <= 6
     report = json.loads((tmp_path / "2026-12-03" / "rapport.json").read_text(encoding="utf-8"))
     assert report["cross_texts"] == 1
 
@@ -191,14 +195,16 @@ def test_A64_instructions_come_from_the_file_at_the_start_of_the_request(tmp_pat
     f = tmp_path / "consignes.md"
     f.write_text("Note pour les humains\n\n---\n\nCONSIGNE_DE_TEST : parle comme en 1955.\n", encoding="utf-8")
     monkeypatch.setattr(scr, "CONSIGNES_PATH", f)
-    prompt = scr.script_prompt(DAY, [make_article("Titre un")], None, None)
+    prompt = scr.journal_prompt(DAY, [make_article("Titre un")], {})
     assert prompt.startswith("CONSIGNE_DE_TEST") and "Note pour les humains" not in prompt
     assert prompt.index("CONSIGNE_DE_TEST") < prompt.index("DONNÉES DU JOUR") < prompt.index("Titre un")
 
 
 def test_A64_real_file_has_the_rules_once_and_a_missing_file_does_not_break():
     assert scr.CONSIGNES_PATH == ROOT / "config" / "consignes-radio.md" and scr.CONSIGNES_PATH.exists()
-    prompt = scr.script_prompt(DAY, [make_article("Titre un")], None, None)
+    assert scr.DOSSIER_CONSIGNES_PATH == ROOT / "config" / "consignes-dossier.md" and scr.DOSSIER_CONSIGNES_PATH.exists()
+    assert scr.load_dossier_consignes(Path("/nonexistent/x.md")) == scr.FALLBACK_DOSSIER_CONSIGNES
+    prompt = scr.journal_prompt(DAY, [make_article("Titre un")], {})
     assert prompt.count("<en>") >= 2 and "agenda" in prompt and prompt.count("Mots étrangers") == 1
     assert scr.load_consignes(Path("/nonexistent/x.md")) == scr.FALLBACK_CONSIGNES
     assert "docs/consignes-radio.md" not in prompt
@@ -226,7 +232,9 @@ def test_A65_report_has_durations_per_step_and_ai_tokens(feeds_and_fetch, tmp_pa
     d = r["durations_s"]
     assert {"collecte", "filtre_doublons", "embeddings_score", "tri_ia", "selection", "meteo", "textes_complets",
             "script_ia", "synthese"} <= set(d)
-    assert set(d["synthese_par_rubrique"]) == {"intro", "meteo", "actualites", "horoscope", "cloture"}
+    assert set(d["synthese_par_rubrique"]) == {"reveil_meteo", "intro", "dossier_1", "dossier_2", "dossier_3",
+                                               "en_bref", "cloture"}
+    assert r["ai_calls"]["par_modele"] == {"m": 2} and set(r["ai_calls"]["par_etape"]) == {"tri", "script"}
     assert r["ai_usage"][1]["thoughts_tokens"] == 400
     md = (folder / "rapport.md").read_text(encoding="utf-8")
     assert "## Durées" in md and "Collecte des flux" in md and "## IA" in md
@@ -300,17 +308,18 @@ def test_A66_budget_variant_accepted_for_older_models(monkeypatch):
 
 def test_A66_settings_have_reasoning_defaults_and_pipeline_passes_them(feeds_and_fetch, tmp_path):
     s = Settings()
-    assert (s.thinking_triage, s.thinking_script) == ("off", "low")
+    assert (s.thinking_triage, s.thinking_script, s.thinking_dossier) == ("off", "low", "low")
     calls = []
 
     class Spy(FakeLLM):
-        def ask_json(self, prompt, step="", thinking=None):
+        def ask_json(self, prompt, step="", thinking=None, tier="flash"):
             calls.append((step, thinking))
-            return super().ask_json(prompt, step, thinking)
+            return super().ask_json(prompt, step, thinking, tier)
 
     feeds, tw, fetch = feeds_and_fetch
     run(DAY, s, _deps(fetch, Spy()), feeds, tw, tmp_path)
-    assert calls == [("tri", "off"), ("script", "low")]
+    assert calls == [("tri", "off"), ("dossier_1", "low"), ("dossier_2", "low"), ("dossier_3", "low"),
+                     ("resumes", "off"), ("journal", "low")]  # no weather, no birth data: no wake-up call
 
 
 # ---- A-67: short list ---------------------------------------------------------------------------------------
@@ -394,6 +403,6 @@ def test_A70_related_free_texts_feed_the_script_and_the_summary(tmp_path):
     edition = run(DAY, settings, _deps(lambda u, t: pages[u], llm), feeds, {"voyage": 0.5}, tmp_path)
     paid = next(a for a in edition["articles"] if a["source"] == "Le Monde")
     assert paid["summary"]["sources"] == ["franceinfo"]
-    script_prompt = llm.prompts[-1]
-    assert '"textes_croises"' in script_prompt and "quais du Doubs" in script_prompt
+    dossier_prompt = next(p for p, (step, _) in zip(llm.prompts, llm.steps) if step == "dossier_1")
+    assert '"textes_croises"' in dossier_prompt and "quais du Doubs" in dossier_prompt
     jsonschema.validate(edition, SCHEMA)

@@ -1,4 +1,4 @@
-"""AI requests (final triage, radio script + horoscope text) and the template script without AI."""
+"""AI requests (triage, dossiers, long summaries, journal script) and the template journal without AI."""
 from __future__ import annotations
 
 import json
@@ -9,8 +9,11 @@ from pathlib import Path
 from .config import CONFIG_DIR
 from .models import Article
 
-SEGMENTS = [("intro", "Générique"), ("meteo", "La météo"), ("actualites", "Les nouvelles"),
-            ("horoscope", "Les astres"), ("cloture", "Clôture")]
+# Journal of 10 o'clock (F32, F34): the audio is written by section, each with its own introduction and conclusion
+DOSSIERS = 3
+JOURNAL_SEGMENTS = [("intro", "Générique"), ("dossier_1", "Premier dossier"), ("dossier_2", "Deuxième dossier"),
+                    ("dossier_3", "Troisième dossier"), ("en_bref", "En bref"), ("cloture", "Clôture")]
+WAKE_SEGMENTS = [("reveil_meteo", "La météo"), ("reveil_horoscope", "Les astres")]
 MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
           "novembre", "décembre"]
 WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -38,9 +41,11 @@ def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = 
 
 
 WORDS_PER_MINUTE = 150
-TRANSITIONS = ["Passons maintenant à un autre sujet.", "Poursuivons notre tour d'horizon.",
-               "Restez à l'écoute, la suite de notre journal.", "Tournons-nous à présent vers un autre domaine.",
-               "Et voici maintenant, chers auditeurs, une nouvelle d'un tout autre genre."]
+TARGET_WORDS = 1300  # about 8.7 min: the journal lasts about 10 min
+MAX_MINUTES = 10.0
+MAX_WORDS = int(MAX_MINUTES * WORDS_PER_MINUTE)  # never more than 10 minutes
+LINKS = ["Notre premier grand sujet de ce matin.", "Poursuivons, si vous le voulez bien, avec un deuxième sujet.",
+         "Tournons-nous à présent vers un dernier grand dossier."]
 
 
 def word_count(script: dict[str, str]) -> int:
@@ -52,74 +57,207 @@ def estimated_minutes(words: int) -> float:
     return words / WORDS_PER_MINUTE
 
 
+def follow_up_phrase(a: Article) -> str:
+    """"Nous vous en parlions le lundi 7 décembre." when the subject was already treated this month (F29)."""
+    if not a.follow_up:
+        return ""
+    try:
+        d = date.fromisoformat(a.follow_up["date"])
+    except (KeyError, ValueError, TypeError):
+        return ""
+    return f"Nous vous en parlions le {WEEKDAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}."
+
+
 CONSIGNES_PATH = CONFIG_DIR / "consignes-radio.md"
-# Used only when config/consignes-radio.md cannot be read: the edition must never fail for that.
+DOSSIER_CONSIGNES_PATH = CONFIG_DIR / "consignes-dossier.md"
+# Used only when the files cannot be read: the edition must never fail for that.
 FALLBACK_CONSIGNES = (
-    "Tu es la speakerine de The Suzette Time, journal radiophonique français de 1955. Écris un texte posé, "
-    "fait pour être lu à voix haute, uniquement d'après les données fournies (n'ajoute rien qui soit absent du texte). "
+    "Tu es le présentateur de The Suzette Time, journal radiophonique de la TSF des années 1930. Écris un texte très "
+    "articulé, au vocabulaire soutenu et savant, fait pour être lu à voix haute, avec des connecteurs logiques "
+    "(ainsi, en effet, dès lors, par conséquent, toutefois). Chaque rubrique commence par une introduction qui la "
+    "relie à la précédente et finit par une conclusion. N'ajoute rien qui soit absent du texte fourni. "
     "Entoure de <en>…</en> les passages à prononcer à l'anglaise. Ne parle ni d'agenda ni de tâches. "
-    "Réponds uniquement en JSON : {\"script\": {\"<rubrique>\": \"…\"}, \"horoscope\": {\"western\": \"…\", "
-    "\"chinese\": \"…\"}, \"resumes\": {\"<id>\": \"…\"}}.")
+    "Réponds uniquement en JSON : {\"intro\": \"…\", \"dossier_1\": \"…\", \"dossier_2\": \"…\", "
+    "\"dossier_3\": \"…\", \"en_bref\": \"…\", \"cloture\": \"…\"}.")
+FALLBACK_DOSSIER_CONSIGNES = (
+    "Tu es journaliste. Écris un dossier neutre et fidèle, uniquement d'après les textes fournis (article, textes "
+    "croisés, encyclopédie) ; ce qui vient de l'encyclopédie est dit comme tel. Réponds uniquement en JSON : "
+    "{\"analyse\": {...}, \"long_summary\": {\"paragraphs\": [...], \"author\": \"\"}, \"notes_radio\": \"…\"}.")
+
+
+def _read_consignes(path: Path, fallback: str) -> str:
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return fallback
+    if "\n---\n" in text:  # the part above the first rule is a note for the humans who edit the file
+        text = text.split("\n---\n", 1)[1].strip()
+    return text or fallback
 
 
 def load_consignes(path: Path | None = None) -> str:
-    """Instructions written in config/consignes-radio.md (editable without touching the code)."""
-    try:
-        text = (path or CONSIGNES_PATH).read_text(encoding="utf-8").strip()
-    except OSError:
-        return FALLBACK_CONSIGNES
-    if "\n---\n" in text:  # the part above the first rule is a note for the humans who edit the file
-        text = text.split("\n---\n", 1)[1].strip()
-    return text or FALLBACK_CONSIGNES
+    """Instructions of the journal (config/consignes-radio.md), editable without touching the code."""
+    return _read_consignes(path or CONSIGNES_PATH, FALLBACK_CONSIGNES)
 
 
-def script_prompt(day: date, articles: list[Article], weather: dict | None, horoscope_facts: dict | None,
-                  full_texts: dict[str, str] | None = None, cross_texts: dict[str, list[dict]] | None = None,
-                  consignes: str | None = None) -> str:
-    """The instructions file, then the day's data as JSON. Only selected articles (full text of free ones when
-    known, free texts of the same subject for paywalled ones), weather and computed horoscope facts:
-    no agenda, no tasks, no raw birth data."""
-    full_texts, cross_texts = full_texts or {}, cross_texts or {}
-    items = []
-    for a in articles:
-        item = {"id": a.id, "titre": a.title, "source": a.source, "theme": a.theme, "langue": a.lang,
-                "payant": a.paywall, "extrait": a.excerpt[:400]}
-        if a.id in full_texts:
-            item["texte"] = full_texts[a.id]
-        if cross_texts.get(a.id):
-            item["textes_croises"] = cross_texts[a.id]
-        items.append(item)
-    data = {
-        "date": date_fr(day),
-        "rubriques": ["intro", "meteo", "actualites", "cloture"] + (["horoscope"] if horoscope_facts else []),
-        "resumes_a_ecrire": [a.id for a in articles if a.paywall and cross_texts.get(a.id)],
-        "articles": items,
-        "meteo": weather,
-        "horoscope_calcule": horoscope_facts,
-    }
-    head = consignes if consignes is not None else load_consignes()
+def load_dossier_consignes(path: Path | None = None) -> str:
+    """Instructions of the dossiers and written summaries (config/consignes-dossier.md)."""
+    return _read_consignes(path or DOSSIER_CONSIGNES_PATH, FALLBACK_DOSSIER_CONSIGNES)
+
+
+def _data_block(head: str, data: dict) -> str:
     return f"{head.strip()}\n\n---\n\nDONNÉES DU JOUR (JSON) :\n{json.dumps(data, ensure_ascii=False)}"
 
 
-def template_script(day: date, articles: list[Article], weather: dict | None, has_horoscope: bool,
-                    horoscope_text: dict | None = None) -> dict[str, str]:
-    """Deterministic script without AI, built only from the data."""
+def _item(a: Article, full_texts: dict[str, str], cross_texts: dict[str, list[dict]]) -> dict:
+    item = {"id": a.id, "titre": a.title, "source": a.source, "theme": a.theme, "langue": a.lang,
+            "payant": a.paywall, "extrait": a.excerpt[:400], "etiquettes": a.tags[:6]}
+    if a.id in full_texts:
+        item["texte"] = full_texts[a.id]
+    if cross_texts.get(a.id):
+        item["textes_croises"] = cross_texts[a.id]
+    if a.follow_up:
+        item["deja_traite"] = {"date": a.follow_up.get("date"), "titre": a.follow_up.get("title"),
+                               "phrase": follow_up_phrase(a)}
+    return item
+
+
+def dossier_prompt(day: date, article: Article, rank: int, full_text: str | None = None,
+                   cross: list[dict] | None = None, context: list[dict] | None = None, author: str = "",
+                   consignes: str | None = None) -> str:
+    """One Flash call per dossier: 5W + consequences + author analysis, the written long version and notes for the radio."""
+    item = _item(article, {article.id: full_text} if full_text else {}, {article.id: cross} if cross else {})
+    data = {"date": date_fr(day), "rang_du_dossier": rank, "article": item,
+            "auteur_connu": author or None, "encyclopedie": context or []}
+    head = consignes if consignes is not None else load_dossier_consignes()
+    return _data_block(head, data)
+
+
+def summaries_prompt(day: date, articles: list[Article], full_texts: dict[str, str] | None = None,
+                     cross_texts: dict[str, list[dict]] | None = None, consignes: str | None = None) -> str:
+    """One Flash-Lite call: the written long versions (several paragraphs) of the articles that are not dossiers."""
+    full_texts, cross_texts = full_texts or {}, cross_texts or {}
+    data = {"date": date_fr(day), "articles": [_item(a, full_texts, cross_texts) for a in articles]}
+    head = consignes if consignes is not None else load_dossier_consignes()
+    task = ("TÂCHE DE CET APPEL : écris, pour chaque article de `articles`, sa version longue écrite (`paragraphs`, "
+            "2 à 4 paragraphes, neutre) uniquement d'après `texte`, `textes_croises` ou, à défaut, `extrait`. "
+            "Ignore le format de réponse des dossiers. Réponds uniquement en JSON : {\"resumes\": {\"<id>\": "
+            "{\"paragraphs\": [\"…\"], \"author\": \"auteur s'il est connu, sinon vide\"}}}.")
+    return _data_block(f"{head.strip()}\n\n{task}", data)
+
+
+def journal_prompt(day: date, articles: list[Article], dossiers: dict[str, dict],
+                   brief: dict[str, list[str]] | None = None, consignes: str | None = None) -> str:
+    """One Flash call writing all the audio of the journal. ``articles`` are in rank order (the first three are the
+    dossiers, described by ``dossiers`` = {id: {"analyse", "notes_radio"}}); ``brief`` maps the other articles to their
+    long-version paragraphs. No agenda, no tasks, no weather, no horoscope (they belong to the wake-up)."""
+    brief = brief or {}
+    dossier_items = []
+    for rank, a in enumerate(articles[:DOSSIERS], 1):
+        d = dossiers.get(a.id, {})
+        dossier_items.append({"rang": rank, "id": a.id, "titre": a.title, "source": a.source, "theme": a.theme,
+                              "extrait": a.excerpt[:300], "analyse": d.get("analyse"),
+                              "notes_radio": d.get("notes_radio"), "deja_traite": follow_up_phrase(a) or None})
+    bref_items = [{"id": a.id, "titre": a.title, "source": a.source, "theme": a.theme,
+                   "texte": " ".join(brief.get(a.id, [])[:2]) or a.excerpt[:400],
+                   "deja_traite": follow_up_phrase(a) or None} for a in articles[DOSSIERS:]]
+    data = {"date": date_fr(day), "rubriques": [seg for seg, _ in JOURNAL_SEGMENTS], "mots_vises": TARGET_WORDS,
+            "mots_maximum": MAX_WORDS, "dossiers": dossier_items, "en_bref": bref_items}
+    head = consignes if consignes is not None else load_consignes()
+    return _data_block(head, data)
+
+
+def _clean_paragraphs(value) -> list[str]:
+    if isinstance(value, str):
+        value = [p for p in re.split(r"\n\s*\n", value) if p.strip()]
+    if not isinstance(value, list):
+        return []
+    return [" ".join(re.sub(r"</?en>", "", p, flags=re.IGNORECASE).split())
+            for p in value if isinstance(p, str) and p.strip()]
+
+
+def parse_long_version(value) -> dict | None:
+    """{"paragraphs": [...], "author": ...} from a string, a list or such an object; None when empty. No <en> tags."""
+    author = ""
+    if isinstance(value, dict):
+        author = value.get("author") if isinstance(value.get("author"), str) else ""
+        value = value.get("paragraphs", value.get("text"))
+    paragraphs = _clean_paragraphs(value)
+    if not paragraphs:
+        return None
+    out: dict = {"paragraphs": paragraphs}
+    if author.strip():
+        out["author"] = " ".join(author.split())
+    return out
+
+
+def parse_dossier_answer(answer: dict) -> dict | None:
+    """Keep {"analyse": dict, "long": {...} | None, "notes_radio": str}; None when the answer holds no usable text."""
+    if not isinstance(answer, dict):
+        return None
+    long_version = parse_long_version(answer.get("long_summary"))
+    notes = answer.get("notes_radio")
+    if isinstance(notes, list):
+        notes = " ".join(str(n) for n in notes)
+    notes = notes.strip() if isinstance(notes, str) else ""
+    if not long_version and not notes:
+        return None
+    analyse = answer.get("analyse") if isinstance(answer.get("analyse"), dict) else {}
+    return {"analyse": analyse, "long": long_version, "notes_radio": notes}
+
+
+def template_dossier(rank: int, article: Article, dossier: dict | None = None) -> str:
+    """Deterministic text of one dossier without AI (or when the AI left it out): introduction, facts, conclusion."""
+    paragraphs = ((dossier or {}).get("long") or article.long_summary or {}).get("paragraphs") or []
+    body = " ".join(paragraphs[:2]) or article.excerpt or "L'article complet est à lire dans le journal."
+    return " ".join(p for p in [LINKS[min(rank, 3) - 1], f"{article.title}. Selon {article.source}.",
+                                follow_up_phrase(article), body, "Ainsi s'achève ce dossier."] if p)
+
+
+def template_journal(day: date, articles: list[Article], dossiers: dict[str, dict] | None = None) -> dict[str, str]:
+    """Deterministic journal without AI, built only from the data: intro, three dossiers, en bref, closing."""
+    dossiers = dossiers or {}
     out = {"intro": f"Mesdames et messieurs, bonjour, ici The Suzette Time. Nous sommes le {date_fr(day)}. "
-                    "Voici votre journal du matin."}
-    if weather:
-        out["meteo"] = (f"La météo à {weather['place']} : {weather['summary_fr'].lower()}. "
-                        f"Minimum {weather['t_min']:.0f} degrés, maximum {weather['t_max']:.0f} degrés, "
-                        f"précipitations {weather['precip_mm']:.1f} millimètre.")
-    else:
-        out["meteo"] = "La météo n'est pas disponible ce matin."
-    news = [f"À la une de ce journal, {len(articles)} sujets que nous vous présentons dans l'ordre."]
-    for i, a in enumerate(articles, 1):
-        if i > 1:
-            news.append(TRANSITIONS[(i - 2) % len(TRANSITIONS)])
-        news.append(f"Sujet numéro {i}. {a.title}. Selon {a.source}. {a.excerpt} "
-                    "Pour le détail complet, nous vous renvoyons à l'article original.")
-    out["actualites"] = " ".join(news)
-    if has_horoscope and horoscope_text:
-        out["horoscope"] = f"{horoscope_text['western']} {horoscope_text['chinese']} Divertissement, calculé d'après les astres."
+                    "Voici votre journal de dix heures, avec trois grands sujets, puis les autres nouvelles en bref."}
+    for rank, a in enumerate(articles[:DOSSIERS], 1):
+        out[f"dossier_{rank}"] = template_dossier(rank, a, dossiers.get(a.id))
+    rest = articles[DOSSIERS:]
+    if rest:
+        bits = ["Et maintenant, les autres nouvelles, en bref."]
+        for a in rest:
+            first = ((a.long_summary or {}).get("paragraphs") or [a.excerpt])[0]
+            bits.append(" ".join(f"{a.title}. Selon {a.source}. {follow_up_phrase(a)} {first}".split()))
+        bits.append("Voilà pour les nouvelles en bref.")
+        out["en_bref"] = " ".join(bits)
     out["cloture"] = "Voilà qui termine ce journal. Merci de votre écoute, et excellente journée."
     return out
+
+
+def check_journal(ai: dict, articles: list[Article], template: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """Journal texts: the AI's, except for a dossier missing or empty in its answer (template text and an alert)."""
+    ai = ai if isinstance(ai, dict) else {}
+    texts = dict(template)
+    alerts: list[str] = []
+    for key in texts:
+        value = ai.get(key)
+        if isinstance(value, str) and value.strip():
+            texts[key] = value.strip()
+        elif key.startswith("dossier_"):
+            alerts.append(f"Dossier absent ou vide dans la réponse de l'IA ({key}) : texte modèle utilisé")
+    return texts, alerts
+
+
+def fit_duration(texts: dict[str, str], max_words: int = MAX_WORDS) -> tuple[dict[str, str], bool]:
+    """Cut the journal to ``max_words``: from the longest section, drop the second-to-last sentence (the opening
+    and the conclusion stay). Returns (texts, was_cut)."""
+    texts = dict(texts)
+    cut = False
+    while word_count(texts) > max_words:
+        key = max(texts, key=lambda k: len(texts[k].split()))
+        sentences = re.split(r"(?<=[.!?…])\s+", texts[key].strip())
+        if len(sentences) < 3:
+            break
+        del sentences[-2]
+        texts[key] = " ".join(sentences)
+        cut = True
+    return texts, cut

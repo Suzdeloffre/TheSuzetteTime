@@ -59,10 +59,20 @@ class Settings:
         "place": "Besançon", "latitude": 47.2378, "longitude": 6.0241, "timezone": "Europe/Paris"})
     gemini_model: str = "gemini-flash-latest"
     gemini_fallback_model: str = "gemini-flash-lite-latest"
-    max_llm_calls: int = 3
+    # Gemini free tier (V2, F31/F32): at most 10 calls a day, 6 of them on the main (Flash) model. The night
+    # edition may use all of it but the update budget; the 9:30 update has its own, smaller limits.
+    max_llm_calls: int = 10
+    max_flash_calls: int = 6
+    update_max_llm_calls: int = 3
+    update_max_flash_calls: int = 2
+    # 9:30 update: a new article must beat the weakest one of the day by this margin (score 0-1) to enter
+    update_margin: float = 0.08
     # Gemini reasoning effort: off, minimal, low, medium or high (see llm.py)
     thinking_triage: str = "off"
-    thinking_script: str = "low"
+    thinking_script: str = "low"  # the journal (radio) script
+    thinking_dossier: str = "low"
+    thinking_summaries: str = "off"
+    thinking_wake: str = "off"
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     voice_model: str = "fr_FR-siwis-medium"
     # V2: one block per stage, keys and defaults defined by the stage's own module

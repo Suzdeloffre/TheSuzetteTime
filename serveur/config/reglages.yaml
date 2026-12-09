@@ -34,8 +34,13 @@ collect_workers: 16
 max_entries_per_feed: 30
 weather: {place: Besançon, latitude: 47.2378, longitude: 6.0241, timezone: Europe/Paris}
 gemini_model: gemini-flash-latest
-gemini_fallback_model: gemini-flash-lite-latest  # used once when the main model is overloaded (503)
-max_llm_calls: 3
+gemini_fallback_model: gemini-flash-lite-latest  # light model: triage, short summaries, wake-up; also the fallback of Flash
+# Free tier budget (per day): 10 calls at most, 6 of them on Flash (night: 7 calls, 4 on Flash; update: 3, 2 on Flash)
+max_llm_calls: 10
+max_flash_calls: 6
+update_max_llm_calls: 3
+update_max_flash_calls: 2
+update_margin: 0.08       # 9:30 update: a new article must beat the weakest of the day by this score margin
 embedding_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 voice_model: fr_FR-siwis-medium
 

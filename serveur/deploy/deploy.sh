@@ -79,6 +79,17 @@ gcloud scheduler jobs "$ACTION" http suzette-nuit --location="$REGION" \
   --uri="$URL_JOB" --http-method=POST \
   --oauth-service-account-email="$COMPTE_SERVICE"
 
+echo "== 7 bis. Cloud Scheduler : mise à jour chaque jour à 9 h 30, heure de Paris (F31)"
+# Même job, autres arguments : nouvelle collecte, remplacement ou complément d'un article, journal audio refait.
+# Sans changement, rien n'est réécrit. Au plus 3 appels Gemini (2 sur Flash) en plus de la nuit : 10 par jour au total.
+CORPS_MAJ='{"overrides":{"containerOverrides":[{"args":["-m","suzette.generate","--date","today","--mise-a-jour"]}]}}'
+if gcloud scheduler jobs describe suzette-maj --location="$REGION" >/dev/null 2>&1; then ACTION=update; else ACTION=create; fi
+gcloud scheduler jobs "$ACTION" http suzette-maj --location="$REGION" \
+  --schedule="30 9 * * *" --time-zone="Europe/Paris" \
+  --uri="$URL_JOB" --http-method=POST \
+  --headers="Content-Type=application/json" --message-body="$CORPS_MAJ" \
+  --oauth-service-account-email="$COMPTE_SERVICE"
+
 echo "== 8. Alerte budgétaire à 1 €"
 gcloud billing budgets create --billing-account="$COMPTE_FACTURATION" \
   --display-name="Suzette Time 1 EUR" --budget-amount=1EUR \

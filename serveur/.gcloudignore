@@ -1,0 +1,13 @@
+# Files sent to Cloud Build by `gcloud builds submit` (deploy.sh). Without this file, gcloud only reads a
+# .gitignore of this folder (there is none: the repository's one is one level up), so everything was sent.
+.gcloudignore
+.venv/
+**/__pycache__/
+.pytest_cache/
+sortie/
+modeles/
+tests/
+config/naissance.yaml
+.env
+*.env
+*.jks

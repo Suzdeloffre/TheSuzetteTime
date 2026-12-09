@@ -36,6 +36,20 @@ class SettingsRepositoryTest {
         assertEquals(2, s.musicMinutes)
     }
 
+    @Test fun A132_v2SettingsHaveDefaultsAndAreReadBack() = runBlocking {
+        val d = repo.current()
+        assertEquals(true, d.letterEnabled); assertEquals(10, d.letterHour); assertEquals(0, d.letterMinute)
+        assertEquals(null, d.alarmSound)
+        // settings saved by V1 never wrote the new keys: they are read with their defaults
+        repo.save(d.copy(hour = 6))
+        val wanted = d.copy(letterEnabled = false, letterHour = 9, letterMinute = 45, alarmSound = "content://media/internal/audio/media/7")
+        repo.save(wanted)
+        assertEquals(wanted, repo.current())
+        // clearing the sound goes back to the phone's default
+        repo.save(wanted.copy(alarmSound = null))
+        assertEquals(null, repo.current().alarmSound)
+    }
+
     @Test fun savesAndReadsBackSettings() = runBlocking { // A-02
         val wanted = Settings(
             hour = 6, minute = 45, days = setOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY),

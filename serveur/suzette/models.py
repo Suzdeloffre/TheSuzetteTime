@@ -51,6 +51,9 @@ class Article:
     tags: list[str] = field(default_factory=list)  # places, people, organisations, followed subjects (F26)
     follow_up: dict | None = field(default=None, compare=False)  # past article on the same subject (F29)
     from_reserve: bool = False  # kept from a previous day (F30)
+    # V2 journal (F32, F33): rank of the audio dossier (1-3, 0 = none) and the written long version of the article
+    dossier: int = 0
+    long_summary: dict | None = field(default=None, compare=False)  # {"paragraphs": [...], "sources": [...], "author"?}
 
     def __post_init__(self) -> None:
         if not self.feed_theme:
@@ -73,4 +76,12 @@ class Article:
         }
         if self.summary:
             out["summary"] = {"text": self.summary["text"], "sources": list(self.summary["sources"])}
+        out["dossier"] = int(self.dossier)
+        if self.long_summary and self.long_summary.get("paragraphs"):
+            ls = {"paragraphs": list(self.long_summary["paragraphs"]), "sources": list(self.long_summary.get("sources", []))}
+            if self.long_summary.get("author"):
+                ls["author"] = self.long_summary["author"]
+            out["long_summary"] = ls
+        if self.follow_up:
+            out["follow_up"] = {k: self.follow_up.get(k, "") for k in ("date", "title", "url")}
         return out

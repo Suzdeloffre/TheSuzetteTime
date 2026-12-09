@@ -38,6 +38,16 @@ BODIES = {"Soleil": ephem.Sun, "Lune": ephem.Moon, "Mercure": ephem.Mercury, "V�
 NATAL_POINTS = ["Soleil", "Lune", "Mercure", "Vénus", "Mars", "Jupiter", "Saturne", "Ascendant"]
 ASPECTS = {"conjonction": 0, "sextile": 60, "carré": 90, "trigone": 120, "opposition": 180}
 ORB_DEG = 3.0
+MOON_ORB_DEG = 6.0  # the Moon moves 13 degrees a day: a wider orb keeps its aspects in every day's facts
+MOON_PHASES = ["nouvelle lune", "premier croissant", "premier quartier", "lune gibbeuse croissante", "pleine lune",
+               "lune gibbeuse décroissante", "dernier quartier", "dernier croissant"]
+# Life domain suggested by each planet and by each house (equal houses from the ascendant).
+DOMAIN_BY_PLANET = {"Soleil": "santé", "Lune": "foyer", "Mercure": "travail", "Vénus": "relations",
+                    "Mars": "santé", "Jupiter": "argent", "Saturne": "travail", "Uranus": "créativité",
+                    "Neptune": "créativité", "Pluton": "argent", "Ascendant": "santé"}
+DOMAIN_BY_HOUSE = {1: "santé", 2: "argent", 3: "relations", 4: "foyer", 5: "créativité", 6: "santé",
+                   7: "relations", 8: "argent", 9: "créativité", 10: "travail", 11: "relations", 12: "foyer"}
+DOMAINS = ["argent", "travail", "relations", "santé", "créativité", "foyer"]
 
 
 @dataclass
@@ -169,12 +179,39 @@ def find_transits(transit: dict[str, float], natal: dict[str, float], orb: float
     return found
 
 
+def moon_phase(moon: float, sun: float) -> dict:
+    """Phase name and lit fraction (percent) from the Moon-Sun elongation."""
+    elong = (moon - sun) % 360
+    return {"name": MOON_PHASES[int(((elong + 22.5) % 360) // 45)],
+            "illumination_percent": round((1 - math.cos(math.radians(elong))) / 2 * 100)}
+
+
+def house_of(longitude: float, ascendant_lon: float) -> int:
+    """Equal houses: 30 degrees each, the first one starting on the ascendant."""
+    return int(((longitude - ascendant_lon) % 360) // 30) + 1
+
+
+def life_domain(moon_house: int, aspects: list[dict]) -> str:
+    """Life domain of the day: the house crossed by the Moon, weighted with the tightest aspects."""
+    score = {d: 0.0 for d in DOMAINS}
+    score[DOMAIN_BY_HOUSE[moon_house]] += 1.5
+    for a in aspects:
+        limit = MOON_ORB_DEG if a["transit"] == "Lune" else ORB_DEG
+        weight = 2.0 - a["orb"] / limit
+        score[DOMAIN_BY_PLANET[a["transit"]]] += weight
+        score[DOMAIN_BY_PLANET[a["natal"]]] += weight / 2
+    return max(DOMAINS, key=lambda d: score[d])  # ties: first in DOMAINS order
+
+
 def compute_facts(day: date, birth: Birth) -> dict:
     """Facts for the day, derived from the birth data (which are not included)."""
     noon = datetime.combine(day, time(6, 0), tzinfo=timezone.utc)
     today = planet_longitudes(noon)
     natal = natal_chart(birth)
     cday, cbirth = chinese_day(day), chinese_birth(birth.day)
+    slow = find_transits({k: v for k, v in today.items() if k != "Lune"}, natal)[:6]
+    moon_aspects = find_transits({"Lune": today["Lune"]}, natal, MOON_ORB_DEG)[:3]
+    moon_house = house_of(today["Lune"], natal["Ascendant"])
     return {
         "date": day.isoformat(),
         "chinese": {
@@ -187,7 +224,12 @@ def compute_facts(day: date, birth: Birth) -> dict:
             "natal_sun_sign": sign_of(natal["Soleil"]), "natal_moon_sign": sign_of(natal["Lune"]),
             "natal_ascendant_sign": sign_of(natal["Ascendant"]),
             "today_sun_sign": sign_of(today["Soleil"]), "today_moon_sign": sign_of(today["Lune"]),
-            "transits": find_transits(today, natal)[:6],
+            "today_moon_degree": int(today["Lune"] % 30),
+            "moon_phase": moon_phase(today["Lune"], today["Soleil"]),
+            "moon_natal_house": moon_house,
+            "moon_aspects": moon_aspects,
+            "life_domain": life_domain(moon_house, moon_aspects + slow),
+            "transits": slow,
         },
     }
 
@@ -198,8 +240,12 @@ def template_texts(facts: dict) -> dict[str, str]:
     lines = [f"Le Soleil traverse le signe du {w['today_sun_sign']} et la Lune celui du {w['today_moon_sign']}. "
              f"Votre thème place le Soleil en {w['natal_sun_sign']}, la Lune en {w['natal_moon_sign']} "
              f"et l'ascendant en {w['natal_ascendant_sign']}."]
-    for t in w["transits"][:3]:
+    if w.get("moon_phase"):
+        lines.append(f"La Lune est en {w['moon_phase']['name']}.")
+    for t in (w.get("moon_aspects") or [])[:1] + w["transits"][:2]:
         lines.append(f"{t['transit']} en {t['aspect']} avec votre {t['natal']} (écart {t['orb']:.1f} degré).")
+    if w.get("life_domain"):
+        lines.append(f"Domaine du jour : {w['life_domain']}.")
     western = " ".join(lines)
     chinese = (f"Jour {c['day']}. Votre animal de naissance est le {c['birth_animal']} de {c['birth_element']} : "
                f"relation avec l'animal du jour, {c['animal_relation']} ; {c['element_relation']}.")

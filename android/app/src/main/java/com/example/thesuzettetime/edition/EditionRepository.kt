@@ -55,6 +55,9 @@ class EditionStore(private val root: File, private val statusPrefs: android.cont
 
     fun dir(date: String) = File(root, date)
 
+    /** Temporary folder where a new revision of [date] is downloaded before it replaces the kept one. */
+    fun stagingDir(date: String) = File(root, "$date.new")
+
     /** Raw edition (relative paths) saved for [date], or null. */
     fun read(date: String): Edition? {
         val f = File(dir(date), "edition.json")
@@ -67,8 +70,8 @@ class EditionStore(private val root: File, private val statusPrefs: android.cont
     }
 
     /** Audio file for a relative [path] of the edition of [date]. Rejects paths escaping the edition folder. */
-    fun audioFile(date: String, path: String): File? {
-        val base = dir(date).canonicalFile
+    fun audioFile(date: String, path: String, base0: File = dir(date)): File? {
+        val base = base0.canonicalFile
         val f = File(base, path).canonicalFile
         return if (f.path.startsWith(base.path + File.separator)) f else null
     }
@@ -157,34 +160,69 @@ class EditionRepository(
 
     /**
      * Downloads the latest edition and its audio files into the cache, then prunes old editions.
-     * Throws on network or server errors; a failed audio download leaves no edition.json, so nothing half-done is used.
+     * A copy of the same date with the same or a higher revision is kept (see [fetchIfNewer]); the edition
+     * returned is then the one on the phone. Throws on network or server errors, in which case the previous
+     * edition (if any) is left untouched.
      */
     suspend fun download(s: Settings? = null): Edition = withContext(Dispatchers.IO) {
-        val set = s ?: settings()
+        fetchIfNewer(s ?: settings()).edition
+    }
+
+    /**
+     * Asks the server for the latest edition of today and keeps it when its `revision` is higher than the one on
+     * the phone (the 9:30 update replaces the night edition, F31). Same revision: nothing to do. Network or server
+     * error: the edition already on the phone is kept. Returns true when a new edition was stored.
+     * Does nothing (false) without a configured server.
+     */
+    suspend fun refreshToday(): Boolean = withContext(Dispatchers.IO) {
+        val set = settings()
+        if (set.serverUrl.isBlank()) return@withContext false
+        try {
+            val result = fetchIfNewer(set)
+            result.replaced && result.edition.date == today().toString()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private class FetchResult(val edition: Edition, val replaced: Boolean)
+
+    private fun fetchIfNewer(set: Settings): FetchResult {
         require(set.serverUrl.isNotBlank()) { "Aucun serveur configuré" }
         val api = client(set)
         val raw = api.getText("/v1/editions/latest")
         val edition = EditionParser.parse(raw)
         val date = edition.date
         require(date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Date d'édition invalide" }
-        // A regenerated edition of the same day replaces the old files (same names, new audio).
-        val previous = File(store.dir(date), "edition.json")
-        if (previous.isFile && previous.readText() != raw) store.dir(date).deleteRecursively()
-        edition.radio.segments.forEach { seg ->
-            val target = store.audioFile(date, seg.audio.takeUnless { it.startsWith("http") } ?: ("audio/" + Uri.parse(seg.audio).lastPathSegment))
-                ?: throw java.io.IOException("Chemin audio refusé : ${seg.audio}")
-            if (!target.isFile || target.length() == 0L) {
+        val local = store.read(date)
+        if (local != null && local.revision >= edition.revision) return FetchResult(local, false)
+        // The new edition is staged next to the old one: a failure leaves the old one untouched.
+        val staging = store.stagingDir(date)
+        staging.deleteRecursively()
+        try {
+            (edition.radio.segments + edition.wake?.segments.orEmpty()).forEach { seg ->
+                val rel = seg.audio.takeUnless { it.startsWith("http") } ?: ("audio/" + Uri.parse(seg.audio).lastPathSegment)
+                val target = store.audioFile(date, rel, staging)
+                    ?: throw java.io.IOException("Chemin audio refusé : ${seg.audio}")
                 val source = if (seg.audio.startsWith("http")) seg.audio else "/v1/editions/$date/fichiers/${seg.audio}"
                 api.download(source, target)
             }
+            // The edition file is written last: its presence means the audio is complete.
+            File(staging, "edition.json").writeText(raw)
+        } catch (e: Exception) {
+            staging.deleteRecursively()
+            throw e
         }
-        // The edition file is written last: its presence means the audio is complete.
-        store.write(date, raw)
+        store.dir(date).deleteRecursively()
+        if (!staging.renameTo(store.dir(date))) {
+            staging.deleteRecursively()
+            throw java.io.IOException("Impossible de ranger l'édition téléchargée")
+        }
         edition.weather?.let { store.saveWeather(it) }
         store.prune()
         com.example.thesuzettetime.provider.EditionProvider.notifyChanged(context)
         EditionEvents.notifyChanged()
-        edition
+        return FetchResult(edition, true)
     }
 
     private fun demo() = LoadedEdition(DemoEdition.load(context), EditionOrigin.DEMO)
@@ -196,12 +234,12 @@ class EditionRepository(
 
     /** Segments whose audio is in the cache point to file:// URIs; the others are dropped (unplayable offline). */
     private fun resolve(e: Edition): Edition {
-        val segments = e.radio.segments.mapNotNull { seg ->
+        fun local(segments: List<Segment>) = segments.mapNotNull { seg ->
             val rel = if (seg.audio.startsWith("http")) "audio/" + Uri.parse(seg.audio).lastPathSegment else seg.audio
             val f = store.audioFile(e.date, rel)
             if (f != null && f.isFile && f.length() > 0) seg.copy(audio = Uri.fromFile(f).toString()) else null
         }
-        return e.copy(radio = Radio(segments))
+        return e.copy(radio = Radio(local(e.radio.segments)), wake = e.wake?.let { Radio(local(it.segments)) })
     }
 
     /** F5: no remote section, last known weather, error message; the playlist adds agenda and tasks. */

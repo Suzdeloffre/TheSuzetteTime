@@ -1,4 +1,9 @@
-"""Gemini access (google-genai). At most ``max_calls`` calls per edition; the key stays in the environment."""
+"""Gemini access (google-genai). The key stays in the environment.
+
+Free-tier budget (V2): ``max_calls`` successful calls in all, ``max_flash_calls`` of them on the main (Flash) model.
+Each call chooses its tier: ``"flash"`` (dossiers, radio script) or ``"lite"`` (triage, short summaries, wake-up).
+An overloaded Flash falls back to Flash-Lite, and a Flash call is never made once the Flash budget is spent.
+"""
 from __future__ import annotations
 
 import json
@@ -18,7 +23,7 @@ class LLM(Protocol):
     @property
     def available(self) -> bool: ...
 
-    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None) -> dict: ...
+    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None, tier: str = "flash") -> dict: ...
 
 
 def parse_json_answer(text: str) -> dict:
@@ -52,12 +57,14 @@ def thinking_variants(effort: str | None, types) -> list:
 
 
 class GeminiLLM:
-    def __init__(self, model: str, max_calls: int = 3, api_key: str | None = None,
-                 fallback_model: str | None = None):
-        self.model = model
-        self.fallback_model = fallback_model or model
+    def __init__(self, model: str, max_calls: int = 10, api_key: str | None = None,
+                 fallback_model: str | None = None, max_flash_calls: int = 6):
+        self.model = model  # main (Flash) model
+        self.fallback_model = fallback_model or model  # light (Flash-Lite) model
         self.max_calls = max_calls
+        self.max_flash_calls = max_flash_calls
         self.calls = 0  # successful calls only (the free-tier budget)
+        self.flash_calls = 0  # successful calls made on the main model
         self.attempts = 0  # every request sent, capped at four times the budget
         self.usage: list[dict] = []  # one entry per successful call: step, model, tokens, duration
         self._thinking: str | None = None  # effort of the call in progress (read by _generate)
@@ -65,6 +72,10 @@ class GeminiLLM:
         self._thinking_mode = 0  # index of the thinking variant the model accepted
         self.retry_delay_s = 10.0  # waits of 10 s, 30 s, 90 s between attempts
         self._key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
+
+    @property
+    def lite_calls(self) -> int:
+        return self.calls - self.flash_calls
 
     @property
     def available(self) -> bool:
@@ -113,22 +124,29 @@ class GeminiLLM:
             "thoughts_tokens": tokens("thoughts_token_count"), "total_tokens": tokens("total_token_count"),
             "duration_s": round(seconds, 1)})
 
-    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None) -> dict:
+    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None, tier: str = "flash") -> dict:
         self._step, self._thinking = step, thinking
         if not self._key:
             raise LLMError("Clé GEMINI_API_KEY absente : script modèle sans IA")
         if self.calls >= self.max_calls:
-            raise LLMError("Limite d'appels IA atteinte pour cette édition")
+            raise LLMError("Limite d'appels IA atteinte pour aujourd'hui")
+        # (model, wait factor, is it a Flash call). Overloaded models (503/429) are common at night: retry
+        # patiently; a Flash request alternates with the light model, but never exceeds the Flash budget.
+        lite_plan = [(self.fallback_model, w, False) for w in (0.0, 1.0, 3.0, 9.0)]
+        if tier == "lite" or self.flash_calls >= self.max_flash_calls:
+            plan = lite_plan
+        else:
+            plan = [(self.model, 0.0, True), (self.fallback_model, 1.0, False), (self.model, 3.0, True),
+                    (self.fallback_model, 9.0, False)]
         text = ""
-        # Overloaded models (503/429) are common at night: retry patiently, alternating main and light model.
-        plan = [(self.model, 0.0), (self.fallback_model, 1.0), (self.model, 3.0), (self.fallback_model, 9.0)]
-        for attempt, (model, wait_factor) in enumerate(plan, 1):
+        for attempt, (model, wait_factor, is_flash) in enumerate(plan, 1):
             if wait_factor:
                 time.sleep(self.retry_delay_s * wait_factor)
             self.attempts += 1
             try:
                 text = self._generate(prompt, model)
                 self.calls += 1
+                self.flash_calls += 1 if is_flash else 0
                 break
             except Exception as exc:  # noqa: BLE001
                 transient = _is_transient(exc)
@@ -145,8 +163,9 @@ def _is_transient(exc: Exception) -> bool:
 class NoLLM:
     """Used when no key is configured."""
     calls = 0
+    flash_calls = 0
     available = False
     usage: list = []
 
-    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None) -> dict:
+    def ask_json(self, prompt: str, step: str = "", thinking: str | None = None, tier: str = "flash") -> dict:
         raise LLMError("Clé GEMINI_API_KEY absente : script modèle sans IA")

@@ -89,3 +89,19 @@ ni maisons, ni domaine de vie (travail, argent, relations), ni mémoire des horo
   Gemini (thème et étiquettes de la shortlist) corrige ensuite les 25 candidats.
 - À éviter la prochaine fois : deux worktrees sont partis de `main` et non de la branche des contrats (les agents ont
   dû se recaler) ; les numéros de scénarios doivent être réservés par lot avant le lancement (A-90/A-91 en double).
+
+## Bilan des lots D et E (9 décembre)
+
+- Quatre agents Sonnet en parallèle (réveil serveur, journal serveur, réveil appli, journal appli), environ 540 000 jetons
+  (journal serveur environ 240 000, 19 minutes ; les autres 70 000 à 125 000, 3 à 7 minutes). Contrat V2 posé avant
+  (`docs/contrat-edition.md`, `Edition.kt`, `RadioMode.kt`).
+- Relecture de la session principale :
+  - conseils sur les tâches : « vous occuper de le dossier » (faute que le test validait), reformulés avec deux-points ;
+  - textes parlés du réveil : les balises de prononciation anglaise étaient retirées avant la synthèse ;
+  - l'horoscope parlé n'était pas mémorisé pour éviter les répétitions ;
+  - deux tests dépendaient du vrai `naissance.yaml` : aucun test ne lit plus ce fichier (conftest) ;
+  - audio du réveil non téléchargé par l'application (signalé par un agent, corrigé par un autre, A-141).
+- Déploiement : sans `.gcloudignore`, `gcloud builds submit` envoyait tout le dossier `serveur/` (1,3 Go : `.venv`,
+  modèles, `sortie/`, `naissance.yaml`) dans le compartiment Cloud Build du projet. Ajout de `serveur/.gcloudignore`
+  (45 fichiers envoyés désormais). Les anciennes archives restent dans `gs://…_cloudbuild/source/`.
+- À éviter : les worktrees partent de `main` (f2d4837) et non de la branche courante ; chaque agent a dû se recaler.
