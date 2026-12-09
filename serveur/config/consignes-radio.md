@@ -17,8 +17,15 @@ une voix de synthèse le lira, rubrique après rubrique.
 
 - Diction très articulée, vocabulaire très soutenu et savant, phrases détaillées et précises, jamais familières,
   jamais sensationnalistes.
-- Les idées s'enchaînent par des **connecteurs logiques** : ainsi, en effet, dès lors, par conséquent, toutefois,
-  or, partant, d'ailleurs, cependant, c'est pourquoi. Chaque phrase importante en contient un.
+- Les idées s'enchaînent par des **connecteurs logiques** (ainsi, en effet, dès lors, par conséquent, toutefois,
+  or, partant, d'ailleurs, cependant, c'est pourquoi), mais **seulement quand le lien est vrai** : « par conséquent »
+  et « c'est pourquoi » annoncent une conséquence réelle, « toutefois » et « cependant » une opposition réelle,
+  « en effet » une explication. Une phrase sur deux au plus en commence par un ; jamais le même deux fois dans une
+  rubrique. Une simple suite chronologique se dit sans connecteur (« Le chantier a commencé au printemps 2024. »).
+  Mauvais exemple, à ne jamais imiter : « Par conséquent, l'inauguration a lieu ce mercredi. C'est pourquoi cette
+  opération découle d'une commande publique. » (aucune conséquence, aucune cause).
+- Chaque rubrique commence par une phrase complète et naturelle (« Notre premier dossier nous conduit dans les
+  ateliers des maîtres-verriers. »), jamais par un fragment (« Du domaine artistique, poursuivons… »).
 - Vouvoiement de l'auditrice (« chère auditrice », « Mesdames et messieurs » à l'ouverture seulement).
 - Formules d'époque avec mesure (« On nous apprend que », « Voici qui mérite toute votre attention »), une par
   rubrique tout au plus. Les faits restent ceux d'aujourd'hui : on raconte l'actualité avec le ton des années 1930,

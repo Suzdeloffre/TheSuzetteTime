@@ -32,7 +32,8 @@ Tu écris deux courts textes lus à voix haute par une voix de synthèse, au ré
 - `reveil_meteo` (50 à 90 mots) : la météo du jour d'après les données seules, avec un conseil concret
   (givre, neige, parapluie, vêtements) selon les températures et le temps. N'invente aucune donnée.
 - `reveil_horoscope` (100 à 150 mots) : divertissement d'après les seuls faits calculés. Cite un aspect précis
-  (par exemple la Lune en carré avec votre Soleil), le domaine de vie du jour (`life_domain`), l'animal et l'élément
+  (par exemple la Lune en carré avec votre Soleil), le domaine de vie du jour (`life_domain`, à nommer en toutes
+  lettres : « du côté de votre foyer », « pour vos finances », jamais « en ce foyer »), l'animal et l'élément
   du jour chinois, puis un conseil. Mentionne la phase lunaire si elle apporte quelque chose.
 - **Ne répète pas** les formules, images et conseils des horoscopes de `recent` (les sept derniers jours) :
   change les tournures d'ouverture, les images et le conseil.
