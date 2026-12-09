@@ -38,3 +38,12 @@ gemini_fallback_model: gemini-flash-lite-latest  # used once when the main model
 max_llm_calls: 3
 embedding_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 voice_model: fr_FR-siwis-medium
+
+# --- V2, lot A : classement par le contenu (suzette/classify.py) ---
+classification: {}
+
+# --- V2, lot B : équilibre sur 7 jours et retours 👍/👎 (suzette/balance.py) ---
+balance: {}
+
+# --- V2, lot C : mémoire d'un mois et réserve (suzette/memory.py) ---
+memory: {}

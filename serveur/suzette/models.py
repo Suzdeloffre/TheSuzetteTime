@@ -45,6 +45,16 @@ class Article:
     score_raw: float = 0.0
     score: float = 0.0
     llm_importance: float | None = None
+    # V2 contracts (F25-F30), filled by the classification, balance and memory stages
+    feed_theme: str = ""  # theme of the feed the article came from (``theme`` may be reclassified by content)
+    themes: list[str] = field(default_factory=list)  # every theme label, main ``theme`` first (F26)
+    tags: list[str] = field(default_factory=list)  # places, people, organisations, followed subjects (F26)
+    follow_up: dict | None = field(default=None, compare=False)  # past article on the same subject (F29)
+    from_reserve: bool = False  # kept from a previous day (F30)
+
+    def __post_init__(self) -> None:
+        if not self.feed_theme:
+            self.feed_theme = self.theme
 
     @property
     def id(self) -> str:

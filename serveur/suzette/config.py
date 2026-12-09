@@ -13,7 +13,7 @@ OUTPUT_DIR = ROOT / "sortie"
 MODELS_DIR = ROOT / "modeles"
 
 DEFAULT_WEIGHTS = {"interest": 0.25, "novelty": 0.25, "importance": 0.20, "freshness": 0.10,
-                   "source": 0.10, "rotation": 0.10, "redundancy": 0.10}
+                   "source": 0.10, "rotation": 0.10, "redundancy": 0.10, "balance": 0.0}
 
 
 @dataclass
@@ -65,6 +65,10 @@ class Settings:
     thinking_script: str = "low"
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     voice_model: str = "fr_FR-siwis-medium"
+    # V2: one block per stage, keys and defaults defined by the stage's own module
+    classification: dict[str, Any] = field(default_factory=dict)  # lot A, suzette/classify.py (F25, F26)
+    balance: dict[str, Any] = field(default_factory=dict)  # lot B, suzette/balance.py (F27, F28)
+    memory: dict[str, Any] = field(default_factory=dict)  # lot C, suzette/memory.py (F29, F30)
 
     def snapshot(self) -> dict[str, Any]:
         """Copy of the settings, for the report (contains no secret)."""

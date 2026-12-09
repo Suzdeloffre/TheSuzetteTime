@@ -1,0 +1,56 @@
+# Analyse des éditions du 2 au 9 décembre 2026
+
+Source : `edition.json` et `rapport.json` des 8 éditions du compartiment `gs://…-suzette` (lecture seule).
+Objet : préparer les améliorations demandées (thèmes, poids, radio en deux temps, abonnement Gemini, résumés croisés).
+
+## Constats chiffrés
+
+| Constat | Preuve |
+|---|---|
+| Le thème vient du **flux**, jamais du contenu (`collect.py`, `theme=feed.theme`). | Le Bien Public (`bienpublic.com/rss`) est le fil national du groupe : « Allemagne. L'extrême droite… » (9/12), « Nidal Hasan fusillé » aux États-Unis (6/12), « Fabien Roussel dans le Pas-de-Calais » (7/12), tous classés `region_bfc`. Israël classé `france` (franceinfo, 7/12), EPR2 classé `informatique` (Next, 9/12), Air France-KLM classé `hotellerie_luxe` (Skift, 4/12). |
+| `region_bfc` est sur-représenté par des faux positifs. | 7 articles `region_bfc` sur 52, dont 3 hors région. |
+| Les thèmes « fond » sont écrasés par l'actualité. | Sur 52 articles : `france` 10, `international_geo` 6, `voyage` 6 (poids 1,0) ; couture, danse, musique, architecture : 0. L'importance G (titres similaires) favorise les sujets repris par les 16 flux « France » ; un article de couture a toujours G = 0,2. |
+| Le poids du thème pèse peu. | `interest` = 0,25 × poids : un thème à 1,0 et un à 0,5 ne diffèrent que de 0,125, moins que l'écart d'importance entre un sujet repris partout et un sujet de niche (0,16). |
+| Redondance trop faible. | 9/12 : deux articles AfD (Bien Public + Deutsche Welle) et deux EPR2 (Reporterre + Next) gardés. Poids redondance 0,1. |
+| Gemini tourne surtout sur le modèle de secours. | `flash-lite` pour les deux appels 6 jours sur 7 ; le 2/12, 402 RESOURCE_EXHAUSTED (script modèle). |
+| La radio est courte et incomplète. | 281 à 745 mots, 1,9 à 5 min. Le 9/12, 10 articles retenus mais la rubrique nouvelles n'en lit que 5 (232 mots). Sortie de Gemini : 730 à 1 065 jetons seulement. |
+| Consignes non suivies. | « mil neuf cent quarante-cinq » alors que les années restent en chiffres ; consignes-radio.md contient un paragraphe dupliqué et une ligne cassée (« Pas d'émojis… (%, €, °) ## Mots étrangers »). |
+| Pas de mémoire du contenu passé. | `historique.json` ne garde que titre, thème, URL sur 30 jours : impossible de dire « suite de l'affaire évoquée mardi ». |
+
+## Historique disponible
+
+8 éditions (2 au 9 décembre). Un mois complet sera disponible vers le 2 janvier ; le compartiment garde 120 jours.
+Les rapports ne gardent que les 10 premiers rejetés : pour analyser les choix, il faudrait garder les 25 candidats.
+
+## Pistes (à arbitrer)
+
+1. Classement par le contenu : filtre géographique BFC (communes, départements 21-25-39-58-70-71-89-90), thèmes
+   multiples par similarité avec une description de chaque thème, étiquettes et thème vérifiés par l'appel de tri.
+2. Remplacer les flux généralistes classés « région » par les éditions locales.
+3. Poids : interest à la hausse, importance G relative au thème (comparée aux autres articles du même thème).
+4. Historique enrichi : résumé, étiquettes, entités, vecteur ; liens « suite de » entre éditions.
+5. Radio en deux temps : flash du réveil, journal de 10 h.
+6. Gemini : un appel par rubrique plutôt qu'un seul ; nom de modèle figé plutôt que `-latest` ; contrôle du nombre
+   d'articles lus et nouvel essai si un article manque.
+
+## Décisions du 9 décembre (réponses aux questions)
+
+- Thème : le **contenu** prime sur le titre et la source. Un article national qui parle de la BFC est classé BFC ;
+  un article du Bien Public sur l'Allemagne est **reclassé** (international), pas écarté.
+- Plusieurs étiquettes par article ; elles servent au tri et aux liens, pas à l'affichage.
+- Équilibre sur la semaine en pourcentages (proposition de départ : 15 % politique, 30 % sciences et innovation,
+  30 % art et culture, 20 % international, 10 % autres) ; préférences : économie, culture, écologie, voyage, puis politique.
+- Boutons 👍 / 👎 par article pour ajuster les poids.
+- **Réveil** (heure et musique réglables) : météo, agenda, tâches, horoscope plus précis ; pas de nouvelles.
+- **Journal de 10 h** : notification lettre, version papier et audio d'environ 10 min, 3 sujets détaillés en dossiers
+  (qui, quoi, où, quand, pourquoi, conséquences, auteur et expertise), résumés de plusieurs paragraphes à l'écrit.
+- Liens avec le passé sur un mois ; au-delà, archivage.
+- Garder les 25 candidats dans chaque rapport pour l'analyse d'un mois.
+- Ton : diction de la radio des années 30, vocabulaire très soutenu, savant, avec liens et connecteurs logiques.
+  Exemples de l'utilisatrice : `inspiration/reveil.txt`, `inspiration/radionews.txt`.
+
+## Constat complémentaire : horoscope répétitif
+
+`compute_facts` garde les 6 transits les plus serrés (orbe 3°) : ce sont surtout les planètes lentes, qui ne changent
+presque pas d'un jour à l'autre ; la Lune, seule à bouger vraiment chaque jour, en sort souvent. Ni phase lunaire,
+ni maisons, ni domaine de vie (travail, argent, relations), ni mémoire des horoscopes précédents.
