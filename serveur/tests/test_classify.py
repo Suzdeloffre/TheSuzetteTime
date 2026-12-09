@@ -85,10 +85,14 @@ def test_A87_llm_labels_ignore_unknown_theme(settings):
     b = make_article("Autre titre", "voyage")
     answer = {"notes": {a.id: 0.5}, "themes": {a.id: "inconnu", b.id: "international_geo"},
               "etiquettes": {a.id: ["Présidentielle 2027", "PCF"], b.id: "Japon"}}
-    changed = apply_llm_labels([a, b], answer, ["france", "voyage", "international_geo"])
+    b.themes = ["voyage", "hotellerie_luxe", "international_geo"]
+    changed = apply_llm_labels([a, b], answer, ["france", "voyage", "international_geo", "hotellerie_luxe"])
     assert changed == 2
     assert a.theme == "france" and a.tags[0] == "présidentielle 2027"
-    assert b.theme == "international_geo" and b.themes[0] == "international_geo" and b.tags == ["japon"]
+    # A thematic feed (voyage) never leaves for a geographic theme, even on the AI's word (A-102, A-145)
+    assert b.theme == "voyage" and b.tags == ["japon"]
+    apply_llm_labels([b], {"themes": {b.id: "hotellerie_luxe"}}, ["voyage", "hotellerie_luxe"])
+    assert b.theme == "hotellerie_luxe" and b.themes[0] == "hotellerie_luxe"  # a plausible subject theme applies
     assert apply_llm_labels([a], {"notes": {}}, ["france"]) == 0 and apply_llm_labels([a], "n'importe quoi", []) == 0
 
 
@@ -167,3 +171,27 @@ def test_A103_tags_drop_leading_words_and_english_title_fragments(settings, embe
     assert not any("sheds corporate" in t for t in d.tags) and "ben smith" in d.tags
     assert "jensen huang" in e.tags and "elon musk" in e.tags
     assert not any(t.startswith(("follow", "l'investisseur", "investisseur")) for t in e.tags)
+
+
+def test_A145_ai_theme_outside_the_plausible_ones_is_ignored():
+    """Non-regression, 9 December 2026: Flash-Lite answered "moto" for a Houthi attack (Deutsche Welle) and "f1"
+    for grounded Airbus planes (La Tribune); the content classification was right and must stay."""
+    from datetime import datetime, timezone
+    from suzette.classify import apply_llm_labels
+    from suzette.models import Article
+    now = datetime(2026, 12, 9, tzinfo=timezone.utc)
+    houthis = Article("Houthis hit Saudi Arabia's iconic Kingdom Tower", "", "Deutsche Welle", "international_geo",
+                      "https://ex/houthis", "en", now)
+    airbus = Article("Airbus : 500 A320neo immobilisés au sol", "", "La Tribune", "economie_finance",
+                     "https://ex/airbus", "fr", now)
+    airbus.themes = ["economie_finance", "innovation"]
+    franceinfo = Article("En Israël, Gadi Eisenkot peut former un gouvernement", "", "franceinfo", "france",
+                         "https://ex/israel", "fr", now)
+    allowed = ["moto", "f1", "economie_finance", "innovation", "international_geo", "france"]
+    answer = {"themes": {houthis.id: "moto", airbus.id: "f1", franceinfo.id: "international_geo"}}
+    apply_llm_labels([houthis, airbus, franceinfo], answer, allowed)
+    assert houthis.theme == "international_geo" and airbus.theme == "economie_finance"
+    assert franceinfo.theme == "international_geo"  # a general feed may still move between geographic themes
+    answer = {"themes": {airbus.id: "innovation"}}  # a secondary theme found by the content is plausible
+    apply_llm_labels([airbus], answer, allowed)
+    assert airbus.theme == "innovation"

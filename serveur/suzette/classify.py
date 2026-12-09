@@ -25,6 +25,7 @@ from .models import Article
 BFC = "region_bfc"
 INTERNATIONAL = "international_geo"
 FRANCE = "france"
+GEOGRAPHIC_THEMES = {BFC, FRANCE, INTERNATIONAL}  # say where, not what (general feeds)
 
 # Defaults of the ``classification`` block of reglages.yaml (every key is optional there).
 DEFAULTS: dict[str, Any] = {
@@ -263,8 +264,11 @@ def _clean_label(label: Any) -> str:
 def apply_llm_labels(articles: list[Article], answer: dict, allowed_themes: list[str]) -> int:
     """Apply the AI's last word on the shortlist: ``answer["themes"][id]`` and ``answer["etiquettes"][id]``.
 
-    An unknown theme is ignored. The first label is the followed subject (put first in ``tags``).
-    Returns the number of articles changed.
+    An unknown theme is ignored, and so is a theme the content does not make plausible: the AI may only pick
+    among the article's own themes (main, secondary, feed's), plus, for a general feed, the three geographic ones.
+    (Real case, 9 December 2026: Flash-Lite answered "moto" for a Houthi attack and "f1" for grounded Airbus planes;
+    the weekly balance then favoured those late families.) The first label is the followed subject (put first in
+    ``tags``). Returns the number of articles changed.
     """
     if not isinstance(answer, dict):
         return 0
@@ -275,7 +279,12 @@ def apply_llm_labels(articles: list[Article], answer: dict, allowed_themes: list
     for a in articles:
         touched = False
         theme = themes.get(a.id)
-        if isinstance(theme, str) and theme in allowed and theme != a.theme:
+        plausible = {a.theme, a.feed_theme, *a.themes}
+        if a.feed_theme in GEOGRAPHIC_THEMES:
+            plausible |= GEOGRAPHIC_THEMES
+        else:  # a thematic feed never leaves for a geographic theme (A-102), even on the AI's word
+            plausible = {t for t in plausible if t not in GEOGRAPHIC_THEMES or t == a.theme}
+        if isinstance(theme, str) and theme in allowed and theme in plausible and theme != a.theme:
             a.themes = [theme] + [t for t in a.themes if t not in (theme, a.theme)] + [a.theme]
             a.theme = theme
             touched = True

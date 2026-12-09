@@ -105,3 +105,11 @@ ni maisons, ni domaine de vie (travail, argent, relations), ni mémoire des horo
   modèles, `sortie/`, `naissance.yaml`) dans le compartiment Cloud Build du projet. Ajout de `serveur/.gcloudignore`
   (45 fichiers envoyés désormais). Les anciennes archives restent dans `gs://…_cloudbuild/source/`.
 - À éviter : les worktrees partent de `main` (f2d4837) et non de la branche courante ; chaque agent a dû se recaler.
+
+## Première génération réelle V2 (9 décembre, 17 h)
+
+Édition version 2 complète : 7 appels Gemini (5 sur Flash-Lite, Flash étant surchargé), 1 122 mots, 7 min 30 de
+journal en 6 rubriques, réveil en 2 rubriques audio. Deux défauts de sélection, corrigés (A-145, A-146) :
+- le tri Flash-Lite a réécrit le thème de 25 candidats sans rapport avec le contenu (Houthis → `moto`, Airbus → `f1`) ;
+  l'équilibre de la semaine a ensuite favorisé ces familles en retard : l'attaque des Houthis est devenue dossier n° 2 ;
+- « Bonjour chez vous ! » (programme télé du flux Public Sénat), noté 0,1 par l'IA, a été retenu.

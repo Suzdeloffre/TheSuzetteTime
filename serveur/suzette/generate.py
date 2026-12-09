@@ -76,6 +76,21 @@ class Deps:
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
 
 
+MIN_AI_IMPORTANCE = 0.2  # below this AI note, the article is not news (ex. a TV programme listing in a feed)
+
+
+def split_worthless(candidates: list[Article]) -> tuple[list[Article], list[tuple[Article, str]]]:
+    """Candidates the AI judged worthless never reach the selection, whatever the weekly balance wants.
+    (Real case, 9 December 2026: « Bonjour chez vous ! — BONJOUR CHEZ VOUS 26/12/17 », note 0.1, was kept.)"""
+    keep, out = [], []
+    for a in candidates:
+        if a.llm_importance is not None and a.llm_importance < MIN_AI_IMPORTANCE:
+            out.append((a, f"jugé sans intérêt par l'IA (note {a.llm_importance:.1f})"))
+        else:
+            keep.append(a)
+    return keep, out
+
+
 def shortlist(articles: list[Article], settings: Settings) -> list[Article]:
     """First automatic triage, never more than ``shortlist_size``: the best article of each theme first
     (as many themes as fit), then the best of the rest."""
@@ -462,7 +477,9 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
                                                            timer, alerts, funnel)
         with timer.step("selection"):
             funnel["follow_ups"] = mem.link_follow_ups(candidates, history, day, settings, embedder)
-            selected, rejected = select(candidates, settings, embedder, history, day, feedback)
+            pool, worthless = split_worthless(candidates)
+            selected, rejected = select(pool, settings, embedder, history, day, feedback)
+            rejected += worthless
             mem.save_reserve(out_root / RESERVE_FILE, [a for a, _ in rejected], day, settings)
         for rank, a in enumerate(selected, 1):  # the three best according to the balance are the dossiers
             a.dossier = rank if rank <= scr.DOSSIERS else 0
@@ -567,6 +584,7 @@ def update(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_w
     candidates, history, embedder, _ = _prepare(day, settings, deps, feeds, theme_weights, out_root, llm, timer,
                                                 alerts, funnel, frozenset(a.url for a in current),
                                                 use_reserve=False)
+    candidates, _ = split_worthless(candidates)  # the AI note also guards the 9:30 replacement
     funnel["update_candidates"] = len(candidates)
     if not candidates:
         return None

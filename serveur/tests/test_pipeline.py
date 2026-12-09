@@ -234,3 +234,20 @@ def test_A105_old_archive_is_extended_never_replaced_after_a_long_pause(feeds_an
     run_stored(date(2026, 12, 3), store, Settings(), _deps(fetch, FakeLLM()), feeds, tw)
     titles = {e["title"] for e in json.loads(store.read("archives/historique-2026-09.json"))["entries"]}
     assert titles == {"Ancien", "Septembre"}
+
+
+def test_A146_article_the_ai_judged_worthless_is_never_selected():
+    """Non-regression, 9 December 2026: « Bonjour chez vous ! — BONJOUR CHEZ VOUS 26/12/17 » (a TV programme in
+    the Public Sénat feed) was kept with an AI note of 0.1, pushed by the weekly balance."""
+    from datetime import datetime, timezone
+    from suzette.generate import split_worthless
+    from suzette.models import Article
+    now = datetime(2026, 12, 9, tzinfo=timezone.utc)
+    junk = Article("Bonjour chez vous ! — BONJOUR CHEZ VOUS 26/12/17 Je P1", "", "Public Sénat", "luxe",
+                   "https://ex/junk", "fr", now)
+    junk.llm_importance = 0.1
+    news = Article("Budget de l'État : le Sénat vote sa copie", "", "Public Sénat", "france", "https://ex/n", "fr", now)
+    news.llm_importance = 0.7
+    unknown = Article("Sans note", "", "S", "art", "https://ex/u", "fr", now)  # no AI: kept
+    keep, out = split_worthless([junk, news, unknown])
+    assert keep == [news, unknown] and [a for a, _ in out] == [junk] and "sans intérêt" in out[0][1]
