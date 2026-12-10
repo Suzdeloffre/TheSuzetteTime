@@ -195,3 +195,60 @@ def test_A145_ai_theme_outside_the_plausible_ones_is_ignored():
     answer = {"themes": {airbus.id: "innovation"}}  # a secondary theme found by the content is plausible
     apply_llm_labels([airbus], answer, allowed)
     assert airbus.theme == "innovation"
+
+
+class MeasuredEmbedder:
+    """Gives each article the similarities measured with the real model (MiniLM) on 10 December 2026:
+    one axis per theme (its first description), the article is the sum of its similarities on those axes."""
+
+    def __init__(self, sims_by_title: dict[str, dict[str, float]]):
+        self.sims_by_title = sims_by_title
+        self.axes: dict[str, int] = {}
+
+    def embed(self, texts):
+        import numpy as np
+        from suzette.classify import _load_descriptions
+        descriptions = _load_descriptions(str(CONFIG_DIR / "themes.yaml"))
+        first = {d[0]: t for t, d in descriptions.items()}
+        self.axes = {t: i for i, t in enumerate(descriptions)}
+        m = np.zeros((len(texts), len(self.axes)), dtype=np.float32)
+        for i, text in enumerate(texts):
+            if text in first:
+                m[i, self.axes[first[text]]] = 1.0
+            for title, sims in self.sims_by_title.items():
+                if text.startswith(title):
+                    for t, s in sims.items():
+                        m[i, self.axes[t]] = s
+        return m
+
+
+def test_A148_narrow_themes_need_a_keyword_and_economy_keywords_count(settings):
+    """Non-regression, 10 December 2026: the similarity model put a Houthi attack in "moto", Nvidia's CEO pay in
+    "f1", and Boeing's deliveries stayed in "voyage" (feed Air Journal) instead of the economy."""
+    houthis = make_article("Houthis hit Saudi Arabia's iconic Kingdom Tower, 13 injuries reported",
+                           "international_geo", "Deutsche Welle", lang="en",
+                           excerpt="The Kingdom Tower has become the latest target in a series of Houthi attacks.")
+    nvidia = make_article("Jensen Huang to be paid $1 a year, Nvidia says in delayed filing", "international_geo",
+                          "The Guardian International", lang="en",
+                          excerpt="Quarterly report reveals new pay structure for CEO and retention bonuses.")
+    boeing = make_article("Boeing cale en novembre avec 45 avions livrés, Airbus loin devant", "voyage", "Air Journal",
+                          excerpt="Le constructeur américain rend inaccessible l'objectif de 500 livraisons de 737.")
+    grille = make_article("La grille de départ du Grand Prix d'Abu Dhabi F1 2026", "international_geo", "Source")
+    measured = {
+        houthis.title: {"moto": 0.268, "hotellerie_luxe": 0.141, "international_geo": 0.138},
+        nvidia.title: {"f1": 0.155, "economie_finance": 0.129, "international_geo": -0.014},
+        boeing.title: {"f1": 0.28, "voyage": 0.105, "economie_finance": 0.088},
+        grille.title: {"f1": 0.45, "moto": 0.40, "international_geo": 0.1},
+    }
+    run([houthis, nvidia, boeing, grille], settings, MeasuredEmbedder(measured))
+    assert houthis.theme == "international_geo" and "moto" not in houthis.themes
+    assert nvidia.theme == "economie_finance" and "f1" not in nvidia.themes
+    assert boeing.theme == "economie_finance"
+    assert grille.theme == "f1" and "moto" not in grille.themes  # F1 keywords present, no motorcycle word
+
+
+def test_A148_feed_theme_is_kept_without_keyword(settings):
+    """A motorcycle magazine needs no keyword to stay in "moto"."""
+    a = make_article("Essai : la nouvelle routière italienne", "moto", "Moto Journal")
+    run([a], settings, MeasuredEmbedder({a.title: {"moto": 0.2, "mecanique": 0.25}}))
+    assert a.theme == "moto"

@@ -44,6 +44,10 @@ DEFAULTS: dict[str, Any] = {
     # With a BFC place in the text, these feed themes become region_bfc; the others keep their theme and get it as secondary.
     "bfc_override_feeds": [BFC, FRANCE, INTERNATIONAL, "environnement", "economie_finance",
                            "economie_alternative", "sciences_nature", "verification_faits"],
+    # Keywords of themes.yaml (mots_cles): each distinct keyword found adds this bonus to the theme's similarity,
+    # up to keyword_max_hits keywords. A theme marked "obligatoire" is never chosen by the content without one.
+    "keyword_bonus": 0.12,
+    "keyword_max_hits": 2,
     "places_file": "lieux_bfc.yaml",
     "themes_file": "themes.yaml",
 }
@@ -139,7 +143,42 @@ def _load_descriptions(path: str) -> dict[str, list[str]]:
         data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     except OSError:
         return {}
-    return {t: [str(v) for v in d.values() if v] for t, d in data.items() if isinstance(d, dict)}
+    return {t: [str(v) for k, v in d.items() if v and k not in KEYWORD_KEYS] for t, d in data.items() if isinstance(d, dict)}
+
+
+KEYWORD_KEYS = {"mots_cles", "obligatoire"}
+
+
+@lru_cache(maxsize=4)
+def _load_keywords(path: str) -> dict[str, tuple[re.Pattern, bool]]:
+    """themes.yaml: theme -> (pattern of its keywords, keyword required). Themes without keywords are absent.
+    (Real case, 10 December 2026: the similarity model put a Houthi attack in "moto" and Nvidia's CEO pay in "f1".)"""
+    try:
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    except OSError:
+        return {}
+    out = {}
+    for t, d in data.items():
+        if isinstance(d, dict) and (pattern := _pattern([str(w) for w in d.get("mots_cles") or []])):
+            out[t] = (pattern, bool(d.get("obligatoire")))
+    return out
+
+
+def keyword_adjusted(sims: dict[str, float], text: str, keywords: dict[str, tuple[re.Pattern, bool]],
+                     bonus: float, max_hits: int, keep: str = "") -> dict[str, float]:
+    """Similarities corrected by the keywords found in ``text`` (normalised). A required theme without any of its
+    keywords is removed: it can then be neither the main theme nor a secondary one. The feed's own theme (``keep``)
+    is never removed: a motorcycle magazine needs no keyword to stay in "moto"."""
+    out = dict(sims)
+    for t, (pattern, required) in keywords.items():
+        if t not in out:
+            continue
+        hits = len({m.group(0) for m in pattern.finditer(text)})
+        if required and not hits and t != keep:
+            del out[t]
+        else:
+            out[t] += bonus * min(hits, max_hits)
+    return out
 
 
 def _is_title_case(title: str) -> bool:
@@ -194,6 +233,7 @@ def classify_articles(articles: list[Article], settings: Settings, embedder: Emb
     o = _opts(settings)
     places = _load_places(str(_path(o["places_file"])))
     descriptions = _load_descriptions(str(_path(o["themes_file"])))
+    keywords = _load_keywords(str(_path(o["themes_file"])))
     known = set(theme_weights) | set(descriptions) | {a.feed_theme or a.theme for a in articles}
     descriptions = {t: d for t, d in descriptions.items() if t in known and d}
     stats = {"reclassified_to_bfc": 0, "reclassified_out_of_bfc": 0, "reclassified_other": 0,
@@ -215,6 +255,8 @@ def classify_articles(articles: list[Article], settings: Settings, embedder: Emb
             vec = a.vector if a.vector is not None else fresh_of[i]
             raw = theme_vecs @ np.asarray(vec)
             sims = {n: float(raw[s:e].max()) for n, (s, e) in zip(names, spans)}
+            sims = keyword_adjusted(sims, text, keywords, o["keyword_bonus"], o["keyword_max_hits"],
+                                    keep=feed)
 
         main = feed
         if bfc_found and feed in o["bfc_override_feeds"]:

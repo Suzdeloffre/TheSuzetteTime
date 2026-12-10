@@ -15,23 +15,32 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from suzette.classify import classify_articles  # noqa: E402
-from suzette.config import load_settings  # noqa: E402
+from suzette.config import CONFIG_DIR, load_settings  # noqa: E402
 from suzette.embed import FastEmbedder  # noqa: E402
 from suzette.models import Article  # noqa: E402
 
 
+def feed_themes() -> dict[str, str]:
+    """Source name -> theme of its feed (sources.yaml): editions only keep the final theme."""
+    data = yaml.safe_load((CONFIG_DIR / "sources.yaml").read_text(encoding="utf-8")) or {}
+    return {f["name"]: t for t, block in (data.get("themes") or {}).items() for f in block.get("feeds") or []}
+
+
 def load_articles(path: Path) -> list[Article]:
     data = json.loads(path.read_text(encoding="utf-8"))
+    feeds = feed_themes()
     out = []
     for r in data.get("articles", []):
         try:
             when = datetime.fromisoformat(r["published_at"])
         except (KeyError, ValueError):
             when = datetime.now(timezone.utc)
-        theme = r.get("feed_theme") or r.get("theme", "")
+        theme = r.get("feed_theme") or feeds.get(r.get("source", "")) or r.get("theme", "")
         out.append(Article(title=r.get("title", ""), excerpt=r.get("excerpt", ""), source=r.get("source", ""),
                            theme=theme, url=r.get("url", ""), lang=r.get("lang", "fr"), published_at=when,
                            feed_theme=theme))

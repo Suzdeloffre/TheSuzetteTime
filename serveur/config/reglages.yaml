@@ -53,6 +53,8 @@ classification:
   max_secondary: 2
   max_tags: 12
   thematic_margin: 0.15     # un flux thématique ne change de sujet qu'avec cette marge
+  keyword_bonus: 0.12       # bonus par mot-clé du thème trouvé (mots_cles de themes.yaml)
+  keyword_max_hits: 2       # au plus ce nombre de mots-clés comptés
 
 # --- V2, lot B : équilibre sur 7 jours et retours 👍/👎 (suzette/balance.py) ---
 # Parts en pourcentage (somme 100), familles de thèmes, effet des votes.
