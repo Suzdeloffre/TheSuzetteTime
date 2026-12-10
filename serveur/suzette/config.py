@@ -59,6 +59,12 @@ class Settings:
         "place": "Besançon", "latitude": 47.2378, "longitude": 6.0241, "timezone": "Europe/Paris"})
     gemini_model: str = "gemini-flash-latest"
     gemini_fallback_model: str = "gemini-flash-lite-latest"
+    # AI provider: gemini (GEMINI_API_KEY) or nemotron (NVIDIA_API_KEY, build.nvidia.com); same budget and tiers
+    llm_provider: str = "gemini"
+    # V3: backup of an overloaded Gemini, in place of Flash-Lite: nemotron (when NVIDIA_API_KEY is set) or none
+    llm_backup: str = "nemotron"
+    nemotron_model: str = "nvidia/nemotron-3-ultra-550b-a55b"
+    nemotron_fallback_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
     # Gemini free tier (V2, F31/F32): at most 10 calls a day, 6 of them on the main (Flash) model. The night
     # edition may use all of it but the update budget; the 9:30 update has its own, smaller limits.
     max_llm_calls: int = 10

@@ -47,6 +47,7 @@ creer_secret() {  # $1 = nom, $2 = question posée
 }
 creer_secret SUZETTE_API_TOKEN "Jeton personnel de l'application (une longue phrase au hasard)"
 creer_secret GEMINI_API_KEY "Clé Gemini (Google AI Studio)"
+creer_secret NVIDIA_API_KEY "Clé NVIDIA (build.nvidia.com), secours de Gemini"
 
 echo "== 4. Construction de l'image (piper et fastembed sont téléchargés ici)"
 gcloud artifacts repositories describe suzette --location="$REGION" >/dev/null 2>&1 \
@@ -67,7 +68,7 @@ gcloud run jobs deploy suzette-generation --image "$IMAGE" --region "$REGION" \
   --command=python --args=-m,suzette.generate,--date,today \
   --memory=4Gi --cpu=1 --task-timeout=20m --max-retries=1 \
   --set-env-vars="SUZETTE_STOCKAGE=gs://${COMPARTIMENT}" \
-  --set-secrets="GEMINI_API_KEY=GEMINI_API_KEY:latest"
+  --set-secrets="GEMINI_API_KEY=GEMINI_API_KEY:latest,NVIDIA_API_KEY=NVIDIA_API_KEY:latest"
 
 echo "== 7. Cloud Scheduler : chaque nuit à 4 h 00, heure de Paris"
 gcloud run jobs add-iam-policy-binding suzette-generation --region "$REGION" \

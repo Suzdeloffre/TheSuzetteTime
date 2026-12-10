@@ -30,7 +30,7 @@ from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources, wit
 from .embed import CachedEmbedder, Embedder, default_embedder
 from .filter import drop_already_broadcast, filter_sources, merge_duplicates
 from .history import load_history, record_edition
-from .llm import LLM, GeminiLLM, LLMError, NoLLM
+from .llm import LLM, GeminiLLM, LLMError, NemotronLLM, NoLLM
 from .models import Article
 from .report import build_report, write_report
 from .scoring import apply_llm_importance, score_articles
@@ -215,12 +215,17 @@ def _set_long(a: Article, long_version: dict | None, cross_texts: dict[str, list
 
 
 def _ask(llm, alerts: list[str], prompt: str, step: str, thinking: str | None, tier: str, label: str) -> dict | None:
-    """One Gemini call; any failure is a non-blocking alert and returns None."""
+    """One AI call; any failure is a non-blocking alert and returns None. Backup events become alerts too."""
     try:
         return llm.ask_json(prompt, step=step, thinking=thinking, tier=tier)
     except (LLMError, ValueError, AttributeError) as exc:
         alerts.append(f"{label} : {exc}")
         return None
+    finally:
+        notes = getattr(llm, "notes", None)
+        if isinstance(notes, list):
+            alerts.extend(notes)
+            notes.clear()
 
 
 def _build_content(day: date, selected: list[Article], settings: Settings, deps: Deps, llm, alerts: list[str],
@@ -450,7 +455,7 @@ def _finish_report(folder: Path, day: date, settings: Settings, funnel: dict, se
                      f"- Textes croisés (articles gratuits du même sujet) : {script_stats.get('cross_texts', 0)} "
                      f"texte(s), {script_stats.get('cross_chars', 0)} caractères\n"
                      f"- Contexte encyclopédique : {script_stats.get('context_items', 0)} résumé(s)\n")
-    lines.append(f"\n## Appels Gemini\n\n- Total : {calls['total']} (dont {calls['flash']} sur Flash)\n"
+    lines.append(f"\n## Appels IA\n\n- Total : {calls['total']} (dont {calls['flash']} sur Gemini Flash)\n"
                  + "".join(f"- {step} : " + ", ".join(f"{m} ×{n}" for m, n in models.items()) + "\n"
                           for step, models in calls["par_etape"].items()))
     with md.open("a", encoding="utf-8") as f:
@@ -727,6 +732,21 @@ def _stored_edition_usable(storage: Storage, day: date) -> bool:
     return bool(edition) and not edition.get("fallback") and bool(edition.get("articles"))
 
 
+def make_llm(settings: Settings, max_calls: int, max_flash_calls: int) -> LLM:
+    """The configured AI (``llm_provider``), or NoLLM when its key is missing (template fallback)."""
+    if os.environ.get("SUZETTE_IA", settings.llm_provider) == "nemotron":
+        return NemotronLLM(settings.nemotron_model, max_calls, fallback_model=settings.nemotron_fallback_model,
+                           max_flash_calls=max_flash_calls) if os.environ.get("NVIDIA_API_KEY") else NoLLM()
+    backup = NemotronLLM(settings.nemotron_model, max_calls, fallback_model=settings.nemotron_fallback_model) \
+        if settings.llm_backup == "nemotron" and os.environ.get("NVIDIA_API_KEY") else None
+    if not os.environ.get("GEMINI_API_KEY"):
+        # No Gemini key: the backup alone (same budget), otherwise the template script.
+        return NemotronLLM(settings.nemotron_model, max_calls, fallback_model=settings.nemotron_fallback_model,
+                           max_flash_calls=max_flash_calls) if backup else NoLLM()
+    return GeminiLLM(settings.gemini_model, max_calls, fallback_model=settings.gemini_fallback_model,
+                     max_flash_calls=max_flash_calls, backup=backup)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Génère l'édition quotidienne The Suzette Time")
     parser.add_argument("--date", required=True, help="AAAA-MM-JJ ou « today » (date de Paris)")
@@ -744,8 +764,7 @@ def main(argv: list[str] | None = None) -> int:
     updating = args.mise_a_jour and _stored_edition_usable(storage, day)
     calls = (settings.update_max_llm_calls, settings.update_max_flash_calls) if updating \
         else (settings.max_llm_calls, settings.max_flash_calls)
-    llm = GeminiLLM(settings.gemini_model, calls[0], fallback_model=settings.gemini_fallback_model,
-                    max_flash_calls=calls[1]) if os.environ.get("GEMINI_API_KEY") else NoLLM()
+    llm = make_llm(settings, *calls)
     t0 = clock.monotonic()
     edition = run_stored(day, storage, settings, Deps(llm=llm), feeds, theme_weights, update_only=updating)
     if edition is None:

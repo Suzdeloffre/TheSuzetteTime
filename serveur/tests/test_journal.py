@@ -43,7 +43,7 @@ def test_A115_night_plan_is_ten_calls_at_most_and_six_on_flash(feeds_and_fetch, 
     assert s.update_max_llm_calls + 7 <= s.max_llm_calls  # night and update fit in the same day
     report = json.loads((tmp_path / "2026-12-03" / "rapport.json").read_text(encoding="utf-8"))
     assert report["ai_calls"] == {"total": 7, "flash": 4, "par_modele": {}, "par_etape": {}}  # fake: no usage recorded
-    assert "## Appels Gemini" in (tmp_path / "2026-12-03" / "rapport.md").read_text(encoding="utf-8")
+    assert "## Appels IA" in (tmp_path / "2026-12-03" / "rapport.md").read_text(encoding="utf-8")
 
 
 def test_A115_failing_ai_never_exceeds_the_budget_and_edition_is_still_complete(feeds_and_fetch, tmp_path):
