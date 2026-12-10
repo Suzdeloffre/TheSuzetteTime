@@ -1,4 +1,4 @@
-"""Gemini access (google-genai). The key stays in the environment.
+"""AI access: Gemini (google-genai) or Nemotron (NVIDIA API). The key stays in the environment.
 
 Free-tier budget (V2): ``max_calls`` successful calls in all, ``max_flash_calls`` of them on the main (Flash) model.
 Each call chooses its tier: ``"flash"`` (dossiers, radio script) or ``"lite"`` (triage, short summaries, wake-up).
@@ -57,6 +57,9 @@ def thinking_variants(effort: str | None, types) -> list:
 
 
 class GeminiLLM:
+    provider = "Gemini"
+    key_name = "GEMINI_API_KEY"
+
     def __init__(self, model: str, max_calls: int = 10, api_key: str | None = None,
                  fallback_model: str | None = None, max_flash_calls: int = 6):
         self.model = model  # main (Flash) model
@@ -127,7 +130,7 @@ class GeminiLLM:
     def ask_json(self, prompt: str, step: str = "", thinking: str | None = None, tier: str = "flash") -> dict:
         self._step, self._thinking = step, thinking
         if not self._key:
-            raise LLMError("Clé GEMINI_API_KEY absente : script modèle sans IA")
+            raise LLMError(f"Clé {self.key_name} absente : script modèle sans IA")
         if self.calls >= self.max_calls:
             raise LLMError("Limite d'appels IA atteinte pour aujourd'hui")
         # (model, wait factor, is it a Flash call). Overloaded models (503/429) are common at night: retry
@@ -152,12 +155,74 @@ class GeminiLLM:
                 transient = _is_transient(exc)
                 if transient and attempt < len(plan) and self.attempts < 4 * self.max_calls:
                     continue
-                raise LLMError(f"Appel Gemini en échec ({type(exc).__name__}: {str(exc)[:120]})") from exc
+                raise LLMError(f"Appel {self.provider} en échec ({type(exc).__name__}: {str(exc)[:120]})") from exc
         return parse_json_answer(text)
 
 
+# Reasoning effort -> Nemotron 3 chat template switches (NVIDIA hosted API, OpenAI-compatible)
+NEMOTRON_THINKING = {"off": {"enable_thinking": False}, "minimal": {"enable_thinking": False},
+                     "low": {"enable_thinking": True, "low_effort": True}, "medium": {"enable_thinking": True},
+                     "high": {"enable_thinking": True}}
+NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+_THINK_RE = re.compile(r"<think>.*?</think>", re.S)
+
+
+class NemotronLLM(GeminiLLM):
+    """NVIDIA Nemotron through build.nvidia.com (free trial, rate-limited, no daily quota published).
+
+    Same budget, tiers, retries and usage report as GeminiLLM: only the request itself changes.
+    The key comes from ``NVIDIA_API_KEY``.
+    """
+
+    def __init__(self, model: str, max_calls: int = 10, api_key: str | None = None,
+                 fallback_model: str | None = None, max_flash_calls: int = 6, url: str = NVIDIA_API_URL):
+        super().__init__(model, max_calls, api_key if api_key is not None else os.environ.get("NVIDIA_API_KEY", ""),
+                         fallback_model, max_flash_calls)
+        self.url = url
+        self.provider = "Nemotron"
+        self.key_name = "NVIDIA_API_KEY"
+        self.timeout_s = 300.0
+
+    def _post(self, payload: dict) -> dict:
+        import requests
+        resp = requests.post(self.url, json=payload, timeout=self.timeout_s,
+                             headers={"Authorization": f"Bearer {self._key}", "Accept": "application/json"})
+        if resp.status_code >= 400:
+            raise LLMError(f"HTTP {resp.status_code} {resp.text[:200]}")
+        return resp.json()
+
+    def _generate(self, prompt: str, model: str | None = None) -> str:
+        model = model or self.model
+        template = NEMOTRON_THINKING.get(self._thinking or "", {"enable_thinking": False})
+        if model == self.fallback_model and model != self.model:
+            # The light model spends its whole output on reasoning when allowed to: never on the light tier.
+            template = {"enable_thinking": False}
+        payload = {"model": model, "temperature": 0.7, "top_p": 0.95, "max_tokens": 16384,
+                   "messages": [{"role": "system", "content": "Réponds uniquement par un objet JSON valide."},
+                                {"role": "user", "content": prompt}],
+                   "chat_template_kwargs": template}
+        t0 = time.monotonic()
+        data = self._post(payload)
+        seconds = time.monotonic() - t0
+        message = (data.get("choices") or [{}])[0].get("message") or {}
+        text = _THINK_RE.sub("", message.get("content") or "").strip()
+        u = data.get("usage") or {}
+        reasoning = message.get("reasoning_content") or message.get("reasoning") or ""
+        details = u.get("completion_tokens_details") or {}
+        self.usage.append({
+            "step": self._step, "model": model, "thinking": self._thinking or "default",
+            "thinking_param": "chat_template_kwargs",
+            "prompt_tokens": int(u.get("prompt_tokens") or 0), "output_tokens": int(u.get("completion_tokens") or 0),
+            "thoughts_tokens": int(details.get("reasoning_tokens") or 0) or len(reasoning) // 4,
+            "total_tokens": int(u.get("total_tokens") or 0), "duration_s": round(seconds, 1)})
+        if not text:
+            raise LLMError("Réponse Nemotron vide")
+        return text
+
+
 def _is_transient(exc: Exception) -> bool:
-    return any(code in str(exc) for code in ("503", "429", "504", "UNAVAILABLE", "DEADLINE_EXCEEDED"))
+    return any(code in str(exc) for code in ("503", "429", "504", "502", "UNAVAILABLE", "DEADLINE_EXCEEDED",
+                                              "Timeout", "ConnectionError"))
 
 
 class NoLLM:
