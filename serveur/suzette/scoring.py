@@ -6,12 +6,13 @@ from datetime import date, datetime, timedelta
 
 import numpy as np
 
+from .balance import balance_config, balance_values, family_of
 from .config import Settings
 from .embed import Embedder
 from .history import HistoryEntry
 from .models import Article
 
-POSITIVE_TERMS = ("interest", "novelty", "importance", "freshness", "source", "rotation")
+POSITIVE_TERMS = ("interest", "novelty", "importance", "freshness", "source", "rotation", "balance")
 
 
 def clip01(x: float) -> float:
@@ -79,25 +80,59 @@ def novelty_values(articles: list[Article], history: list[HistoryEntry], day: da
             for s in history_similarity(articles, history, day, settings, embedder)]
 
 
-def coverage(a: Article, settings: Settings) -> float:
-    """G from the number of similar titles (all sources, all days of the window): 1 title 0.2 ... 5 or more 1.0.
-    Same curve for news and for deep themes."""
-    return clip01(0.2 + 0.8 * (min(max(a.similar_titles, 1), 5) - 1) / 4)
+def coverage(a: Article, settings: Settings, ref: float = 5.0) -> float:
+    """G from the number of similar titles (all sources, all days of the window): 1 title 0.2, ``ref`` or more 1.0.
+    ``ref`` is 5 by default; ``coverage_references`` gives a reference per theme (relative importance)."""
+    ref = max(ref, 2.0)
+    return clip01(0.2 + 0.8 * (max(a.similar_titles, 1) - 1) / (ref - 1))
+
+
+def _percentile(values: list[int], q: float) -> float:
+    ordered = sorted(values)
+    return float(ordered[min(len(ordered) - 1, max(0, math.ceil(q * len(ordered)) - 1))])
+
+
+def coverage_references(articles: list[Article], settings: Settings, min_group: int = 5) -> dict[int, float]:
+    """Reference number of similar titles for each article (key ``id(article)``): the 90th percentile of its theme
+    (of its family when the theme has fewer than ``min_group`` articles, of all articles otherwise), at least 2.
+    A sewing article quoted twice then weighs as much as a political article quoted ten times."""
+    cfg = balance_config(settings)
+    by_theme: dict[str, list[int]] = {}
+    by_family: dict[str, list[int]] = {}
+    for a in articles:
+        by_theme.setdefault(a.theme, []).append(a.similar_titles)
+        by_family.setdefault(family_of(a.theme, cfg), []).append(a.similar_titles)
+    everyone = [a.similar_titles for a in articles]
+    out: dict[int, float] = {}
+    for a in articles:
+        group = by_theme[a.theme]
+        if len(group) < min_group:
+            group = by_family[family_of(a.theme, cfg)]
+        if len(group) < min_group:
+            group = everyone
+        out[id(a)] = max(_percentile(group, 0.9), 2.0)
+    return out
 
 
 def score_articles(articles: list[Article], theme_weights: dict[str, float], history: list[HistoryEntry],
-                   settings: Settings, embedder: Embedder, now: datetime, day: date | None = None) -> None:
+                   settings: Settings, embedder: Embedder, now: datetime, day: date | None = None,
+                   feedback: list[dict] | None = None) -> None:
     """Fill ``components`` (without redundancy), ``score_raw`` and ``score`` on each article."""
     day = day or now.date()
     novelty = novelty_values(articles, history, day, settings, embedder)
-    for a, n in zip(articles, novelty):
+    refs = coverage_references(articles, settings)
+    balance = balance_values(articles, settings, history, day, feedback)
+    for a, n, bal in zip(articles, novelty, balance):
+        cov = coverage(a, settings, refs[id(a)])
+        a.coverage_value = cov  # kept for apply_llm_importance
         a.components = {
             "interest": interest(a, theme_weights, settings),
             "novelty": n,
-            "importance": coverage(a, settings),
+            "importance": cov,
             "freshness": freshness(a, settings, now),
             "source": source_reliability(a, settings),
             "rotation": rotation_bonus(a.theme, history, day, settings),
+            "balance": bal,
             "redundancy": 0.0,
         }
         rescore(a, settings)
@@ -109,17 +144,19 @@ def apply_llm_importance(articles: list[Article], notes: dict[str, float], setti
         if a.id not in notes:
             continue
         a.llm_importance = clip01(notes[a.id])
-        cov = coverage(a, settings)
+        cov = getattr(a, "coverage_value", None)
+        if cov is None:
+            cov = coverage(a, settings)
         a.components["importance"] = (cov + a.llm_importance) / 2
         rescore(a, settings)
 
 
 def total(components: dict[str, float], settings: Settings) -> float:
     w = settings.weights
-    return (sum(w[k] * components[k] for k in POSITIVE_TERMS) - w["redundancy"] * components["redundancy"])
+    return (sum(w.get(k, 0.0) * components.get(k, 0.0) for k in POSITIVE_TERMS) - w["redundancy"] * components["redundancy"])
 
 
 def rescore(a: Article, settings: Settings) -> None:
     a.score_raw = total(a.components, settings)
-    max_score = sum(settings.weights[k] for k in POSITIVE_TERMS)
+    max_score = sum(settings.weights.get(k, 0.0) for k in POSITIVE_TERMS)
     a.score = clip01(a.score_raw / max_score)

@@ -24,9 +24,9 @@ gcloud storage buckets describe "gs://${COMPARTIMENT}" >/dev/null 2>&1 \
   || gcloud storage buckets create "gs://${COMPARTIMENT}" --location="$REGION" --uniform-bucket-level-access
 gcloud storage buckets add-iam-policy-binding "gs://${COMPARTIMENT}" \
   --member="serviceAccount:${COMPTE_SERVICE}" --role=roles/storage.objectAdmin >/dev/null
-# Supprime les éditions de plus de 120 jours (le profil et l'historique sont à la racine : ils restent)
+# Cycle de vie : audio (.ogg) supprimé à 30 jours, reste des éditions gardé 365 jours (profil, historique, archives et réserve sont à la racine : ils restent)
 cat > /tmp/suzette-cycle.json <<JSON
-{"rule":[{"action":{"type":"Delete"},"condition":{"age":120,"matchesPrefix":["20"]}}]}
+{"rule":[{"action":{"type":"Delete"},"condition":{"age":30,"matchesPrefix":["20"],"matchesSuffix":[".ogg"]}},{"action":{"type":"Delete"},"condition":{"age":365,"matchesPrefix":["20"]}}]}
 JSON
 gcloud storage buckets update "gs://${COMPARTIMENT}" --lifecycle-file=/tmp/suzette-cycle.json
 rm -f /tmp/suzette-cycle.json
@@ -77,6 +77,17 @@ if gcloud scheduler jobs describe suzette-nuit --location="$REGION" >/dev/null 2
 gcloud scheduler jobs "$ACTION" http suzette-nuit --location="$REGION" \
   --schedule="0 4 * * *" --time-zone="Europe/Paris" \
   --uri="$URL_JOB" --http-method=POST \
+  --oauth-service-account-email="$COMPTE_SERVICE"
+
+echo "== 7 bis. Cloud Scheduler : mise à jour chaque jour à 9 h 30, heure de Paris (F31)"
+# Même job, autres arguments : nouvelle collecte, remplacement ou complément d'un article, journal audio refait.
+# Sans changement, rien n'est réécrit. Au plus 3 appels Gemini (2 sur Flash) en plus de la nuit : 10 par jour au total.
+CORPS_MAJ='{"overrides":{"containerOverrides":[{"args":["-m","suzette.generate","--date","today","--mise-a-jour"]}]}}'
+if gcloud scheduler jobs describe suzette-maj --location="$REGION" >/dev/null 2>&1; then ACTION=update; else ACTION=create; fi
+gcloud scheduler jobs "$ACTION" http suzette-maj --location="$REGION" \
+  --schedule="30 9 * * *" --time-zone="Europe/Paris" \
+  --uri="$URL_JOB" --http-method=POST \
+  --headers="Content-Type=application/json" --message-body="$CORPS_MAJ" \
   --oauth-service-account-email="$COMPTE_SERVICE"
 
 echo "== 8. Alerte budgétaire à 1 €"

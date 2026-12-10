@@ -5,6 +5,7 @@ import com.example.thesuzettetime.data.TodoTask
 import com.example.thesuzettetime.edition.DemoEdition
 import com.example.thesuzettetime.edition.Edition
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -18,6 +19,61 @@ object RadioPlaylist {
 
     val ORDER = listOf("intro", "meteo", "actualites", "agenda", "taches", "horoscope", "cloture")
 
+    /** Wake-up order (V2, F36): the local sections are interleaved with the two server ones. */
+    val WAKE_ORDER = listOf("reveil_salut", "reveil_meteo", "reveil_agenda", "reveil_taches", "reveil_horoscope", "reveil_cloture")
+
+    /**
+     * Rank used to insert a late section. V1 and V2 queues never mix, so one list is consistent with each of
+     * V1 (ORDER), the V2 journal (intro, dossier_1..3, en_bref, cloture) and the wake-up.
+     */
+    private val INSERT_ORDER = WAKE_ORDER + listOf(
+        "intro", "meteo", "actualites", "dossier_1", "dossier_2", "dossier_3", "en_bref",
+        "agenda", "taches", "horoscope", "cloture",
+    )
+
+    /**
+     * Playlist of [mode]. An edition without `wake` (V1) keeps the old broadcast for both modes (see [build]).
+     * V2: the wake-up gets greeting, weather, agenda, tasks with advice, horoscope, closing (no news);
+     * the journal gets only `radio.segments`, in the order of the edition, without agenda nor tasks.
+     */
+    fun forMode(
+        mode: RadioMode,
+        edition: Edition,
+        events: List<AgendaEvent>,
+        tasks: List<TodoTask>,
+        settings: com.example.thesuzettetime.settings.Settings = com.example.thesuzettetime.settings.Settings(),
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<RadioItem> {
+        val wake = edition.wake ?: return build(edition, events, tasks, zone)
+        return when (mode) {
+            RadioMode.JOURNAL -> edition.radio.segments.mapNotNull { remoteItem(it) }
+            RadioMode.WAKE -> {
+                val remote = wake.segments.associateBy { it.id }
+                WAKE_ORDER.mapNotNull { id ->
+                    when (id) {
+                        "reveil_salut" -> RadioItem(id, "Le réveil", null, WakeTexts.greeting(today))
+                        "reveil_agenda" -> RadioItem(id, "L'agenda", null, WakeTexts.agenda(events, zone))
+                        "reveil_taches" -> RadioItem(id, "Les tâches", null, WakeTexts.taskAdvice(tasks, today))
+                        "reveil_cloture" -> RadioItem(
+                            id, "Clôture", null,
+                            WakeTexts.closing(settings.letterEnabled, settings.letterHour, settings.letterMinute),
+                        )
+                        else -> remote[id]?.let { remoteItem(it) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun remoteItem(seg: com.example.thesuzettetime.edition.Segment): RadioItem? =
+        if (seg.audio.isNotBlank()) RadioItem(seg.id, seg.title, DemoEdition.audioUri(seg.audio), null)
+        else {
+            // Contract: empty audio means the server's synthesis failed; read the subtitles with the phone's voice.
+            val text = seg.subtitles.joinToString(" ") { it.text }.trim()
+            if (text.isEmpty()) null else RadioItem(seg.id, seg.title, null, text)
+        }
+
     fun build(
         edition: Edition,
         events: List<AgendaEvent>,
@@ -29,14 +85,7 @@ object RadioPlaylist {
             when (id) {
                 "agenda" -> RadioItem(id, "L'agenda", null, LocalSpeechText.agenda(events, zone))
                 "taches" -> RadioItem(id, "Les tâches", null, LocalSpeechText.tasks(tasks))
-                else -> remote[id]?.let { seg ->
-                    if (seg.audio.isNotBlank()) RadioItem(id, seg.title, DemoEdition.audioUri(seg.audio), null)
-                    else {
-                        // Contract: empty audio means the server's synthesis failed; read the subtitles with the phone's voice.
-                        val text = seg.subtitles.joinToString(" ") { it.text }.trim()
-                        if (text.isEmpty()) null else RadioItem(id, seg.title, null, text)
-                    }
-                }
+                else -> remote[id]?.let { remoteItem(it) }
             }
         }
     }
@@ -49,8 +98,8 @@ object RadioPlaylist {
      */
     fun insertPosition(queueIds: List<String>, currentIndex: Int, newId: String): Int {
         if (queueIds.isEmpty()) return 0
-        val rank = ORDER.indexOf(newId)
-        val natural = queueIds.indexOfLast { ORDER.indexOf(it) in 0 until rank } + 1
+        val rank = INSERT_ORDER.indexOf(newId)
+        val natural = queueIds.indexOfLast { INSERT_ORDER.indexOf(it) in 0 until rank } + 1
         return maxOf(natural, currentIndex + 1).coerceAtMost(queueIds.size)
     }
 }

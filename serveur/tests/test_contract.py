@@ -27,7 +27,7 @@ def test_edition_matches_schema(feeds_and_fetch, tmp_path):
     run(date(2026, 12, 3), Settings(), deps, feeds, tw, tmp_path, birth)
     edition = json.loads((tmp_path / "2026-12-03" / "edition.json").read_text(encoding="utf-8"))
     jsonschema.validate(edition, SCHEMA)
-    assert edition["schema_version"] == 1 and edition["date"] == "2026-12-03"
+    assert edition["schema_version"] == 2 and edition["revision"] == 1 and edition["date"] == "2026-12-03"
     # fallback edition is valid too
     deps.embedder = type("B", (), {"embed": lambda self, t: (_ for _ in ()).throw(RuntimeError("x"))})()
     run(date(2026, 12, 4), Settings(), deps, feeds, tw, tmp_path)

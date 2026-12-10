@@ -21,6 +21,10 @@ COMMA_PAUSE_S = 0.25
 SENTENCE_PAUSE_S = 0.45
 PARAGRAPH_PAUSE_S = 0.8
 PRONUNCIATION_PATH = CONFIG_DIR / "prononciation.yaml"
+FRENCH_PRONUNCIATION_PATH = CONFIG_DIR / "prononciation-fr.yaml"
+# Elided article or pronoun before a word of the French lexicon: its sound goes into the same phoneme block.
+ELISIONS = {"l": "l", "d": "d", "qu": "k", "n": "n", "s": "s", "c": "s", "j": "ʒ", "m": "m", "t": "t",
+            "jusqu": "ʒysk", "lorsqu": "lɔʁsk", "puisqu": "pɥisk", "presqu": "pʁɛsk"}
 
 # <en>...</en> passages stay inside the French sentence and are read by the same voice from raw Piper phonemes.
 # The punctuation right after the tag goes inside the block (and a space follows it): otherwise it was lost.
@@ -45,6 +49,46 @@ def load_lexicon(path: Path | None = None) -> dict[str, str]:
     except (OSError, yaml.YAMLError):
         return {}
     return {str(k).lower().strip(): str(v).strip() for k, v in data.items() if v} if isinstance(data, dict) else {}
+
+
+def load_french_lexicon(path: Path | None = None) -> dict[str, str]:
+    """French words or names the voice reads wrongly (config/prononciation-fr.yaml): lowercase -> Piper phonemes."""
+    return load_lexicon(path or FRENCH_PRONUNCIATION_PATH)
+
+
+def _french_word_re(lexicon: dict[str, str]) -> re.Pattern | None:
+    words = sorted((k for k in lexicon if k), key=len, reverse=True)
+    if not words:
+        return None
+    elisions = "|".join(sorted(ELISIONS, key=len, reverse=True))
+    alternatives = "|".join(r"\s+".join(re.escape(w) for w in k.split()) for k in words)
+    return re.compile(rf"(?<![\w'’])(?:({elisions})['’])?({alternatives})(?![\w'’-])([,;:.!?]?)\s*", re.IGNORECASE)
+
+
+def french_words(text: str, lexicon: dict[str, str] | None = None) -> str:
+    """Replace each word of the French lexicon (outside <en> passages) by a raw phoneme block, with its elided
+    article and the punctuation that follows, as for English passages. Real case, 10 December 2026: « cosmos » was
+    read « cosmo », « Hitler » « hitlé », « qu'Airbus » « kairbu », « gaz » « ga »."""
+    lexicon = load_french_lexicon() if lexicon is None else lexicon
+    pattern = _french_word_re(lexicon)
+    if pattern is None:
+        return text
+
+    def block(m: re.Match) -> str:
+        prefix = ELISIONS[m.group(1).lower()] if m.group(1) else ""
+        key = " ".join(m.group(2).lower().split())
+        return f"[[ {prefix}{lexicon[key]}{m.group(3)} ]] "
+
+    parts = _EN_SPLIT_RE.split(text)
+    return "".join(p if i % 2 else pattern.sub(block, p) for i, p in enumerate(parts))
+
+
+def phonemes_fr(text: str) -> str:
+    """Phonemes the French voice computes for ``text`` (helper to fill prononciation-fr.yaml)."""
+    from piper import PiperVoice
+    from piper.phonemize_espeak import EspeakPhonemizer
+    voice = PiperVoice.load(MODELS_DIR / "piper" / "fr_FR-siwis-medium.onnx")
+    return " ".join("".join(p) for p in EspeakPhonemizer(voice.espeak_data_dir).phonemize("fr", text))
 
 
 def french_approximation(ipa: str) -> str:
@@ -97,10 +141,11 @@ def tag_title(text: str) -> str:
                    for i, p in enumerate(parts))
 
 
-def piper_text(text: str, english: EnglishPhonemes | None = None) -> str:
-    """Replace each <en>...</en> by a raw phoneme block; text and punctuation around it are kept."""
+def piper_text(text: str, english: EnglishPhonemes | None = None, french: dict[str, str] | None = None) -> str:
+    """Replace each <en>...</en>, and each word of the French lexicon, by a raw phoneme block; text and
+    punctuation around them are kept."""
     english = english or EnglishPhonemes()
-    text = tag_title(text)
+    text = french_words(tag_title(text), french)
 
     def block(m: re.Match) -> str:
         phonemes = english.phrase(m.group(1))

@@ -1,0 +1,18 @@
+# Lexique de prononciation des mots FRANÇAIS (ou noms propres lus en français) que la voix lit mal.
+#
+# Un mot ou une expression, en minuscules, suivi de ses phonèmes Piper (même alphabet que prononciation.yaml,
+# qui sert, lui, aux passages anglais <en>…</en>). Le mot est reconnu quelle que soit sa casse, et aussi après
+# une élision (l', d', qu', n', s', c', j', m', t', jusqu', lorsqu', puisqu', presqu') : « qu'Airbus » est lu « k » + Airbus.
+# Les sous-titres et le journal ne changent pas : seule la voix est concernée.
+#
+# Pour corriger un mot, ajoutez une ligne « mot: phonèmes ». Pour connaître les phonèmes d'un mot proche bien lu :
+#   cd serveur && .venv/bin/python -c "from suzette.voice import phonemes_fr; print(phonemes_fr('Hitleur'))"
+# Astuce : ˈ marque la syllabe accentuée ; ʁ est le « r », ɛ le « è », ɔ le « o » ouvert, œ le « eu »,
+# y le « u », ɡ le « g » de « gare », ʒ le « j », ʃ le « ch », ɑ̃ le « an », ɔ̃ le « on ».
+#
+# Corrections du 10 décembre 2026 (écoute de l'édition du jour) :
+cosmos: kɔsmˈɔs          # était lu « cosmo »
+gaz: ɡˈazə               # le « z » final disparaissait (« ga ») : une légère voyelle le fait entendre
+hitler: itlˈœʁ           # était lu « hitlé »
+airbus: ɛʁbˈys           # « qu'Airbus » était lu « kairbu »
+new york: nju jˈɔʁk      # « niou yorc », à la française

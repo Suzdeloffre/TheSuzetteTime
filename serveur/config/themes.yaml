@@ -1,0 +1,91 @@
+# Description courte de chaque thème de sources.yaml, en français et en anglais (lot A, suzette/classify.py).
+# Sert à classer un article par son CONTENU : similarité entre l'article et ces textes (modèle multilingue).
+# Un thème absent de ce fichier n'est jamais choisi par le contenu (il reste possible par le flux).
+# mots_cles (facultatif) : chaque mot trouvé dans le titre ou l'extrait ajoute un bonus (keyword_bonus, au plus
+#   keyword_max_hits mots). Majuscules, accents et tirets ignorés. obligatoire: true → sans aucun de ces mots,
+#   le thème n'est jamais choisi par le contenu (le modèle rapprochait à tort des articles de « moto » et « f1»).
+voyage:
+  fr: "Voyage, tourisme, destinations, vacances, compagnies aériennes, trains, croisières, séjours, guide de voyage"
+  en: "Travel, tourism, destinations, holidays, airlines, trains, cruises, trips, travel guide"
+region_bfc:
+  fr: "Actualité locale de Bourgogne-Franche-Comté : Dijon, Besançon, Doubs, Jura, Côte-d'Or, Saône-et-Loire, Yonne, Nièvre, Haute-Saône, Territoire de Belfort"
+  en: "Local news from Bourgogne-Franche-Comté, eastern France: Dijon, Besançon, Doubs, Jura, Burgundy, Franche-Comté"
+france:
+  fr: "Actualité nationale française : gouvernement, Assemblée nationale, ministres, partis politiques, élections, présidentielle, justice, faits de société en France"
+  en: "French national news: government, parliament, ministers, political parties, elections, justice, society in France"
+international_geo:
+  fr: "Actualité internationale et géopolitique : guerre, diplomatie, pays étrangers, Europe, États-Unis, Chine, Russie, Moyen-Orient, ONU, conflits"
+  en: "International news and geopolitics: war, diplomacy, foreign countries, Europe, United States, China, Russia, Middle East, UN, conflicts"
+economie_alternative:
+  fr: "Économie sociale et solidaire, coopératives, décroissance, monnaies locales, circuits courts, communs, économie alternative"
+  en: "Social and solidarity economy, cooperatives, degrowth, local currencies, short supply chains, commons, alternative economics"
+economie_finance:
+  fr: "Économie, finance, bourse, entreprises, inflation, banques, taux d'intérêt, emploi, croissance, budget"
+  en: "Economy, finance, stock market, companies, inflation, banks, interest rates, jobs, growth, budget"
+  mots_cles: [économie, économique, bourse, actionnaires, chiffre d'affaires, bénéfice, bénéfices, perte nette,
+              résultats trimestriels, rapport trimestriel, livraisons, constructeur, avionneur, commandes,
+              carnet de commandes, rémunération, salaire, dividende, dividendes, inflation, PIB, licenciements,
+              rachat, investisseurs, faillite, economy, stock market, shares, shareholders, earnings, revenue,
+              profit, profits, quarterly report, quarterly results, deliveries, pay, salary, bonuses, dividend,
+              layoffs, investors, bankruptcy, takeover]
+sciences_nature:
+  fr: "Sciences et nature : recherche scientifique, biologie, astronomie, physique, espèces animales, paléontologie, étude publiée"
+  en: "Science and nature: scientific research, biology, astronomy, physics, animal species, palaeontology, published study"
+environnement:
+  fr: "Environnement et écologie : climat, réchauffement, biodiversité, pollution, énergie, nucléaire, réacteurs EPR2, centrales, électricité, énergies renouvelables, transition écologique"
+  en: "Environment and ecology: climate, warming, biodiversity, pollution, energy, nuclear power, EPR2 reactors, power plants, electricity, renewables, ecological transition"
+psychologie:
+  fr: "Psychologie, santé mentale, comportement, émotions, cerveau, bien-être, thérapie, relations humaines"
+  en: "Psychology, mental health, behaviour, emotions, brain, well-being, therapy, human relationships"
+informatique:
+  fr: "Informatique : logiciels, programmation, systèmes d'exploitation, cybersécurité, Linux, bases de données, développement, cloud"
+  en: "Computing: software, programming, operating systems, cybersecurity, Linux, databases, development, cloud"
+innovation:
+  fr: "Innovation et nouvelles technologies : intelligence artificielle, robots, start-up, prototypes, batteries, inventions"
+  en: "Innovation and new technology: artificial intelligence, robots, start-ups, prototypes, batteries, inventions"
+mecanique:
+  fr: "Mécanique automobile et industrielle : moteurs, voitures, restauration de véhicules, ateliers, ingénierie mécanique"
+  en: "Automotive and industrial mechanics: engines, cars, vehicle restoration, workshops, mechanical engineering"
+f1:
+  fr: "Formule 1 : Grand Prix, pilotes, écuries, qualifications, championnat du monde, Ferrari, Mercedes, Red Bull"
+  en: "Formula 1: Grand Prix, drivers, teams, qualifying, world championship, Ferrari, Mercedes, Red Bull"
+  obligatoire: true
+  mots_cles: [formule 1, F1, grand prix, GP, écurie, écuries, paddock, pole position, FIA, formula 1, formula one,
+              Ferrari, McLaren, Red Bull, Mercedes, Williams, Alpine, Aston Martin, Haas, Sauber, Audi, Cadillac,
+              Racing Bulls, Verstappen, Hamilton, Leclerc, Norris, Piastri, Russell, Antonelli, Hadjar, Gasly, Ocon,
+              Alonso, Sainz, Albon, Stroll, Hülkenberg, Bortoleto, Lawson, Bearman, Colapinto]
+moto:
+  fr: "Moto : motos, motards, essais de motos, MotoGP, constructeurs de motos, équipement du motard"
+  en: "Motorcycles: bikes, riders, motorcycle tests, MotoGP, motorcycle makers, riding gear"
+  obligatoire: true
+  mots_cles: [moto, motos, motard, motards, motarde, motocyclette, motocycliste, motocyclistes, MotoGP, Moto2, Moto3,
+              WorldSBK, superbike, deux roues, deux-roues, scooter, motocross, enduro, roadster, Ducati, Yamaha,
+              Kawasaki, Suzuki, Honda, Harley, Harley-Davidson, KTM, Aprilia, Royal Enfield, BMW Motorrad,
+              motorcycle, motorcycles, motorbike, motorbikes, biker, bikers, rider, riders]
+danse:
+  fr: "Danse : ballet, chorégraphie, danseurs, danse contemporaine, tango, spectacle de danse"
+  en: "Dance: ballet, choreography, dancers, contemporary dance, tango, dance performance"
+musique:
+  fr: "Musique : concerts, albums, compositeurs, orchestre, chanteurs, festival de musique, opéra"
+  en: "Music: concerts, albums, composers, orchestra, singers, music festival, opera"
+mode:
+  fr: "Mode : vêtements, défilés, stylistes, tendances, collections, Fashion Week, textile"
+  en: "Fashion: clothing, runway shows, designers, trends, collections, Fashion Week, textiles"
+luxe:
+  fr: "Luxe : maisons de luxe, joaillerie, horlogerie, maroquinerie, parfums, grands créateurs, LVMH"
+  en: "Luxury: luxury houses, jewellery, watchmaking, leather goods, perfumes, great designers, LVMH"
+hotellerie_luxe:
+  fr: "Hôtellerie de luxe : palaces, hôtels de prestige, grands hôtels, chaînes hôtelières, ouverture d'hôtel, gastronomie d'hôtel"
+  en: "Luxury hospitality: palaces, prestige hotels, grand hotels, hotel chains, hotel opening, resorts"
+couture_crochet_broderie:
+  fr: "Couture, crochet, broderie, tricot, patrons, loisirs créatifs, travaux d'aiguille, tissus"
+  en: "Sewing, crochet, embroidery, knitting, patterns, crafts, needlework, fabrics"
+art:
+  fr: "Art : peinture, sculpture, musée, exposition, galerie, artiste, histoire de l'art, patrimoine"
+  en: "Art: painting, sculpture, museum, exhibition, gallery, artist, art history, heritage"
+architecture_design:
+  fr: "Architecture et design : bâtiments, urbanisme, architectes, mobilier, design d'intérieur, rénovation"
+  en: "Architecture and design: buildings, urban planning, architects, furniture, interior design, renovation"
+verification_faits:
+  fr: "Vérification des faits : un journaliste vérifie si une affirmation, une image ou une vidéo virale est vraie ou fausse, fact-checking, intox, canular"
+  en: "Fact-checking: a journalist checks whether a claim, image or viral video is true or false, hoax, debunking"

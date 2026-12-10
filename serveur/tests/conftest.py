@@ -49,27 +49,55 @@ class FakeSynth:
 
 
 class FakeLLM:
-    """Fake Gemini: records prompts, counts calls."""
+    """Fake Gemini: records prompts and (step, tier) of each call, counts calls, answers each step like Gemini would.
 
-    def __init__(self, fail: bool = False, cap: int = 3):
-        self.calls, self.prompts, self.fail, self.cap = 0, [], fail, cap
+    ``journal`` overrides texts of the journal answer (``None`` as a value removes the key);
+    ``flash_cap`` mimics the Flash budget of the real client.
+    """
+
+    def __init__(self, fail: bool = False, cap: int = 10, flash_cap: int = 6, journal: dict | None = None):
+        self.calls, self.flash_calls, self.prompts, self.steps = 0, 0, [], []
+        self.fail, self.cap, self.flash_cap, self.journal = fail, cap, flash_cap, journal or {}
+
+    usage: list = []  # overridden by tests that exercise the report
 
     @property
     def available(self):
         return self.calls < self.cap
 
-    def ask_json(self, prompt, step="", thinking=None):
+    def ask_json(self, prompt, step="", thinking=None, tier="flash"):
         self.calls += 1
+        self.flash_calls += 1 if tier == "flash" else 0
         self.prompts.append(prompt)
+        self.steps.append((step, tier))
         if self.fail:
             raise LLMError("quota atteint (faux)")
-        if '"notes"' in prompt.split("\n")[0] or "classer des articles" in prompt:
-            ids = re.findall(r'"id": "([0-9a-f]+)"', prompt)
-            return {"notes": {i: 0.6 for i in ids}}
-        return {"script": {"intro": "Bonjour à toutes et à tous.", "actualites": "Voici les nouvelles du jour.",
-                           "horoscope": "Les astres vous sourient.", "meteo": "Un temps variable.",
-                           "cloture": "Au revoir."},
-                "horoscope": {"western": "Texte occidental.", "chinese": "Texte chinois."}}
+        return self.answer(prompt, step)
+
+    def answer(self, prompt, step):
+        if step == "tri":
+            return {"notes": {i: 0.6 for i in re.findall(r'"id": "([0-9a-f]+)"', prompt)}}
+        if step == "reveil":
+            return {"reveil_meteo": "Un temps variable, prenez un parapluie.", "reveil_horoscope": "Les astres vous sourient.",
+                    "western": "Texte occidental.", "chinese": "Texte chinois."}
+        if step.startswith("dossier_"):
+            return {"analyse": {"qui": "Des gens", "quoi": "Un fait", "ou": "Ici", "quand": "Hier",
+                                "pourquoi": "Parce que", "consequences": "Des suites", "auteur": "non précisé"},
+                    "long_summary": {"paragraphs": [f"Premier paragraphe du {step}.", f"Second paragraphe du {step}."],
+                                     "author": ""},
+                    "notes_radio": f"Notes radio du {step}."}
+        if step == "resumes":
+            data = prompt.split("DONNÉES DU JOUR (JSON) :\n", 1)[1]
+            return {"resumes": {i: {"paragraphs": [f"Version longue {i}.", "Suite de la version longue."]}
+                                for i in re.findall(r'"id": "([0-9a-f]+)"', data)}}
+        if step == "journal":
+            out = {"intro": "Bonjour à toutes et à tous.", "dossier_1": "Premier dossier lu. Ainsi s'achève ce dossier.",
+                   "dossier_2": "Deuxième dossier lu. Ainsi s'achève ce dossier.",
+                   "dossier_3": "Troisième dossier lu. Ainsi s'achève ce dossier.",
+                   "en_bref": "Voici les autres nouvelles en bref.", "cloture": "Au revoir."}
+            out.update(self.journal)
+            return {k: v for k, v in out.items() if v is not None}
+        raise AssertionError(f"étape inconnue : {step}")
 
 
 def make_article(title="Titre", theme="voyage", source="Source A", hours_old=2.0, **kw) -> Article:
@@ -121,3 +149,11 @@ def no_network(monkeypatch):
         raise RuntimeError("Réseau interdit dans les tests")
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_birth_file(monkeypatch, tmp_path_factory):
+    """Tests never read the real config/naissance.yaml (private, git-ignored): results must not depend on the
+    machine. A test that wants a horoscope passes its own fictitious birth file."""
+    import suzette.horoscope as horoscope
+    monkeypatch.setattr(horoscope, "CONFIG_DIR", tmp_path_factory.mktemp("config-sans-naissance"))

@@ -6,7 +6,7 @@ import android.content.Intent
 import com.example.thesuzettetime.settings.settingsRepository
 import kotlinx.coroutines.runBlocking
 
-/** Re-registers the alarm after a reboot, an update, or a time or time zone change. */
+/** Re-registers the wake-up and letter alarms after a reboot, an update, or a time or time zone change. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val settings = runBlocking { context.settingsRepository().current() }

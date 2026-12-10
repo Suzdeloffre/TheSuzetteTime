@@ -172,3 +172,25 @@ def test_journal_name_is_said_ze_suzette_taime():
     assert tag_title("Ici The Suzette Time.") == "Ici <en>The</en> Suzette <en>Time</en>."
     assert tag_title("Voir <en>The Suzette Time</en>.") == "Voir <en>The Suzette Time</en>."
     assert subtitles("Bonjour, ici The Suzette Time.", 3.0)[0]["text"] == "Bonjour, ici The Suzette Time."
+
+
+def test_A149_french_words_read_wrongly_get_their_phonemes():
+    """Non-regression, 10 December 2026 (listening to the edition): « cosmos » read « cosmo », « gaz » « ga »,
+    « Hitler » « hitlé », « qu'Airbus » « kairbu », and New York badly."""
+    from suzette.voice import load_french_lexicon, piper_text
+    fr = load_french_lexicon()
+    assert {"cosmos", "gaz", "hitler", "airbus", "new york"} <= set(fr)
+    en = _en()
+    assert piper_text("Étoiles, gaz et poussières.", en, fr) == f"Étoiles, [[ {fr['gaz']} ]] et poussières."
+    assert piper_text("vers le cosmos.", en, fr) == f"vers le [[ {fr['cosmos']}. ]]"
+    assert piper_text("d'Adolf Hitler, tout", en, fr) == f"d'Adolf [[ {fr['hitler']}, ]] tout"
+    assert piper_text("tandis qu’Airbus conserve", en, fr) == f"tandis [[ k{fr['airbus']} ]] conserve"
+    assert piper_text("À NEW  YORK, la robe", en, fr) == f"À [[ {fr['new york']}, ]] la robe"
+    # Whole words only, and English passages keep their own lexicon
+    assert piper_text("le gazon des cosmonautes", en, fr) == "le gazon des cosmonautes"
+    assert piper_text("Le <en>New York</en> Times", _en({"new": "nju", "york": "jˈɔʁk"}), fr) == "Le [[ nju jˈɔʁk ]] Times"
+
+
+def test_A149_french_lexicon_never_reaches_subtitles():
+    from suzette.voice import subtitles
+    assert subtitles("Le gaz de New York.", 3.0)[0]["text"] == "Le gaz de New York."

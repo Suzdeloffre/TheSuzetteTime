@@ -27,7 +27,8 @@ class EnvelopeNotificationTest {
         shadowOf(app as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    private fun fire() = AlarmReceiver().onReceive(app, Intent(AlarmScheduler.ACTION_ALARM))
+    // The wake-up alarm no longer posts the letter (V2): the letter alarm does, at the letter time.
+    private fun fire() = kotlinx.coroutines.runBlocking { LetterAlarmReceiver.handle(app) }
 
     @Test fun postsEnvelopeWithLetterIntent() { // A-03
         fire()

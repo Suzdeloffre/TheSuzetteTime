@@ -53,6 +53,9 @@ fun RadioRoute(edition: Edition, modifier: Modifier = Modifier) {
         onDispose { MediaController.releaseFuture(future); controller = null }
     }
 
+    // Rubric durations announced by the edition (segment id -> seconds); local rubrics have none.
+    val durations = remember(edition) { (edition.radio.segments + edition.wake?.segments.orEmpty()).associate { it.id to it.durationS } }
+
     LaunchedEffect(controller, tracks) {
         val mc = controller ?: return@LaunchedEffect
         while (true) {
@@ -64,6 +67,7 @@ fun RadioRoute(edition: Edition, modifier: Modifier = Modifier) {
                 playing = mc.playWhenReady,
                 speed = mc.playbackParameters.speed,
                 subtitle = id?.let { tracks[it]?.textAt(mc.currentPosition) },
+                durationsS = (0 until mc.mediaItemCount).map { durations[mc.getMediaItemAt(it).mediaId] ?: 0.0 },
             )
             delay(250)
         }

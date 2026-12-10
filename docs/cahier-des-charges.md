@@ -201,7 +201,7 @@ L'émission est générée la nuit sur le serveur, puis mise en cache sur le té
 | Retrofutur | État de l'édition du jour | ContentProvider exposé par The Suzette Time ; Retrofutur affiche l'enveloppe sur l'écran d'accueil | Confirmé (F24, V1) |
 | Météo | Prévisions du jour pour le lieu choisi | Open-Meteo, sans clé | Choisi |
 | Actualités | Titres, extraits, liens | Flux RSS, 72 flux listés dans `docs/sources.md` | Liste vérifiée |
-| IA (texte) | Tri final (note G), script radio, texte d'horoscope | Gemini Flash, offre gratuite (Google AI Studio), 2 ou 3 appels par jour, côté serveur | Choisi ; clé seulement sur le serveur |
+| IA (texte) | Tri final (note G), script radio, texte d'horoscope | Gemini Flash et Flash-Lite, offre gratuite (Google AI Studio), 10 appels par jour au plus dont 6 sur Flash (V2), côté serveur | Choisi ; clé seulement sur le serveur |
 | Éphémérides et calendrier chinois | Positions planétaires, transits, jour du calendrier chinois | Bibliothèque d'éphémérides et `lunar_python` (MIT), côté serveur | Choisi |
 | Synthèse vocale | Audio de l'émission | Kokoro ou Piper sur le serveur, filtre ffmpeg ; voix du téléphone pour agenda et tâches | Choisi |
 

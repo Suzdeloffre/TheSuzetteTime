@@ -1,6 +1,12 @@
 package com.example.thesuzettetime.ui.settings
 
+import android.app.Activity
 import android.app.TimePickerDialog
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +75,12 @@ fun SettingsScreen(
     var wLon by remember(settings) { mutableStateOf(settings.weatherLongitude.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
     var voiceMenu by remember { mutableStateOf(false) }
+    val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            val picked = r.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            draft = draft.copy(alarmSound = picked?.toString()) // none picked = the phone's default alarm sound
+        }
+    }
 
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("settings"),
@@ -77,7 +89,7 @@ fun SettingsScreen(
         Text("Réglages", style = MaterialTheme.typography.headlineMedium)
         header()
 
-        Section("Heure et jours")
+        Section("Heure et jours du réveil")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Heure : %02d:%02d".format(draft.hour, draft.minute), style = MaterialTheme.typography.bodyLarge)
             OutlinedButton(onClick = {
@@ -98,6 +110,19 @@ fun SettingsScreen(
         SwitchRow("Radio à l'ouverture de la lettre", draft.radioEnabled) { draft = draft.copy(radioEnabled = it) }
         SwitchRow("Mode réveil (musique puis radio)", draft.wakeMode) { draft = draft.copy(wakeMode = it) }
         if (draft.wakeMode) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Musique : " + soundTitle(context, draft.alarmSound), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                OutlinedButton(onClick = {
+                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, draft.alarmSound?.let(Uri::parse))
+                    runCatching { soundPicker.launch(intent) }
+                }, modifier = Modifier.testTag("pick_sound")) { Text("Choisir") }
+            }
             Text("Durée de la musique : ${draft.musicMinutes} min", style = MaterialTheme.typography.bodyLarge)
             Slider(
                 value = draft.musicMinutes.toFloat(), onValueChange = { draft = draft.copy(musicMinutes = it.toInt()) },
@@ -106,6 +131,15 @@ fun SettingsScreen(
         }
 
         Section("Journal")
+        SwitchRow("Lettre du journal", draft.letterEnabled) { draft = draft.copy(letterEnabled = it) }
+        if (draft.letterEnabled) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Heure de la lettre : %02d:%02d".format(draft.letterHour, draft.letterMinute), style = MaterialTheme.typography.bodyLarge)
+                OutlinedButton(onClick = {
+                    TimePickerDialog(context, { _, h, m -> draft = draft.copy(letterHour = h, letterMinute = m) }, draft.letterHour, draft.letterMinute, true).show()
+                }, modifier = Modifier.testTag("letter_time")) { Text("Changer") }
+            }
+        }
         Text("Nombre d'articles : ${draft.articleCount}", style = MaterialTheme.typography.bodyLarge)
         Slider(
             value = draft.articleCount.toFloat(), onValueChange = { draft = draft.copy(articleCount = it.toInt().coerceIn(5, 10)) },
@@ -178,6 +212,10 @@ fun SettingsScreen(
         }, Modifier.fillMaxWidth().testTag("save_settings")) { Text("Enregistrer") }
     }
 }
+
+/** Name of the chosen alarm sound, "par défaut" when none (or unreadable). */
+private fun soundTitle(context: android.content.Context, uri: String?): String =
+    uri?.let { runCatching { RingtoneManager.getRingtone(context, Uri.parse(it))?.getTitle(context) }.getOrNull() } ?: "son d'alarme par défaut"
 
 private fun validate(d: Settings, bLat: String, bLon: String, wLat: String, wLon: String): String? {
     if (!d.birthDate.isNullOrBlank() && !SettingsInput.isDate(d.birthDate)) return "Date de naissance : format AAAA-MM-JJ attendu."

@@ -20,7 +20,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.thesuzettetime.edition.Article
+import com.example.thesuzettetime.feedback.FeedbackButtons
+import com.example.thesuzettetime.feedback.FeedbackController
+import com.example.thesuzettetime.feedback.rememberFeedbackController
+import com.example.thesuzettetime.ui.DossierBadge
+import com.example.thesuzettetime.ui.LongArticleBody
 import com.example.thesuzettetime.ui.Steampunk
+import com.example.thesuzettetime.ui.longParagraphs
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -50,6 +56,7 @@ fun ArticleScreen(
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
     onOpenOriginal: (String) -> Unit = {},
+    feedback: FeedbackController = rememberFeedbackController(),
 ) {
     val context = LocalContext.current
     Column(
@@ -65,7 +72,9 @@ fun ArticleScreen(
         if (article.paywall) {
             Text("Article payant", style = MaterialTheme.typography.labelLarge, color = Steampunk.Wax, modifier = Modifier.testTag("paywall_badge"))
         }
-        Text(article.excerpt, style = MaterialTheme.typography.bodyLarge)
+        if (article.dossier in 1..3) DossierBadge(article.dossier, Modifier.testTag("dossier_${article.id}"))
+        if (article.longParagraphs().isNotEmpty()) LongArticleBody(article, MaterialTheme.typography.bodyLarge)
+        else Text(article.excerpt, style = MaterialTheme.typography.bodyLarge)
         if (article.alsoCoveredBy.isNotEmpty()) {
             Text("Aussi traité par : " + article.alsoCoveredBy.joinToString(", "), style = MaterialTheme.typography.labelMedium)
         }
@@ -73,5 +82,6 @@ fun ArticleScreen(
             openInBrowser(context, article.url)
             onOpenOriginal(article.url)
         }) { Text("Lire l'original") }
+        FeedbackButtons(article, feedback)
     }
 }

@@ -36,10 +36,23 @@ def extract_text(page: bytes, limit: int = MAX_CHARS) -> str:
     return cut.rsplit(" ", 1)[0] + "…"
 
 
+def extract_author(page: bytes) -> str:
+    """Author named in the page metadata, or an empty string (the expertise is never guessed)."""
+    try:
+        meta = trafilatura.extract_metadata(page.decode("utf-8", errors="replace"))
+    except Exception:  # noqa: BLE001 - metadata is a bonus
+        return ""
+    author = " ".join(str(getattr(meta, "author", "") or "").split())
+    return author[:80]
+
+
 def fetch_full_texts(articles: list[Article], settings: Settings, fetch: Fetcher = http_fetch,
                      sleep: Callable[[float], None] = clock.sleep,
-                     delay_s: float = PAGE_DELAY_S) -> tuple[dict[str, str], list[str]]:
+                     delay_s: float = PAGE_DELAY_S,
+                     authors: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
     """Return ({article id: text}, alerts). Paywalled articles are never requested.
+
+    When ``authors`` is given, it is filled with {article id: author} for the pages that name one.
 
     Any failure keeps the article on its excerpt and adds a non-blocking alert.
     """
@@ -50,10 +63,13 @@ def fetch_full_texts(articles: list[Article], settings: Settings, fetch: Fetcher
         if n:
             sleep(delay_s)
         try:
-            text = extract_text(fetch(a.url, settings.fetch_timeout_s))
+            page = fetch(a.url, settings.fetch_timeout_s)
+            text = extract_text(page)
             if len(text) < MIN_CHARS:
                 raise ValueError("texte trop court ou introuvable")
             texts[a.id] = text
+            if authors is not None and (author := extract_author(page)):
+                authors[a.id] = author
         except Exception as exc:  # noqa: BLE001 - never blocking
             alerts.append(f"Texte complet indisponible, extrait utilisé : {a.source} "
                           f"({type(exc).__name__}: {str(exc)[:60]})")
@@ -62,8 +78,12 @@ def fetch_full_texts(articles: list[Article], settings: Settings, fetch: Fetcher
 
 def fetch_cross_texts(articles: list[Article], settings: Settings, fetch: Fetcher = http_fetch,
                       sleep: Callable[[float], None] = clock.sleep, delay_s: float = PAGE_DELAY_S,
-                      delay_first: bool = True) -> tuple[dict[str, list[dict]], list[str]]:
+                      delay_first: bool = True, free_ids: set[str] | frozenset[str] = frozenset(),
+                      max_pages: int = MAX_CROSS_PAGES) -> tuple[dict[str, list[dict]], list[str]]:
     """For each paywalled article, the full texts of the free articles about the same subject.
+
+    Free articles whose id is in ``free_ids`` (the audio dossiers, F32) get theirs too; ``max_pages`` bounds the
+    pages requested in all.
 
     Returns ({article id: [{"source": ..., "texte": ...}]}, alerts), at most ``MAX_CROSS_PER_ARTICLE`` texts per
     article (one per source, most reliable first) and ``MAX_CROSS_PAGES`` pages in all. Paywalled duplicates are
@@ -73,10 +93,10 @@ def fetch_cross_texts(articles: list[Article], settings: Settings, fetch: Fetche
     alerts: list[str] = []
     pages = 0
     for a in articles:
-        if not a.paywall:
+        if not a.paywall and a.id not in free_ids:
             continue
         for d in sorted((d for d in [*a.duplicates, *a.related] if not d.paywall), key=lambda d: (-d.reliability, d.url)):
-            if len(out.get(a.id, [])) >= MAX_CROSS_PER_ARTICLE or pages >= MAX_CROSS_PAGES:
+            if len(out.get(a.id, [])) >= MAX_CROSS_PER_ARTICLE or pages >= max_pages:
                 break
             if any(t["source"] == d.source for t in out.get(a.id, [])):
                 continue

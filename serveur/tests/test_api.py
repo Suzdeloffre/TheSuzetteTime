@@ -133,3 +133,27 @@ def test_generation_uses_the_stored_profile(client, storage, feeds_and_fetch, tm
     # "naissance": null removes the horoscope
     assert client.put("/v1/profil", json={"naissance": None}, headers=AUTH).status_code == 200
     assert generate()["horoscope"] is None
+
+
+def test_A92_feedback_put_get_cancel_and_token(client, storage):
+    body = {"vote": 1, "date": "2026-12-03", "theme": "art", "source": "Beaux-Arts"}
+    assert client.put("/v1/retours/abc123", json=body).status_code == 401
+    assert client.get("/v1/retours").status_code == 401
+    assert client.put("/v1/retours/abc123", json=body, headers=AUTH).json() == {"ok": True}
+    assert client.put("/v1/retours/def456", json={**body, "vote": -1, "theme": "france"}, headers=AUTH).status_code == 200
+    votes = client.get("/v1/retours", headers=AUTH).json()["votes"]
+    assert votes["abc123"]["vote"] == 1 and votes["def456"]["vote"] == -1 and votes["abc123"]["theme"] == "art"
+    assert json.loads(storage.read("retours.json"))["votes"].keys() == {"abc123", "def456"}
+    # a new vote on the same article replaces the first; 0 cancels
+    client.put("/v1/retours/abc123", json={**body, "vote": -1}, headers=AUTH)
+    assert client.get("/v1/retours", headers=AUTH).json()["votes"]["abc123"]["vote"] == -1
+    client.put("/v1/retours/abc123", json={**body, "vote": 0}, headers=AUTH)
+    assert set(client.get("/v1/retours", headers=AUTH).json()["votes"]) == {"def456"}
+
+
+def test_A92_feedback_rejects_bad_input(client):
+    ok = {"vote": 1, "date": "2026-12-03"}
+    assert client.put("/v1/retours/abc", json={**ok, "vote": 2}, headers=AUTH).status_code == 422
+    assert client.put("/v1/retours/abc", json={**ok, "date": "hier"}, headers=AUTH).status_code == 422
+    assert client.put("/v1/retours/a.b", json=ok, headers=AUTH).status_code == 404
+    assert client.get("/v1/retours", headers=AUTH).json() == {"votes": {}}

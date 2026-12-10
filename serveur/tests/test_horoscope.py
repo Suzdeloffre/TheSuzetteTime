@@ -91,3 +91,35 @@ def test_birth_file_accepts_decimal_comma(tmp_path):
     f.write_text("date: 1990-01-15\ntime: \"10:30\"\nplace: Fictif\nlatitude: 47,24\nlongitude: 6.02\n", encoding="utf-8")
     b = h.load_birth(f)
     assert abs(b.latitude - 47.24) < 1e-9 and abs(b.longitude - 6.02) < 1e-9
+
+
+def _week(start=date(2026, 12, 9)):
+    from datetime import timedelta
+    return [h.compute_facts(start + timedelta(days=i), FICTIONAL) for i in range(7)]
+
+
+def test_A110_facts_differ_every_day_over_a_week():
+    keys = []
+    for f in _week():
+        w = f["western"]
+        keys.append((str(w["moon_aspects"]), w["moon_phase"]["name"], w["moon_natal_house"], w["life_domain"]))
+    assert len(set(keys)) == 7
+    assert len({f["western"]["today_moon_degree"] for f in _week()}) >= 6
+
+
+def test_A111_moon_is_always_in_the_facts_and_domain_is_valid():
+    for f in _week():
+        w = f["western"]
+        assert w["today_moon_sign"] and w["moon_phase"]["name"] in h.MOON_PHASES
+        assert 1 <= w["moon_natal_house"] <= 12 and w["life_domain"] in h.DOMAINS
+        assert all(a["transit"] == "Lune" and a["orb"] <= h.MOON_ORB_DEG for a in w["moon_aspects"])
+        assert all(t["transit"] != "Lune" for t in w["transits"])
+    assert any(f["western"]["moon_aspects"] for f in _week())
+    assert "1990" not in str(_week()) and "Lieu fictif" not in str(_week())
+
+
+def test_moon_phase_and_houses():
+    assert h.moon_phase(10, 10)["name"] == "nouvelle lune"
+    assert h.moon_phase(190, 10)["name"] == "pleine lune"
+    assert h.moon_phase(100, 10)["name"] == "premier quartier"
+    assert h.house_of(100.0, 90.0) == 1 and h.house_of(85.0, 90.0) == 12 and h.house_of(125.0, 90.0) == 2

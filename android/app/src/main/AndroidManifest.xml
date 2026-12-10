@@ -60,6 +60,7 @@
             android:readPermission="com.example.thesuzettetime.permission.READ_EDITION" />
 
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
+        <receiver android:name=".alarm.LetterAlarmReceiver" android:exported="false" />
 
         <receiver android:name=".alarm.BootReceiver" android:exported="true">
             <intent-filter>

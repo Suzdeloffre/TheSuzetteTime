@@ -17,6 +17,8 @@ object AlarmScheduler {
     const val EXTRA_SNOOZE = "snooze"
     private const val REQUEST_CODE = 100
     private const val REQUEST_SHOW = 101
+    private const val REQUEST_LETTER = 102
+    const val ACTION_LETTER = "com.example.thesuzettetime.ACTION_LETTER"
 
     /**
      * Pure computation: the next trigger strictly after [now] at [hour]:[minute] local time on an enabled day.
@@ -39,9 +41,44 @@ object AlarmScheduler {
     fun canScheduleExact(context: Context): Boolean =
         context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-    /** Registers the next alarm with setAlarmClock. Returns the trigger time, or null if none or not permitted. */
+    /** Next "letter" (10 o'clock journal) trigger: every day at the letter time, null when the letter is off. */
+    fun nextLetterTrigger(now: ZonedDateTime, s: Settings): ZonedDateTime? =
+        if (s.letterEnabled) nextTrigger(now, s.letterHour, s.letterMinute, DayOfWeek.values().toSet()) else null
+
+    /**
+     * Registers both alarms: the wake-up one (only in wake mode; returns its trigger time, or null if none or
+     * not permitted) and the letter one.
+     */
     fun schedule(context: Context, settings: Settings, now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())): ZonedDateTime? {
-        val next = nextTrigger(now, settings)
+        scheduleLetter(context, settings, now)
+        return scheduleWake(context, settings, now)
+    }
+
+    /** Registers the letter alarm (inexact if exact alarms are not allowed), or cancels it when disabled. */
+    fun scheduleLetter(context: Context, settings: Settings, now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())): ZonedDateTime? {
+        val am = context.getSystemService(AlarmManager::class.java)
+        val pi = letterIntent(context)
+        val next = nextLetterTrigger(now, settings)
+        if (next == null) { am.cancel(pi); return null }
+        val at = next.toInstant().toEpochMilli()
+        try {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+        return next
+    }
+
+    private fun letterIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, REQUEST_LETTER,
+            Intent(context, LetterAlarmReceiver::class.java).setAction(ACTION_LETTER),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    /** Registers the wake-up alarm with setAlarmClock. Without wake mode there is no wake-up: the alarm is cancelled. */
+    fun scheduleWake(context: Context, settings: Settings, now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())): ZonedDateTime? {
+        val next = if (settings.wakeMode) nextTrigger(now, settings) else null
         val am = context.getSystemService(AlarmManager::class.java)
         if (next == null) {
             am.cancel(alarmIntent(context, snooze = false))

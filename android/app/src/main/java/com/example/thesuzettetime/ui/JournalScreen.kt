@@ -34,8 +34,12 @@ import androidx.compose.ui.unit.dp
 import com.example.thesuzettetime.edition.Article
 import com.example.thesuzettetime.edition.shownSummary
 import com.example.thesuzettetime.edition.Edition
+import com.example.thesuzettetime.edition.FollowUp
 import com.example.thesuzettetime.edition.Horoscope
 import com.example.thesuzettetime.edition.Weather
+import com.example.thesuzettetime.feedback.FeedbackButtons
+import com.example.thesuzettetime.feedback.FeedbackController
+import com.example.thesuzettetime.feedback.rememberFeedbackController
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -45,6 +49,61 @@ fun journalDate(iso: String): String = runCatching {
     DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH).format(LocalDate.parse(iso))
         .replaceFirstChar { it.uppercase() }
 }.getOrDefault(iso)
+
+/** "lundi 7 décembre" (no year) for the follow-up mention; unparsable values are returned as they are. */
+fun shortFrenchDate(iso: String): String = runCatching {
+    DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH).format(LocalDate.parse(iso))
+}.getOrDefault(iso)
+
+/** "D'après A, B et C", or null without any named source. */
+fun sourcesLine(sources: List<String>): String? {
+    val names = sources.filter { it.isNotBlank() }
+    return when (names.size) {
+        0 -> null
+        1 -> "D'après ${names[0]}"
+        else -> "D'après ${names.dropLast(1).joinToString(", ")} et ${names.last()}"
+    }
+}
+
+/** "Suite de l'article du lundi 7 décembre : titre", or null when the article continues nothing. */
+fun followUpLine(f: FollowUp?): String? {
+    if (f == null || (f.date.isBlank() && f.title.isBlank())) return null
+    val day = if (f.date.isBlank()) "" else " du ${shortFrenchDate(f.date)}"
+    return "Suite de l'article$day" + if (f.title.isBlank()) "" else " : ${f.title}"
+}
+
+/** Long version paragraphs of an article (V2), empty for a V1 article. */
+fun Article.longParagraphs(): List<String> = longSummary?.paragraphs?.filter { it.isNotBlank() }.orEmpty()
+
+/** Dossiers (rank 1 to 3) first, in rank order, then the other articles in their original order. V1: unchanged. */
+fun orderedForFrontPage(articles: List<Article>): List<Article> =
+    articles.filter { it.dossier in 1..3 }.sortedBy { it.dossier } + articles.filter { it.dossier !in 1..3 }
+
+/** "Dossier n° 1" stamp, brass framed, shown above the title of a feature article. */
+@Composable
+fun DossierBadge(rank: Int, modifier: Modifier = Modifier) {
+    Text(
+        "Dossier n° $rank", modifier.border(BorderStroke(1.dp, Steampunk.DeepBrass)).padding(horizontal = 8.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelLarge, color = Steampunk.Wax,
+    )
+}
+
+/** Follow-up mention, long paragraphs, author line and sources of a V2 article. */
+@Composable
+fun LongArticleBody(a: Article, bodyStyle: androidx.compose.ui.text.TextStyle) {
+    Column(Modifier.fillMaxWidth().testTag("long_${a.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        followUpLine(a.followUp)?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic, color = Steampunk.Copper, modifier = Modifier.testTag("follow_up_${a.id}"))
+        }
+        a.longSummary?.author?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic, modifier = Modifier.testTag("author_${a.id}"))
+        }
+        a.longParagraphs().forEach { Text(it, style = bodyStyle) }
+        sourcesLine(a.longSummary?.sources.orEmpty())?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic, modifier = Modifier.testTag("sources_${a.id}"))
+        }
+    }
+}
 
 /** Paper-like background: aged paper with darker edges. */
 private fun Modifier.agedPaper(): Modifier = this.background(Steampunk.Paper).drawBehind {
@@ -66,29 +125,30 @@ fun JournalScreen(
     maxArticles: Int = 6,
     modifier: Modifier = Modifier,
     onArticleClick: (Article) -> Unit = {},
+    feedback: FeedbackController = rememberFeedbackController(),
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val articles = edition.articles.take(maxArticles)
+    val articles = orderedForFrontPage(edition.articles).take(maxArticles)
     LazyColumn(
         modifier = modifier.fillMaxWidth().agedPaper().testTag("journal"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Masthead(edition.date) }
-        articles.firstOrNull()?.let { lead -> item(key = lead.id) { ArticleBlock(lead, true, onArticleClick) } }
+        articles.firstOrNull()?.let { lead -> item(key = lead.id) { ArticleBlock(lead, true, onArticleClick, feedback) } }
         val rest = articles.drop(1)
         if (wide) {
             items2(rest.chunked(2)) { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEachIndexed { i, a ->
                         if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Steampunk.Brass))
-                        Box(Modifier.weight(1f)) { ArticleBlock(a, false, onArticleClick) }
+                        Box(Modifier.weight(1f)) { ArticleBlock(a, false, onArticleClick, feedback) }
                     }
                     if (row.size == 1) Box(Modifier.weight(1f))
                 }
             }
         } else {
-            items2(rest) { a -> ArticleBlock(a, false, onArticleClick) }
+            items2(rest) { a -> ArticleBlock(a, false, onArticleClick, feedback) }
         }
         if (edition.weather != null || edition.horoscope != null) {
             item {
@@ -130,11 +190,13 @@ private fun Masthead(date: String) {
 }
 
 @Composable
-private fun ArticleBlock(a: Article, lead: Boolean, onClick: (Article) -> Unit) {
+private fun ArticleBlock(a: Article, lead: Boolean, onClick: (Article) -> Unit, feedback: FeedbackController) {
     Column(Modifier.fillMaxWidth().clickable { onClick(a) }.testTag("article_${a.id}")) {
+        if (a.dossier in 1..3) DossierBadge(a.dossier, Modifier.testTag("dossier_${a.id}"))
         Text(a.theme.replace('_', ' ').uppercase(), style = MaterialTheme.typography.labelMedium, color = Steampunk.Copper)
         Text(a.title, style = if (lead) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
-        Text(a.excerpt, style = MaterialTheme.typography.bodyLarge)
+        if (a.longParagraphs().isNotEmpty()) LongArticleBody(a, MaterialTheme.typography.bodyLarge)
+        else Text(a.excerpt, style = MaterialTheme.typography.bodyLarge)
         a.shownSummary()?.let { sum ->
             Text(sum.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp).testTag("summary_${a.id}"))
             Text(
@@ -143,6 +205,7 @@ private fun ArticleBlock(a: Article, lead: Boolean, onClick: (Article) -> Unit) 
             )
         }
         Text(a.source + if (a.paywall) " · payant" else "", style = MaterialTheme.typography.labelMedium, fontStyle = FontStyle.Italic)
+        FeedbackButtons(a, feedback, Modifier.padding(top = 4.dp))
         HorizontalDivider(Modifier.padding(top = 8.dp), color = Steampunk.Brass.copy(alpha = 0.6f))
     }
 }

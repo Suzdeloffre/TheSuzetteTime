@@ -21,6 +21,29 @@ Fichier : `edition.json` (UTF-8). Accès V1 : `GET /v1/editions/{date}` (jeton F
 Les rubriques **agenda** et **tâches** ne viennent jamais du serveur : l'application les insère après `actualites`
 et les lit avec la voix du téléphone (ordre F6 : intro, météo, actualités, agenda, tâches, horoscope, clôture).
 
+## Version 2 du contrat (réveil et journal de 10 h, F32 à F38)
+
+`schema_version` passe à **2**. Tous les champs ajoutés sont **facultatifs** : une édition version 1 reste lisible
+(champs absents = comportement V1), et l'application version 1 ignore les champs inconnus.
+
+| Champ | Type | Description |
+|---|---|---|
+| `revision` | entier, défaut 1 | 1 = édition de la nuit ; 2 et plus = mise à jour de 9 h 30 (F31) |
+| `updated_at` | ISO 8601 ou absent | Fin de la dernière mise à jour |
+| `wake.segments[]` | liste ordonnée, même format que `radio.segments[]` | Réveil (F36, F37) : `id` ∈ `reveil_meteo`, `reveil_horoscope`. Pas de nouvelles. L'application intercale ses rubriques locales (voir plus bas) |
+| `radio.segments[]` (journal) | liste ordonnée | Journal de 10 h (F32, F34), environ 10 min au total : `id` ∈ `intro`, `dossier_1`, `dossier_2`, `dossier_3`, `en_bref`, `cloture`. Chaque rubrique contient sa propre introduction (lien avec la précédente) et sa conclusion. Une édition V1 garde ses anciens `id` (`meteo`, `actualites`, `horoscope`…) |
+| `articles[].dossier` | entier 0 à 3, défaut 0 | Rang du dossier audio de l'article (1 à 3), 0 sinon |
+| `articles[].long_summary` | objet ou absent | Version longue écrite pour la une (F33) : `{ "paragraphs": ["…", "…"], "sources": ["franceinfo", …], "author": "…" }` (`author` : auteur et expertise si connus, sinon absent) ; neutre, sans balise `<en>` |
+| `articles[].follow_up` | objet ou absent | Sujet déjà traité dans le mois (F29) : `{ "date": "AAAA-MM-JJ", "title": "…", "url": "…" }` |
+
+**Réveil sur le téléphone (F36).** Ordre : salutation et date (texte local) → `reveil_meteo` → agenda (local) →
+tâches avec conseils (local, règles sur le téléphone) → `reveil_horoscope` → clôture locale (« votre journal vous
+attend à 10 heures »). Les rubriques locales ne quittent jamais le téléphone. Sans `wake` (édition V1),
+l'application garde l'ancien comportement.
+
+**Journal (F32).** À l'heure de la lettre (10 h par défaut, réglable), l'application télécharge la dernière
+révision, affiche la notification « lettre », puis la une et la radio `radio.segments[]` (sans agenda ni tâches).
+
 ## API du serveur (V1)
 
 Authentification : en-tête `Authorization: Bearer <jeton>`. Le jeton personnel est comparé à la variable
@@ -35,6 +58,8 @@ réglages de l'application. Choix V1 : plus simple et gratuit que Firebase Authe
 | `GET /v1/editions/{date}/fichiers/{chemin}` | Fichier de l'édition : audio (`audio/…`), `rapport.md`, `rapport.json` |
 | `GET /v1/rapports?jours=90` | Liste des dates disponibles avec le résumé de l'entonnoir |
 | `PUT /v1/profil` | Corps JSON : `naissance` (`date`, `heure`, `lieu`, `latitude`, `longitude`, `fuseau`) ou `null`, `meteo` (`lieu`, `latitude`, `longitude`), `nombre_articles`. Stocké côté serveur hors du dépôt Git ; remplace `config/naissance.yaml` |
+| `PUT /v1/retours/{article_id}` | Vote 👍 / 👎 sur un article (F28). Corps JSON : `{"vote": 1 \| -1 \| 0, "date": "AAAA-MM-JJ", "theme": "...", "source": "..."}` ; `0` annule le vote. `article_id` est l'`id` de l'article dans `edition.json` (lettres, chiffres, `-`, `_`, 64 caractères au plus). Réponse `{"ok": true}` ; 422 si le corps est invalide. Un nouveau vote sur le même article remplace le précédent. Stocké dans `retours.json` (`{"votes": {id: {article_id, vote, date, theme, source}}}`) |
+| `GET /v1/retours` | Relit `retours.json` : `{"votes": {...}}` (vide : `{"votes": {}}`) |
 
 Dans `edition.json` servi par l'API, `radio.segments[].audio` et `report.*` restent des chemins relatifs :
 l'application les résout en `/v1/editions/{date}/fichiers/{chemin}`.
@@ -56,3 +81,12 @@ L'application expose l'état de l'édition du jour en **lecture seule** (aucune 
 
 L'ouverture de l'écran Lettre passe l'état à `lue` ; le téléchargement d'une édition et l'ouverture notifient l'URI (`ContentResolver.notifyChange`).
 Sans serveur configuré, l'édition de démonstration compte comme présente.
+
+## Retours 👍 / 👎 (F28)
+
+- L'application garde chaque vote sur le téléphone (DataStore, pas de table Room) et l'envoie par `PUT /v1/retours/{id}` ; un envoi qui échoue (hors ligne, serveur arrêté) est retenté plus tard par WorkManager (attente du réseau, délai croissant).
+- Le serveur lit `retours.json` au moment de générer : chaque vote déplace de quelques points la part de la famille de thèmes (`balance.feedback.step`, 2 points), avec un poids qui décroît selon l'âge du vote (demi-vie 30 jours) ; la part finale reste entre la moitié et le double de la part de base, puis les parts sont ramenées à 100 %. Les votes sur une source ajoutent un léger bonus ou malus (au plus 0,10) à la composante `balance`.
+
+## Rapport (F27, F39)
+
+`rapport.json` contient en plus : `candidates` (les 25 candidats de la liste restreinte, retenus et écartés, avec `components` détaillés, `kept`, `reason`) et `balance` (`window_days`, `total`, `families` : `label`, `count`, `share`, `target`, `adjusted_target`, et `votes`). La composante `balance` apparaît dans `components` de chaque article.
