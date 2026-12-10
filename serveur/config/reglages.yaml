@@ -34,7 +34,12 @@ collect_workers: 16
 max_entries_per_feed: 30
 weather: {place: Besançon, latitude: 47.2378, longitude: 6.0241, timezone: Europe/Paris}
 gemini_model: gemini-flash-latest
-gemini_fallback_model: gemini-flash-lite-latest  # light model: triage, short summaries, wake-up; also the fallback of Flash
+gemini_fallback_model: gemini-flash-lite-latest  # light model: triage, short summaries, wake-up; last resort of Flash
+# V3 : secours quand Gemini est saturé, à la place de Flash-Lite (actif seulement si NVIDIA_API_KEY est fourni)
+llm_provider: gemini     # gemini ou nemotron (Nemotron seul, pour un essai)
+llm_backup: nemotron     # nemotron ou none
+nemotron_model: nvidia/nemotron-3-ultra-550b-a55b           # NVIDIA retire ses modèles : alerte « Secours … HTTP 410 » dans le rapport
+nemotron_fallback_model: nvidia/nemotron-3.5-lightning-30b-a3b  # mode nemotron seul : tri, réveil, résumés
 # Free tier budget (per day): 10 calls at most, 6 of them on Flash (night: 7 calls, 4 on Flash; update: 3, 2 on Flash)
 max_llm_calls: 10
 max_flash_calls: 6

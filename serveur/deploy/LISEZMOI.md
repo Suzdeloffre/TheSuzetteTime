@@ -54,6 +54,11 @@ nombre d'articles) depuis les réglages : il est gardé sur le serveur, jamais d
 - Budget Gemini (offre gratuite) : au plus 10 appels par jour, dont 6 sur Flash (nuit : 7 appels dont 4 sur Flash ;
   mise à jour : 3 appels dont 2 sur Flash). Réglages `max_llm_calls`, `max_flash_calls`, `update_max_llm_calls`,
   `update_max_flash_calls` dans `config/reglages.yaml`.
+- Secours de Gemini (V3) : quand Gemini est saturé, Nemotron Ultra (NVIDIA, gratuit) rédige à la place de Flash-Lite ;
+  le rapport le signale dans les alertes. Clé : secret `NVIDIA_API_KEY` (`printf 'nvapi-…' | gcloud secrets versions add
+  NVIDIA_API_KEY --data-file=-`). Sans ce secret, tout fonctionne comme avant. Les appels de secours comptent dans les
+  10 appels du jour, jamais dans les 6 sur Flash. Si le rapport affiche « Secours … HTTP 410 », NVIDIA a retiré le
+  modèle : changer `nemotron_model` dans `config/reglages.yaml`.
 - Si un jour la facture dépasse 1 € : `gcloud scheduler jobs pause suzette-nuit --location europe-west9`
   (et `suzette-maj`) arrête les générations.
 - Au-delà de 30 jours, l'audio (`.ogg`) d'une édition est supprimé automatiquement ; le texte (édition, rapport) est gardé 365 jours.

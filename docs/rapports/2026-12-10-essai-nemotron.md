@@ -65,3 +65,43 @@ les dossiers 1 et 2 portent sur les mêmes sujets (superbulles de la Voie lacté
 - `serveur/suzette/generate.py` : `make_llm()`.
 - `serveur/tests/test_nemotron.py` et scénario A-147.
 - Clé : `cles/nvidia.env` (`NVIDIA_API_KEY`), hors dépôt.
+
+## 4. Version V3 : Nemotron en secours de Gemini (décision du 10 décembre)
+
+Gemini reste l'IA principale. Nemotron Ultra prend le relais à la place de Flash-Lite :
+
+| Situation | Avant (V2) | V3 |
+|---|---|---|
+| Flash saturé (503, 429) | Flash-Lite, puis Flash | **Ultra**, puis Flash, puis Ultra, Flash-Lite en dernier recours |
+| Flash-Lite saturé (tri, réveil, résumés) | Flash-Lite ×4 | Flash-Lite et Ultra en alternance |
+| Budget Flash épuisé | Flash-Lite | **Ultra** d'abord |
+| Erreur dure de Gemini (402 du 2/12, clé refusée) | Script modèle sans IA | **Ultra** d'abord, puis script modèle |
+| Pas de clé NVIDIA | — | Comportement V2, à l'identique |
+
+Règles du secours, chacune tirée d'un échec réel pendant les essais :
+
+- **Sans raisonnement** : avec raisonnement, le journal a échoué 2 fois sur 3 (délai dépassé) ; sans, il est rédigé en 71 à 117 s.
+- **Ultra pour toutes les tâches** : Lightning, plus rapide, a perdu 6 versions longues sur 10 dans un essai.
+- **Réponse reçue au fil de l'eau** (streaming), limitée à 300 s ; décodage UTF-8 forcé (sinon « libÃ©rÃ© »).
+- **10 minutes au plus** de secours par génération, et secours coupé pour la nuit après un délai dépassé, un modèle
+  retiré (410), une clé refusée (401, 403) ou un modèle inconnu (404) : le job Cloud Run s'arrête à 20 minutes.
+- Une coupure réseau (`ReadTimeout`) est maintenant reconnue comme passagère et retentée (bogue trouvé pendant l'essai).
+- Consigne système propre à Nemotron : années en chiffres, noms français, aucune date modifiée, aucun commentaire sur
+  les données manquantes. Effet mesuré : « superbubbles » 7 → 0, « onde de Radcliffe » 0 → 3, date du paludisme corrigée.
+- Chaque relais est noté dans les alertes du rapport (« Gemini indisponible, rédigé par … (secours) »).
+- Les appels de secours comptent dans les 10 appels du jour, jamais dans les 6 sur Flash.
+
+### Essai de bout en bout (clé Gemini volontairement invalide, aucun appel Gemini décompté)
+
+| Essai | Réglage du secours | Durée | Journal | Versions longues |
+|---|---|---|---|---|
+| 1 | Ultra avec raisonnement | 808 s | Délai dépassé → script modèle | 10/10 |
+| 2 | + streaming, Lightning pour les petites tâches | 932 s | Délai dépassé → script modèle | 9/10 |
+| 3 | Sans raisonnement | 559 s | **Rédigé par Ultra** (117 s, 1 176 mots, 9 min 51) | 4/10 (Lightning) → Ultra remis |
+
+Radio de l'essai 3 : années en chiffres, noms français, chiffres exacts. Restent un ton moins « années 30 » que Gemini Flash,
+6 connecteurs logiques et 3 fautes d'orthographe (« Deuxièment », « Troisièment », « élévons ») visibles dans les sous-titres.
+
+### À vérifier après déploiement (A-150)
+
+Lire le rapport des nuits où Gemini est saturé : étapes de secours, durée totale sous 15 minutes, qualité de la radio.

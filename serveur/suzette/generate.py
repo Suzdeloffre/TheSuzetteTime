@@ -215,12 +215,17 @@ def _set_long(a: Article, long_version: dict | None, cross_texts: dict[str, list
 
 
 def _ask(llm, alerts: list[str], prompt: str, step: str, thinking: str | None, tier: str, label: str) -> dict | None:
-    """One Gemini call; any failure is a non-blocking alert and returns None."""
+    """One AI call; any failure is a non-blocking alert and returns None. Backup events become alerts too."""
     try:
         return llm.ask_json(prompt, step=step, thinking=thinking, tier=tier)
     except (LLMError, ValueError, AttributeError) as exc:
         alerts.append(f"{label} : {exc}")
         return None
+    finally:
+        notes = getattr(llm, "notes", None)
+        if isinstance(notes, list):
+            alerts.extend(notes)
+            notes.clear()
 
 
 def _build_content(day: date, selected: list[Article], settings: Settings, deps: Deps, llm, alerts: list[str],
@@ -450,7 +455,7 @@ def _finish_report(folder: Path, day: date, settings: Settings, funnel: dict, se
                      f"- Textes croisés (articles gratuits du même sujet) : {script_stats.get('cross_texts', 0)} "
                      f"texte(s), {script_stats.get('cross_chars', 0)} caractères\n"
                      f"- Contexte encyclopédique : {script_stats.get('context_items', 0)} résumé(s)\n")
-    lines.append(f"\n## Appels Gemini\n\n- Total : {calls['total']} (dont {calls['flash']} sur Flash)\n"
+    lines.append(f"\n## Appels IA\n\n- Total : {calls['total']} (dont {calls['flash']} sur Gemini Flash)\n"
                  + "".join(f"- {step} : " + ", ".join(f"{m} ×{n}" for m, n in models.items()) + "\n"
                           for step, models in calls["par_etape"].items()))
     with md.open("a", encoding="utf-8") as f:
@@ -732,8 +737,14 @@ def make_llm(settings: Settings, max_calls: int, max_flash_calls: int) -> LLM:
     if os.environ.get("SUZETTE_IA", settings.llm_provider) == "nemotron":
         return NemotronLLM(settings.nemotron_model, max_calls, fallback_model=settings.nemotron_fallback_model,
                            max_flash_calls=max_flash_calls) if os.environ.get("NVIDIA_API_KEY") else NoLLM()
+    backup = NemotronLLM(settings.nemotron_model, max_calls, fallback_model=settings.nemotron_fallback_model) \
+        if settings.llm_backup == "nemotron" and os.environ.get("NVIDIA_API_KEY") else None
+    if not os.environ.get("GEMINI_API_KEY"):
+        # No Gemini key: the backup alone (same budget), otherwise the template script.
+        return NemotronLLM(settings.nemotron_model, max_calls, fallback_model=settings.nemotron_fallback_model,
+                           max_flash_calls=max_flash_calls) if backup else NoLLM()
     return GeminiLLM(settings.gemini_model, max_calls, fallback_model=settings.gemini_fallback_model,
-                     max_flash_calls=max_flash_calls) if os.environ.get("GEMINI_API_KEY") else NoLLM()
+                     max_flash_calls=max_flash_calls, backup=backup)
 
 
 def main(argv: list[str] | None = None) -> int:
