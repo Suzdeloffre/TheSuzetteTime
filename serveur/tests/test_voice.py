@@ -123,7 +123,7 @@ def test_word_that_cannot_be_converted_is_read_as_french_text():
 
 def test_pauses_between_sentences_commas_and_paragraphs():
     from suzette.voice import synthesize_text, COMMA_PAUSE_S, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S
-    assert (COMMA_PAUSE_S, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S) == (0.4, 0.7, 1.1)  # 11 Dec: real pauses
+    assert (COMMA_PAUSE_S, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S) == (0.2, 0.7, 1.1)  # 11 Dec: comma chosen by ear (variant B)
     audio, rate = synthesize_text("Une phrase. Deux phrases.", RecSynth())
     assert len(audio) == 2 * 2205 + int(SENTENCE_PAUSE_S * rate)
     synth = RecSynth()
