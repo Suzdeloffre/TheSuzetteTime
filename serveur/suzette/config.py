@@ -68,6 +68,9 @@ class Settings:
     # Gemini free tier (V2, F31/F32): at most 10 calls a day, 6 of them on the main (Flash) model. The night
     # edition may use all of it but the update budget; the 9:30 update has its own, smaller limits.
     max_llm_calls: int = 10
+    # Topics the reader does not want (11 December: an airline IT outage in Japan): the AI triage notes them 0.15 at
+    # most, under the 0.2 that excludes an article (A-146).
+    low_interest_topics: list[str] = field(default_factory=list)
     max_flash_calls: int = 6
     update_max_llm_calls: int = 3
     update_max_flash_calls: int = 2

@@ -42,6 +42,10 @@ nemotron_model: nvidia/nemotron-3-ultra-550b-a55b           # NVIDIA retire ses 
 nemotron_fallback_model: nvidia/nemotron-3.5-lightning-30b-a3b  # mode nemotron seul : tri, réveil, résumés
 # Free tier budget (per day): 10 calls at most, 6 of them on Flash (night: 7 calls, 4 on Flash; update: 3, 2 on Flash)
 max_llm_calls: 10
+# Sujets qui n'intéressent pas la lectrice : le tri par l'IA leur donne 0,15 au plus, et un article sous 0,2 n'est jamais retenu.
+low_interest_topics:
+  - "incidents techniques du transport aérien ou ferroviaire (pannes informatiques, retards, annulations de vols, grèves), sauf en France"
+  - "résultats commerciaux et livraisons des compagnies aériennes"
 max_flash_calls: 6
 update_max_llm_calls: 3
 update_max_flash_calls: 2

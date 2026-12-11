@@ -399,7 +399,7 @@ def _prepare(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme
     with timer.step("tri_ia"):
         if llm.available and candidates:
             allowed = sorted(theme_weights)
-            answer = _ask(llm, alerts, scr.triage_prompt(candidates, allowed), "tri", settings.thinking_triage,
+            answer = _ask(llm, alerts, scr.triage_prompt(candidates, allowed, settings.low_interest_topics), "tri", settings.thinking_triage,
                           "lite", "Tri final par l'IA indisponible")
             if answer is not None:
                 try:

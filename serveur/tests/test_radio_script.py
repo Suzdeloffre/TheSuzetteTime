@@ -110,7 +110,7 @@ def test_prompt_asks_for_english_tags():
 def test_instructions_ask_for_french_names_and_commas():
     prompt = scr.journal_prompt(DAY, [make_article("Titre un")], {})
     for phrase in ("la Formule 1", "Jamais l'article anglais « The »", "Au plus un ou deux mots anglais par phrase",
-                   "annoncé par un mot français", "Une virgule à chaque respiration naturelle"):
+                   "annoncé par un mot français", "Une virgule à chaque respiration"):
         assert phrase in prompt, phrase
 
 

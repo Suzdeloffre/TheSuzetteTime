@@ -17,9 +17,10 @@ from .config import CONFIG_DIR, MODELS_DIR
 LENGTH_SCALE = 1.3
 NOISE_SCALE = 0.33
 NOISE_W_SCALE = 0.2
-COMMA_PAUSE_S = 0.25
-SENTENCE_PAUSE_S = 0.45
-PARAGRAPH_PAUSE_S = 0.8
+# 11 December 2026 (listening): "a real pause at each full stop or comma"; one brief = one paragraph.
+COMMA_PAUSE_S = 0.2  # chosen by ear on 11 December (variant B): about 0.65 s of silence with the voice's own margins
+SENTENCE_PAUSE_S = 0.7
+PARAGRAPH_PAUSE_S = 1.1
 PRONUNCIATION_PATH = CONFIG_DIR / "prononciation.yaml"
 FRENCH_PRONUNCIATION_PATH = CONFIG_DIR / "prononciation-fr.yaml"
 # Elided article or pronoun before a word of the French lexicon: its sound goes into the same phoneme block.
@@ -39,6 +40,36 @@ FRENCH_REPLACEMENTS = [("eə", "ɛʁ"), ("ɪə", "iʁ"), ("ʊə", "uʁ"), ("ɑː
                        ("ɜː", "œʁ"), ("əʊ", "o"), ("eɪ", "ɛj"), ("aɪ", "aj"), ("ɔɪ", "ɔj"), ("aʊ", "aw"),
                        ("ɹ", "ʁ"), ("ð", "z"), ("θ", "s"), ("ɪ", "i"), ("ʊ", "u"), ("ɒ", "ɔ"), ("æ", "a"),
                        ("ɐ", "a"), ("ʌ", "œ"), ("ː", "")]
+
+
+# English-only sounds that espeak "fr" emits when it guesses a word is English (Shoah -> "ʃəʊ", Insee -> "ɪnsiː",
+# OpenAI -> "əʊpən", Times -> "taɪmz"). The French voice never heard them in training and mumbles them: they are
+# moved to the nearest French sounds before synthesis. French phonemes are left untouched.
+_ENGLISH_ONLY = [(src, dst) for src, dst in FRENCH_REPLACEMENTS if src != "ː"]
+
+
+def frenchify_phonemes(phonemes: str) -> str:
+    for src, dst in _ENGLISH_ONLY:
+        phonemes = phonemes.replace(src, dst)
+    return phonemes
+
+
+# Short words right before a phoneme block: espeak reads "le" alone as a stressed pronoun ("lˈə-", 11 December).
+# They join the block, with the liaison before a vowel.
+ARTICLES = {"le": "lə", "la": "la", "les": "le", "du": "dy", "de": "də", "des": "de", "un": "œ̃", "une": "yn",
+            "au": "o", "aux": "o", "en": "ɑ̃"}
+LIAISONS = {"les": "z", "des": "z", "aux": "z", "un": "n", "en": "n"}
+_ARTICLE_BLOCK_RE = re.compile(r"(?<![\w'’-])(" + "|".join(ARTICLES) + r")\s+\[\[ ", re.IGNORECASE)
+_VOWELS = set("aeiouyɛɔœøəɑɪʊæɒʌɐ")
+
+
+def join_articles(text: str) -> str:
+    def merge(m: re.Match) -> str:
+        word = m.group(1).lower()
+        rest = text[m.end():].lstrip("ˈˌ")
+        liaison = LIAISONS.get(word, "") if rest[:1] in _VOWELS else ""
+        return f"[[ {ARTICLES[word]}{liaison} "
+    return _ARTICLE_BLOCK_RE.sub(merge, text)
 
 
 def load_lexicon(path: Path | None = None) -> dict[str, str]:
@@ -153,7 +184,7 @@ def piper_text(text: str, english: EnglishPhonemes | None = None, french: dict[s
             return m.group(1).strip() + m.group(2) + " "
         return f"[[ {phonemes}{m.group(2)} ]] "
 
-    return _TAG_RE.sub("", _EN_RE.sub(block, text)).strip()
+    return join_articles(_TAG_RE.sub("", _EN_RE.sub(block, text)).strip())
 
 
 class Synthesizer(Protocol):
@@ -177,6 +208,9 @@ class PiperSynthesizer:
         self._config = SynthesisConfig(length_scale=LENGTH_SCALE, noise_scale=NOISE_SCALE,
                                        noise_w_scale=NOISE_W_SCALE)
         self._voice = PiperVoice.load(model)
+        phonemize = self._voice.phonemize
+        # Every sentence goes through frenchify_phonemes (English sounds guessed by espeak -> French sounds).
+        self._voice.phonemize = lambda text: [list(frenchify_phonemes("".join(p))) for p in phonemize(text)]
         self._espeak = EspeakPhonemizer(self._voice.espeak_data_dir)
         self.english = EnglishPhonemes(espeak=self._espeak_en)
 

@@ -32,7 +32,8 @@ Tu es journaliste de **The Suzette Time**. Tu prépares le dossier d'un article 
    l'ordre utile au lecteur, cite les sources et signale ce qui vient d'ailleurs que de l'article ; `author` : l'auteur
    et son expertise s'ils sont connus, sinon une chaîne vide.
 3. `notes_radio` : 200 à 300 mots de notes continues pour le présentateur : les faits dans l'ordre qui, quoi, où,
-   quand, pourquoi, conséquences ; les divergences entre sources ; ce qui vient de l'encyclopédie ; l'auteur ; la
+   quand, pourquoi, conséquences ; chaque définition ou présentation tirée de l'encyclopédie placée **juste après
+   la première mention** du terme ou de la personne, jamais regroupée à la fin ; les divergences entre sources ; l'auteur ; la
    phrase `deja_traite` si elle est fournie. Pas de ton radio, pas de formules : des faits.
 
 ## Versions longues des autres articles

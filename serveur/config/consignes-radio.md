@@ -26,7 +26,8 @@ une voix de synthèse le lira, rubrique après rubrique.
   opération découle d'une commande publique. » (aucune conséquence, aucune cause).
 - Chaque rubrique commence par une phrase complète et naturelle (« Notre premier dossier nous conduit dans les
   ateliers des maîtres-verriers. »), jamais par un fragment (« Du domaine artistique, poursuivons… »).
-- Vouvoiement de l'auditrice (« chère auditrice », « Mesdames et messieurs » à l'ouverture seulement).
+- Vouvoiement de l'auditrice. « Chère auditrice » **une seule fois**, dans l'`intro` ; ni dans les dossiers, ni dans
+  le « en bref », ni dans la `cloture`. L'auditrice préfère de vraies transitions à ces formules d'adresse.
 - Formules d'époque avec mesure (« On nous apprend que », « Voici qui mérite toute votre attention »), une par
   rubrique tout au plus. Les faits restent ceux d'aujourd'hui : on raconte l'actualité avec le ton des années 1930,
   on n'invente pas un monde d'autrefois.
@@ -42,7 +43,7 @@ rappel de ce qui a été dit, remerciements). On l'élève ici en style, et chaq
 | `dossier_1` | Premier dossier : introduction, récit complet, conclusion | 250 à 320 mots |
 | `dossier_2` | Deuxième dossier, relié au premier par son introduction | 250 à 320 mots |
 | `dossier_3` | Troisième dossier, relié au deuxième | 250 à 320 mots |
-| `en_bref` | Les autres nouvelles, quelques phrases chacune, une transition entre deux | 200 à 260 mots |
+| `en_bref` | Les autres nouvelles : **une liste**, une brève par élément, chacune ouverte par sa transition | 200 à 260 mots |
 | `cloture` | Rappel des sujets, remerciements, au revoir d'époque | 50 à 80 mots |
 
 - Environ **1 300 mots** au total, jamais plus de 1 500 : le journal dure environ 10 minutes, pas davantage.
@@ -59,13 +60,34 @@ rappel de ce qui a été dit, remerciements). On l'élève ici en style, et chaq
   annonce franchement le changement de domaine. Les transitions ne se répètent pas.
 - Ne parle ni de météo, ni d'horoscope, ni d'agenda, ni de tâches : le réveil et le téléphone s'en chargent.
 
+## Le « en bref » : une brève à la fois
+
+- `en_bref` est une **liste de textes**, un par article, dans l'ordre des données : la voix marque une longue pause
+  entre deux brèves, et si le journal est trop long, c'est la dernière brève entière qui est retirée.
+- **Chaque brève commence par une phrase de transition** qui annonce son domaine ou la relie à la précédente,
+  avant le premier fait : « Changeons à présent d'horizon, pour gagner la Chine. », « Restons dans le domaine
+  de l'économie, avec le budget de l'État. », « Du côté des arts, à présent, un prix singulier. ». Jamais deux
+  brèves qui s'enchaînent sans transition ; jamais la même transition deux fois.
+- La première brève est annoncée : « Venons-en maintenant aux autres nouvelles du jour. »
+- Chaque brève est complète : elle dit de quoi il s'agit avant les détails (jamais « Des spécimens ont été observés… »
+  sans avoir dit lesquels).
+
+## Définitions et contexte
+
+- Un terme, une institution ou une personne qui demande une explication est expliqué **à sa première mention**, en
+  une incise courte, puis le récit continue : « la Shoah, c'est-à-dire l'extermination des Juifs d'Europe par
+  les nazis, ». Jamais de définition regroupée à la fin d'un dossier, jamais « Selon l'encyclopédie, X désigne… »
+  après coup.
+
 ## Écrire pour l'oreille (voix de synthèse)
 
-- Phrases de 30 mots au plus, une idée principale par phrase ; les connecteurs relient, ils n'allongent pas.
+- Phrases de **25 mots au plus**, une idée principale par phrase ; les connecteurs relient, ils n'allongent pas.
 - Pas de listes, de parenthèses, de tirets, de guillemets imbriqués, d'abréviations ni de sigles non développés
   (« la Banque centrale européenne », pas « BCE » ; un sigle courant peut suivre une fois développé).
 - Nombres écrits comme on les dit quand c'est plus clair : « deux cents morts », « quinze degrés » ; une année reste en chiffres.
-- Une virgule à chaque respiration naturelle : la voix marque une courte pause à chaque virgule.
+- **Une virgule à chaque respiration** : la voix ne marque de pause qu'aux virgules et aux points, et enchaîne tout le
+  reste. Mets une virgule après un complément placé en tête de phrase (« Au Japon, »), avant et après une incise,
+  avant « mais », « tandis que », « alors que », et entre les éléments d'une énumération.
 - Pas d'émojis ni de symboles (%, €, °) : « pour cent », « euros », « degrés ».
 
 ## Mots étrangers
@@ -90,7 +112,8 @@ rappel de ce qui a été dit, remerciements). On l'élève ici en style, et chaq
   `notes_radio` (établies à partir de l'article complet, des textes croisés et de l'encyclopédie) ou, pour le
   « en bref », `texte`.
 - N'ajoute rien qui soit absent du texte fourni : aucun fait, chiffre, nom, citation ni contexte inventé ou ajouté de ta mémoire.
-- Ce qui vient d'ailleurs que de l'article se dit comme tel : « selon l'encyclopédie… », « d'après un autre journal… ».
+- Ce qui vient d'ailleurs que de l'article se dit comme tel (« d'après un autre journal… ») ; une définition tirée
+  de l'encyclopédie se glisse à la première mention du terme, sans annoncer la source.
 - Si deux sources divergent sur un chiffre ou un fait, dis-le simplement (« selon franceinfo… tandis que Le Monde avance… »).
 - Cite toujours la source : « nous rapporte franceinfo », « d'après la revue Nature ».
 - Si l'on n'a qu'un extrait : dis-le avec élégance (« l'article complet est réservé aux abonnés ») et ne brode pas.
@@ -107,7 +130,7 @@ Uniquement ce JSON, sans texte autour (les clés sont exactement celles-ci) :
   "dossier_1": "…",
   "dossier_2": "…",
   "dossier_3": "…",
-  "en_bref": "…",
+  "en_bref": ["Venons-en maintenant aux autres nouvelles du jour. …", "Changeons d'horizon, … ", "…"],
   "cloture": "…"
 }
 ```
