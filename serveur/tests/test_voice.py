@@ -75,7 +75,7 @@ def test_punctuation_after_english_block_is_kept_inside_it_and_a_space_follows()
     en = _en({"nature": "nˈɛjtʃœ"})
     assert piper_text("Selon <en>Nature</en>, une étude.", en) == "Selon [[ nˈɛjtʃœ, ]] une étude."
     assert piper_text("Voir <en>Nature</en>. Fin", en) == "Voir [[ nˈɛjtʃœ. ]] Fin"
-    assert piper_text("La <en>Nature</en>mot", en) == "La [[ nˈɛjtʃœ ]] mot"
+    assert piper_text("La <en>Nature</en>mot", en) == "[[ la nˈɛjtʃœ ]] mot"  # article joined (11 Dec)
 
 
 def test_pause_after_comma_even_after_an_english_block():
@@ -123,7 +123,7 @@ def test_word_that_cannot_be_converted_is_read_as_french_text():
 
 def test_pauses_between_sentences_commas_and_paragraphs():
     from suzette.voice import synthesize_text, COMMA_PAUSE_S, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S
-    assert (COMMA_PAUSE_S, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S) == (0.25, 0.45, 0.8)
+    assert (COMMA_PAUSE_S, SENTENCE_PAUSE_S, PARAGRAPH_PAUSE_S) == (0.4, 0.7, 1.1)  # 11 Dec: real pauses
     audio, rate = synthesize_text("Une phrase. Deux phrases.", RecSynth())
     assert len(audio) == 2 * 2205 + int(SENTENCE_PAUSE_S * rate)
     synth = RecSynth()
@@ -182,15 +182,41 @@ def test_A149_french_words_read_wrongly_get_their_phonemes():
     assert {"cosmos", "gaz", "hitler", "airbus", "new york"} <= set(fr)
     en = _en()
     assert piper_text("Étoiles, gaz et poussières.", en, fr) == f"Étoiles, [[ {fr['gaz']} ]] et poussières."
-    assert piper_text("vers le cosmos.", en, fr) == f"vers le [[ {fr['cosmos']}. ]]"
+    assert piper_text("vers le cosmos.", en, fr) == f"vers [[ lə {fr['cosmos']}. ]]"
     assert piper_text("d'Adolf Hitler, tout", en, fr) == f"d'Adolf [[ {fr['hitler']}, ]] tout"
     assert piper_text("tandis qu’Airbus conserve", en, fr) == f"tandis [[ k{fr['airbus']} ]] conserve"
     assert piper_text("À NEW  YORK, la robe", en, fr) == f"À [[ {fr['new york']}, ]] la robe"
     # Whole words only, and English passages keep their own lexicon
     assert piper_text("le gazon des cosmonautes", en, fr) == "le gazon des cosmonautes"
-    assert piper_text("Le <en>New York</en> Times", _en({"new": "nju", "york": "jˈɔʁk"}), fr) == "Le [[ nju jˈɔʁk ]] Times"
+    assert piper_text("Le <en>New York</en> Times", _en({"new": "nju", "york": "jˈɔʁk"}), fr) == "[[ lə nju jˈɔʁk ]] Times"
 
 
 def test_A149_french_lexicon_never_reaches_subtitles():
     from suzette.voice import subtitles
     assert subtitles("Le gaz de New York.", 3.0)[0]["text"] == "Le gaz de New York."
+
+
+def test_A154_english_sounds_guessed_by_espeak_become_french():
+    # 11 December: espeak "fr" read Shoah "ʃəʊ", Insee "ɪnsiː", OpenAI "əʊpən": sounds the French voice mumbles.
+    from suzette.voice import frenchify_phonemes
+    assert frenchify_phonemes("la- ʃˈəʊ ɪnsˈiː ˈəʊpən") == "la- ʃˈo insˈi ˈopən"
+    assert frenchify_phonemes("lə- kɔsmˈɔs ʒeneʁˈe ɑ̃ fʁɑ̃sˈɛ") == "lə- kɔsmˈɔs ʒeneʁˈe ɑ̃ fʁɑ̃sˈɛ"  # French untouched
+
+
+def test_A154_article_joins_the_phoneme_block_with_liaison():
+    # "le" alone before a block was read as a stressed pronoun ("lˈə-"), a hiatus between two words.
+    from suzette.voice import join_articles
+    assert join_articles("le [[ ɡˈazə ]] et les [[ ɔpœn ]] et un [[ ɛʁlˈajn ]].") == \
+        "[[ lə ɡˈazə ]] et [[ lez ɔpœn ]] et [[ œ̃n ɛʁlˈajn ]]."
+    assert join_articles("Il le [[ dit ]]") == "Il [[ lə dit ]]"
+    assert join_articles("telle [[ x ]]") == "telle [[ x ]]"  # only whole words
+
+
+def test_A154_words_reported_on_11_december_are_in_the_lexicon():
+    from suzette.voice import load_french_lexicon, piper_text, EnglishPhonemes
+    fr = load_french_lexicon()
+    for word in ["shoah", "auschwitz", "maryland", "diffuse", "rediffuse", "insee", "chatgpt", "openai", "airline",
+                 "airlines", "japan airlines"]:
+        assert word in fr, word
+    text = piper_text("L'Insee et la Shoah, France 24 rediffuse.", EnglishPhonemes({}), fr)
+    assert text == f"[[ l{fr['insee']} ]] et [[ la {fr['shoah']}, ]] France 24 [[ {fr['rediffuse']}. ]]"

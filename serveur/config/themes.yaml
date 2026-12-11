@@ -5,8 +5,8 @@
 #   keyword_max_hits mots). Majuscules, accents et tirets ignorés. obligatoire: true → sans aucun de ces mots,
 #   le thème n'est jamais choisi par le contenu (le modèle rapprochait à tort des articles de « moto » et « f1»).
 voyage:
-  fr: "Voyage, tourisme, destinations, vacances, compagnies aériennes, trains, croisières, séjours, guide de voyage"
-  en: "Travel, tourism, destinations, holidays, airlines, trains, cruises, trips, travel guide"
+  fr: "Voyage, tourisme, destinations, découverte d'un pays ou d'une ville, vacances, séjours, randonnée, trains de nuit, croisières, récit de voyage, guide de voyage"
+  en: "Travel, tourism, destinations, discovering a country or a city, holidays, trips, hiking, night trains, cruises, travel writing, travel guide"
 region_bfc:
   fr: "Actualité locale de Bourgogne-Franche-Comté : Dijon, Besançon, Doubs, Jura, Côte-d'Or, Saône-et-Loire, Yonne, Nièvre, Haute-Saône, Territoire de Belfort"
   en: "Local news from Bourgogne-Franche-Comté, eastern France: Dijon, Besançon, Doubs, Jura, Burgundy, Franche-Comté"

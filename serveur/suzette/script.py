@@ -23,7 +23,8 @@ def date_fr(day: date) -> str:
     return f"{WEEKDAYS[day.weekday()]} {day.day} {MONTHS[day.month - 1]} {day.year}"
 
 
-def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = None) -> str:
+def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = None,
+                  low_interest: list[str] | None = None) -> str:
     """One call for the shortlist: importance notes (unchanged key ``notes``), plus theme and labels per id (V2, F25/F26)."""
     allowed = list(allowed_themes) if allowed_themes else sorted({t for a in candidates for t in [a.theme, *a.themes]})
     items = [{"id": a.id, "titre": a.title, "extrait": a.excerpt[:160], "theme": a.theme, "source": a.source,
@@ -35,7 +36,10 @@ def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = 
             "region_bfc si l'article parle de la Bourgogne-Franche-Comté, quelle que soit la source ; un article d'un "
             "journal régional qui parle d'un autre pays relève de international_geo. Les étiquettes sont 2 à 5 mots-clés "
             "en minuscules (lieux, personnes, organisations), la première étant le sujet suivi, court "
-            "(ex. « présidentielle 2027 »). Réponds uniquement en JSON : {\"notes\": {\"<id>\": <note>}, "
+            "(ex. « présidentielle 2027 »). "
+            + (("Sujets qui n'intéressent pas la lectrice (note 0,15 au plus) : " + " ; ".join(low_interest) + ". ")
+               if low_interest else "")
+            + "Réponds uniquement en JSON : {\"notes\": {\"<id>\": <note>}, "
             "\"themes\": {\"<id>\": \"<theme>\"}, \"etiquettes\": {\"<id>\": [\"<sujet suivi>\", \"<étiquette>\"]}}.\n"
             + json.dumps(items, ensure_ascii=False))
 
@@ -78,10 +82,10 @@ FALLBACK_CONSIGNES = (
     "relie à la précédente et finit par une conclusion. N'ajoute rien qui soit absent du texte fourni. "
     "Entoure de <en>…</en> les passages à prononcer à l'anglaise. Ne parle ni d'agenda ni de tâches. "
     "Réponds uniquement en JSON : {\"intro\": \"…\", \"dossier_1\": \"…\", \"dossier_2\": \"…\", "
-    "\"dossier_3\": \"…\", \"en_bref\": \"…\", \"cloture\": \"…\"}.")
+    "\"dossier_3\": \"…\", \"en_bref\": [\"…\", \"…\"], \"cloture\": \"…\"}.")
 FALLBACK_DOSSIER_CONSIGNES = (
     "Tu es journaliste. Écris un dossier neutre et fidèle, uniquement d'après les textes fournis (article, textes "
-    "croisés, encyclopédie) ; ce qui vient de l'encyclopédie est dit comme tel. Réponds uniquement en JSON : "
+    "croisés, encyclopédie) ; une définition tirée de l'encyclopédie se place à la première mention du terme. Réponds uniquement en JSON : "
     "{\"analyse\": {...}, \"long_summary\": {\"paragraphs\": [...], \"author\": \"\"}, \"notes_radio\": \"…\"}.")
 
 
@@ -240,6 +244,9 @@ def check_journal(ai: dict, articles: list[Article], template: dict[str, str]) -
     alerts: list[str] = []
     for key in texts:
         value = ai.get(key)
+        if isinstance(value, list):
+            # "en_bref" is a list of briefs (11 December): one paragraph each, a long pause between two.
+            value = "\n".join(v.strip() for v in value if isinstance(v, str) and v.strip())
         if isinstance(value, str) and value.strip():
             texts[key] = value.strip()
         elif key.startswith("dossier_"):
@@ -248,16 +255,26 @@ def check_journal(ai: dict, articles: list[Article], template: dict[str, str]) -
 
 
 def fit_duration(texts: dict[str, str], max_words: int = MAX_WORDS) -> tuple[dict[str, str], bool]:
-    """Cut the journal to ``max_words``: from the longest section, drop the second-to-last sentence (the opening
-    and the conclusion stay). Returns (texts, was_cut)."""
+    """Cut the journal to ``max_words``, from the longest section: in the "en bref", the last whole brief (one per
+    line); elsewhere the second-to-last sentence (the opening and the conclusion stay). A brief is never cut in the
+    middle: on 11 December, cutting sentences dropped the Turner Prize and left the octopus brief without its
+    opening. Returns (texts, was_cut)."""
     texts = dict(texts)
     cut = False
     while word_count(texts) > max_words:
-        key = max(texts, key=lambda k: len(texts[k].split()))
-        sentences = re.split(r"(?<=[.!?…])\s+", texts[key].strip())
-        if len(sentences) < 3:
+        for key in sorted(texts, key=lambda k: len(texts[k].split()), reverse=True):
+            if key == "en_bref":
+                briefs = [b for b in texts[key].split("\n") if b.strip()]
+                if len(briefs) >= 2:
+                    texts[key] = "\n".join(briefs[:-1])
+                    break
+                continue
+            sentences = re.split(r"(?<=[.!?…])\s+", texts[key].strip())
+            if len(sentences) >= 3:
+                del sentences[-2]
+                texts[key] = " ".join(sentences)
+                break
+        else:
             break
-        del sentences[-2]
-        texts[key] = " ".join(sentences)
         cut = True
     return texts, cut
