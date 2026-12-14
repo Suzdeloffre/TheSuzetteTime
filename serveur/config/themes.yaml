@@ -5,8 +5,8 @@
 #   keyword_max_hits mots). Majuscules, accents et tirets ignorés. obligatoire: true → sans aucun de ces mots,
 #   le thème n'est jamais choisi par le contenu (le modèle rapprochait à tort des articles de « moto » et « f1»).
 voyage:
-  fr: "Voyage, tourisme, destinations, découverte d'un pays ou d'une ville, vacances, séjours, randonnée, trains de nuit, croisières, récit de voyage, guide de voyage"
-  en: "Travel, tourism, destinations, discovering a country or a city, holidays, trips, hiking, night trains, cruises, travel writing, travel guide"
+  fr: "Voyage et cultures du monde : découverte d'un pays, de ses habitants et de ses traditions, anthropologie, ethnologie, monuments et patrimoine à l'étranger, effets du tourisme sur les lieux et les habitants (surtourisme), récit de voyage, guide pour découvrir un pays, randonnée, trains de nuit"
+  en: "Travel and world cultures: discovering a country, its people and traditions, anthropology, ethnology, monuments and heritage abroad, effects of tourism on places and residents (overtourism), travel writing, guide to a country, hiking, night trains"
 region_bfc:
   fr: "Actualité locale de Bourgogne-Franche-Comté : Dijon, Besançon, Doubs, Jura, Côte-d'Or, Saône-et-Loire, Yonne, Nièvre, Haute-Saône, Territoire de Belfort"
   en: "Local news from Bourgogne-Franche-Comté, eastern France: Dijon, Besançon, Doubs, Jura, Burgundy, Franche-Comté"
@@ -84,11 +84,11 @@ moto:
               Kawasaki, Suzuki, Honda, Harley, Harley-Davidson, KTM, Aprilia, Royal Enfield, BMW Motorrad,
               motorcycle, motorcycles, motorbike, motorbikes, biker, bikers, rider, riders]
 danse:
-  fr: "Danse : ballet, chorégraphie, danseurs, danse contemporaine, tango, spectacle de danse"
-  en: "Dance: ballet, choreography, dancers, contemporary dance, tango, dance performance"
+  fr: "Danse : ballet, chorégraphie, danseurs, danse contemporaine, tango, flamenco, street jazz, danses urbaines, spectacle de danse"
+  en: "Dance: ballet, choreography, dancers, contemporary dance, tango, flamenco, street jazz, urban dance, dance performance"
 musique:
-  fr: "Musique : concerts, albums, compositeurs, orchestre, chanteurs, festival de musique, opéra"
-  en: "Music: concerts, albums, composers, orchestra, singers, music festival, opera"
+  fr: "Musique : jazz, pop, rock, musique indépendante et alternative, musique classique, concerts, albums, compositeurs, orchestre, chanteurs, festival de musique, opéra, industrie musicale"
+  en: "Music: jazz, pop, rock, indie and alternative music, classical music, concerts, albums, composers, orchestra, singers, music festival, opera, music industry"
 mode:
   fr: "Mode : vêtements, défilés, stylistes, tendances, collections, Fashion Week, textile"
   en: "Fashion: clothing, runway shows, designers, trends, collections, Fashion Week, textiles"
@@ -110,8 +110,15 @@ art:
               beaux livres, art contemporain, Louvre, orsay, biennale, painting, painter, sculpture, sculptor, museum,
               exhibition, gallery, artist, artists, artwork, heritage, photography]
 architecture_design:
-  fr: "Architecture et design : bâtiments, urbanisme, architectes, mobilier, design d'intérieur, rénovation"
-  en: "Architecture and design: buildings, urban planning, architects, furniture, interior design, renovation"
+  fr: "Architecture, patrimoine et design : bâtiments, monuments, cathédrales, restauration du patrimoine, vitraux, débat autour d'un projet architectural, urbanisme, architectes, mobilier, design d'intérieur, rénovation"
+  en: "Architecture, heritage and design: buildings, monuments, cathedrals, heritage restoration, stained glass, debates on an architectural project, urban planning, architects, furniture, interior design, renovation"
+  mots_cles: [architecture, architecte, architectes, patrimoine, monument, monuments, cathédrale, vitrail, vitraux, restauration,
+              Notre-Dame, urbanisme, bâtiment, édifice, architect, architecture, heritage, cathedral, stained glass, restoration]
+animes_bd_series:
+  fr: "Animés, mangas, bandes dessinées, romans graphiques, séries et cinéma : œuvres marquantes, auteurs, studios, histoire et analyse, festival d'Angoulême, tendances de fond"
+  en: "Anime, manga, comics, graphic novels, TV series and cinema: landmark works, authors, studios, history and analysis, festivals, long-term trends"
+  mots_cles: [manga, mangas, animé, animés, anime, bande dessinée, bandes dessinées, BD, roman graphique, mangaka, série, séries,
+              cinéma, film, réalisateur, réalisatrice, Angoulême, studio Ghibli, comics, graphic novel, TV series, director]
 verification_faits:
   fr: "Vérification des faits : un journaliste vérifie si une affirmation, une image ou une vidéo virale est vraie ou fausse, fact-checking, intox, canular"
   en: "Fact-checking: a journalist checks whether a claim, image or viral video is true or false, hoax, debunking"

@@ -16,7 +16,8 @@ OTHER = "other"
 
 # Family -> themes (identifiers from sources.yaml)
 DEFAULT_FAMILIES: dict[str, list[str]] = {
-    "art_culture": ["art", "musique", "danse", "architecture_design", "mode", "couture_crochet_broderie", "luxe"],
+    "art_culture": ["art", "musique", "danse", "architecture_design", "mode", "couture_crochet_broderie", "luxe",
+                    "animes_bd_series"],
     "science_innovation_ecology": ["sciences_nature", "environnement", "informatique", "innovation", "psychologie",
                                    "verification_faits"],
     "economy": ["economie_alternative", "economie_finance"],

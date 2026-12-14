@@ -21,7 +21,7 @@ freshness_curve: cosine   # cosine (douce) ou linear
 # Importance G : nombre de titres similaires (similarité >= ce seuil, toutes sources) ; 1 titre 0,2 ... 5 ou plus 1,0
 importance_sim_threshold: 0.7
 # Thèmes de fond : fenêtre de 15 jours au lieu de 5
-deep_themes: [sciences_nature, couture_crochet_broderie, art, psychologie, danse, musique, architecture_design]
+deep_themes: [sciences_nature, couture_crochet_broderie, art, psychologie, danse, musique, architecture_design, animes_bd_series, voyage]
 novelty_days: 7
 novelty_sim_low: 0.55     # en dessous : article inédit (N = 1)
 novelty_sim_high: 0.90    # au dessus : déjà couvert (N = 0)
@@ -56,7 +56,11 @@ low_interest_topics:
   - "résultats commerciaux et livraisons des compagnies aériennes"
   - "concours de beauté (Miss France et ses candidates), téléréalité, émissions de divertissement télévisées"
   - "vie privée et actualité des célébrités (people), jeux télévisés"
-  - "actualité de divertissement des grandes sagas et franchises (Harry Potter, Star Wars, Marvel), sauf analyse de fond"
+  - "promotion ordinaire de films, de séries et de grandes franchises (Harry Potter, Star Wars, Marvel : bande-annonce, casting, box-office), sauf œuvre vraiment marquante, originale ou analyse de fond"
+  - "conquête spatiale, astronomie, fusées, satellites"
+  - "énergie (production d'électricité, pétrole, gaz, nucléaire, renouvelables), sauf enjeu de société majeur"
+  - "faits divers nationaux ou étrangers sans enjeu de société (crimes, accidents, procès) ; en Bourgogne-Franche-Comté, un fait divers marquant reste possible"
+  - "résultats trimestriels d'entreprise et mouvements de bourse ordinaires, sauf évolution économique ou financière nette et expliquée"
 # Articles écartés dès la collecte (A-163). Expressions régulières (majuscules ignorées) sur le titre, l'adresse, le
 # début de l'extrait ; categories : étiquettes du flux (ex. « The Download » chez MIT Technology Review).
 content_exclusions:
@@ -114,7 +118,7 @@ balance:
   span: 1.5               # écart (en articles) qui fait passer la composante de 0,5 à 1 ou 0
   shares: {art_culture: 20, science_innovation_ecology: 25, economy: 15, international: 10, travel_lifestyle: 10, motorsport_mechanics: 10, french_politics: 5, region_bfc: 5}
   families:
-    art_culture: [art, musique, danse, architecture_design, mode, couture_crochet_broderie, luxe]
+    art_culture: [art, musique, danse, architecture_design, mode, couture_crochet_broderie, luxe, animes_bd_series]
     science_innovation_ecology: [sciences_nature, environnement, informatique, innovation, psychologie, verification_faits]
     economy: [economie_alternative, economie_finance]
     international: [international_geo]

@@ -222,7 +222,8 @@ NEMOTRON_SYSTEM = ("Réponds uniquement par un objet JSON valide. Respecte stric
                    "en particulier : une année s'écrit toujours en chiffres (2026, jamais « deux mille vingt-six ») ; "
                    "emploie le nom français quand il existe et traduis les termes anglais (« superbulles », "
                    "« l'onde de Radcliffe ») ; ne change aucune date ni aucun chiffre des données : en cas de doute, "
-                   "omets-le ; ne commente jamais à l'antenne les données manquantes.")
+                   "omets-le ; quand une information importante manque (qui décide, combien, l'avis des intéressés…), "
+                   "dis-le une fois, brièvement et naturellement, sans formule technique sur « les données ».")
 _THINK_RE = re.compile(r"<think>.*?</think>", re.S)
 
 

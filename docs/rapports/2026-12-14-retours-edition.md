@@ -59,3 +59,23 @@ Travail découpé entre trois agents (Sonnet) : application, choix des articles,
 - La règle « un seul sujet par dossier » repose sur les consignes, sans contrôle dans le code.
 - À vérifier sur le téléphone : l'écran du réveil sur l'écran verrouillé (autorisation « plein écran » sous Android 14),
   les boutons de la notification, l'écoute de l'édition suivante (A-172).
+
+## Second lot : portrait de lectrice (soir du 14 décembre)
+
+Le portrait a été rédigé avec la lectrice, puis trois réglages du serveur ont été alignés sur ce portrait :
+
+- **Ce qui manque.** La consigne du secours Nemotron (« ne commente jamais les données manquantes ») est remplacée.
+  Désormais, Gemini comme Nemotron disent une fois, simplement, ce qui manque d'important. Cette règle est aussi dans
+  les consignes des dossiers et de la radio (A-173).
+- **Voyage.** Le thème est redéfini : cultures, anthropologie, monuments étrangers, effets du tourisme, guides de pays.
+  Il passe en fenêtre de 15 jours. Air Journal et TourMaG sont retirés. Deux flux sont ajoutés : Journal du Japon et
+  UNESCO Patrimoine mondial (A-174).
+- **Intérêts et sujets écartés** (A-175) :
+  - nouveau thème `animes_bd_series`, avec ActuaBD, Le Monde BD, Bodoï et franceinfo Séries ;
+  - le patrimoine et les vitraux entrent dans l'architecture, avec deux flux : Le Monde Patrimoine et La Tribune de l'Art ;
+  - les descriptions de la danse et de la musique sont précisées ;
+  - nouveaux sujets sans intérêt : l'espace, l'énergie, les faits divers hors région, la bourse ordinaire et la promotion
+    ordinaire de films.
+- **Toujours sans flux valide** : danse de fond (tango, flamenco, street jazz), crochet et broderie, anthropologie.
+  Le détail est dans `docs/sources-non-retenues.md`.
+- Le portrait est écrit dans les réglages du téléphone et envoyé au serveur.
