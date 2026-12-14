@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.example.thesuzettetime.settings.PORTRAIT_MAX
 import com.example.thesuzettetime.settings.Settings
 import com.example.thesuzettetime.ui.Steampunk
 import java.time.DayOfWeek
@@ -166,6 +167,19 @@ fun SettingsScreen(
         Slider(
             value = draft.speechRate, onValueChange = { draft = draft.copy(speechRate = (Math.round(it * 20) / 20f)) },
             valueRange = 0.5f..2f, modifier = Modifier.testTag("rate_slider"),
+        )
+
+        Section("Mon portrait de lectrice")
+        OutlinedTextField(
+            draft.readerPortrait, { draft = draft.copy(readerPortrait = it.take(PORTRAIT_MAX)) },
+            Modifier.fillMaxWidth().testTag("reader_portrait"),
+            label = { Text("Mon portrait de lectrice") }, minLines = 4, maxLines = 12,
+            supportingText = {
+                Text(
+                    "Qui je suis, ce qui m'intéresse, ce que je ne veux plus entendre, ce que j'attends d'un article, " +
+                        "les sources que j'aime ou non (${draft.readerPortrait.length}/$PORTRAIT_MAX)"
+                )
+            },
         )
 
         Section("Serveur")

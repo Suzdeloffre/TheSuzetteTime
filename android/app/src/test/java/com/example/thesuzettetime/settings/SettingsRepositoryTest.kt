@@ -89,4 +89,12 @@ class SettingsRepositoryTest {
         prefilled.save(prefilled.current().copy(serverUrl = "https://autre.run.app"))
         assertEquals("https://autre.run.app", prefilled.current().serverUrl)
     }
+
+    @Test fun A161_readerPortraitIsPersistedAndDefaultsToEmpty() = runBlocking {
+        assertEquals("", repo.current().readerPortrait)
+        repo.save(repo.current().copy(readerPortrait = "Je lis le matin.\nPas de sport."))
+        assertEquals("Je lis le matin.\nPas de sport.", repo.current().readerPortrait)
+        repo.save(repo.current().copy(readerPortrait = "x".repeat(5000)))
+        assertEquals(PORTRAIT_MAX, repo.current().readerPortrait.length)
+    }
 }

@@ -1,6 +1,14 @@
 # Réglages du moteur éditorial (copiés dans chaque rapport). Aucun secret ici.
 max_articles: 6          # 5 à 10
 max_per_theme: 2
+# Diversité des sources (A-164) : au plus ce nombre d'articles d'une même source dans une édition (0 = sans limite)
+max_per_source: 1
+max_per_source_by_theme: {region_bfc: 2}   # la presse régionale a peu de sources : 2 permis pour ce thème
+# Rotation des sources entre les jours (A-165) : une source retenue dans les N derniers jours perd 0,05 de note
+# par article retenu, au plus 0,15 (N = 0 : désactivé)
+source_rotation_days: 3
+source_rotation_penalty: 0.05
+source_rotation_cap: 0.15
 min_themes: 3
 weights: {interest: 0.30, novelty: 0.20, importance: 0.10, freshness: 0.10, source: 0.05, rotation: 0.0, redundancy: 0.20, balance: 0.25}
 # Fenêtres : les articles plus vieux sont écartés dès la collecte
@@ -46,6 +54,39 @@ max_llm_calls: 10
 low_interest_topics:
   - "incidents techniques du transport aérien ou ferroviaire (pannes informatiques, retards, annulations de vols, grèves), sauf en France"
   - "résultats commerciaux et livraisons des compagnies aériennes"
+  - "concours de beauté (Miss France et ses candidates), téléréalité, émissions de divertissement télévisées"
+  - "vie privée et actualité des célébrités (people), jeux télévisés"
+  - "actualité de divertissement des grandes sagas et franchises (Harry Potter, Star Wars, Marvel), sauf analyse de fond"
+# Articles écartés dès la collecte (A-163). Expressions régulières (majuscules ignorées) sur le titre, l'adresse, le
+# début de l'extrait ; categories : étiquettes du flux (ex. « The Download » chez MIT Technology Review).
+content_exclusions:
+  summary:      # résumés de plusieurs sujets : ni dossier ni brève possible (12-14 décembre : « Daily briefing » de Nature)
+    titles:
+      - '^\s*(daily|weekly|morning|evening|nightly)\s+(briefing|brief|digest|newsletter|roundup)\b'
+      - '^\s*the download\b'
+      - '^\s*(nature )?briefing\b'
+      - '^\s*(the )?(week|day) in (review|pictures|photos)\b'
+      - '^\s*(news )?(roundup|round-up|recap|digest)\b'
+      - '\bnewsletter\b'
+      - '^\s*(what you need to know|your (daily|weekly) )'
+      - '^\s*en bref\b'
+      - '^\s*les? (brèves?|flash info)\b'
+      - '\brevue de presse\b'
+      - "^\\s*ce qu['’]il faut retenir"
+      - "^\\s*l['’]essentiel (de l['’]actualité|du jour|de la journée|de la semaine)"
+      - "^\\s*(l['’]actualité|les infos?) (du (jour|week-end)|de la semaine)\\b"
+      - '^\s*(à|a) retenir\b'
+      - '^\s*(le|la) (récap|récapitulatif) (de|sur) l'
+      - '^\s*(le |les )?titres? de la matinée\b'
+    urls: ['/newsletters?(/|-|$)', '/briefing', '/the-download', '/revue-de-presse', '/en-bref(/|$)']
+    excerpts: ['this is today.s edition of', 'our (daily|weekday|weekly) newsletter', 'ceci est la newsletter']
+    categories: ['The Download', 'Newsletter', 'Newsletters', 'Daily briefing', 'Briefing', 'Revue de presse', 'En bref']
+  fiction:      # nouvelles : ce n'est pas de l'information
+    titles: []
+    urls: ['/fiction/', '/short-stor(y|ies)/']
+    categories: ['Futures', 'Fiction', 'Short story', 'Flash fiction', 'Science fiction', 'Nouvelle']
+    # Nature « Futures » : le flux n'a pas de catégorie, mais après le DOI l'extrait n'est qu'un slogan de 3 mots au plus
+    short_tagline: {sources: [Nature], max_words: 3}
 max_flash_calls: 6
 update_max_llm_calls: 3
 update_max_flash_calls: 2
@@ -62,6 +103,7 @@ classification:
   max_secondary: 2
   max_tags: 12
   thematic_margin: 0.15     # un flux thématique ne change de sujet qu'avec cette marge
+  general_subject_margin: 0.10  # un flux général (france, international…) ne donne qu'un indice : pour passer à un thème de sujet, le contenu doit gagner de cette marge
   keyword_bonus: 0.12       # bonus par mot-clé du thème trouvé (mots_cles de themes.yaml)
   keyword_max_hits: 2       # au plus ce nombre de mots-clés comptés
 

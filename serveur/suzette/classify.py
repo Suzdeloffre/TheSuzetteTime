@@ -39,6 +39,9 @@ DEFAULTS: dict[str, Any] = {
     # by similarity or by the country rule (geography goes to secondary themes and tags). BFC places keep their rule.
     "general_feeds": [BFC, FRANCE, INTERNATIONAL],
     "thematic_margin": 0.15,     # margin needed to move a thematic feed to another subject theme
+    # A general feed (france, international...) only hints at a theme: to leave it for a SUBJECT theme the content
+    # must win by this margin (13-14 December: a Harry Potter article went to "sciences_nature" on a 0.09 lead)
+    "general_subject_margin": 0.10,
     # Feeds whose theme is a news desk: foreign countries or other French places in the text reclassify them.
     "news_feeds": [BFC, FRANCE],
     # With a BFC place in the text, these feed themes become region_bfc; the others keep their theme and get it as secondary.
@@ -271,9 +274,18 @@ def classify_articles(articles: list[Article], settings: Settings, embedder: Emb
             scores = {t: s for t, s in sims.items() if (t != BFC or bfc_found) and (general or t not in GEO_THEMES)}
             best = max(scores, key=scores.get, default=feed)
             feed_score = sims.get(feed, 0.0) + o["feed_bonus"]
-            margin = o["switch_margin"] if general else o["thematic_margin"]
+            if not general:
+                margin = o["thematic_margin"]
+            else:
+                margin = o["switch_margin"] if best in GEO_THEMES else o["general_subject_margin"]
             if best != feed and scores[best] >= o["min_similarity"] and scores[best] > feed_score + margin:
                 main = best
+
+        # An international feed talking about foreign countries and no French place stays international: the
+        # similarity must not turn a Belgian government crisis into French politics (A-166)
+        if main == FRANCE and feed == INTERNATIONAL and not bfc_found and places.foreign_countries(text) \
+                and not places.other_places(text):
+            main = INTERNATIONAL
 
         secondary = [t for t, s in sorted(sims.items(), key=lambda kv: -kv[1])
                      if t != main and s >= o["secondary_threshold"] and (t != BFC or bfc_found)]

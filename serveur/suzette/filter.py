@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 from datetime import date
 from urllib.parse import urlparse
 
@@ -35,6 +36,62 @@ def filter_sources(articles: list[Article], settings: Settings) -> tuple[list[Ar
             counts["disabled"] += 1
         elif a.source in black_src or _domain(a.url) in black_dom:
             counts["blacklisted"] += 1
+        else:
+            kept.append(a)
+    return kept, counts
+
+
+_DOI_PREFIX = re.compile(r"^.*?\bdoi:\S+\s*", re.I | re.S)
+
+
+@lru_cache(maxsize=64)
+def _regexes(patterns: tuple[str, ...]) -> tuple[re.Pattern, ...]:
+    return tuple(re.compile(p, re.I) for p in patterns)
+
+
+def _matches(patterns, text: str) -> bool:
+    return any(r.search(text) for r in _regexes(tuple(patterns or ())))
+
+
+def _has_category(wanted, categories) -> bool:
+    low = {str(w).strip().lower() for w in wanted or ()}
+    return any(str(c).strip().lower() in low for c in categories or ())
+
+
+def content_exclusion(title: str, url: str, excerpt: str, source: str, categories, settings: Settings) -> str:
+    """Why an article must not be broadcast, or "" (A-163). Deterministic rules of ``content_exclusions`` in
+    reglages.yaml, tried on title, URL, start of the excerpt and the categories of the feed entry:
+    - ``summary``: a roundup of several subjects (newsletter, daily briefing, "The Download", "en bref", press
+      review, "ce qu'il faut retenir"): no single subject to make a dossier or a brief of;
+    - ``fiction``: a short story (Nature "Futures"), not information. ``short_tagline`` catches the Nature ones,
+      whose feed has no category: after the DOI the excerpt is a tagline of a few words only.
+    """
+    cfg = settings.content_exclusions or {}
+    summ, fic = cfg.get("summary") or {}, cfg.get("fiction") or {}
+    if (_matches(summ.get("titles"), title) or _matches(summ.get("urls"), url)
+            or _matches(summ.get("excerpts"), excerpt[:200]) or _has_category(summ.get("categories"), categories)):
+        return "résumé de plusieurs sujets"
+    if (_matches(fic.get("titles"), title) or _matches(fic.get("urls"), url)
+            or _has_category(fic.get("categories"), categories)):
+        return "fiction"
+    tag = fic.get("short_tagline") or {}
+    if source in (tag.get("sources") or ()):
+        rest = _DOI_PREFIX.sub("", excerpt.strip())
+        if "doi:" in excerpt and len(rest.split()) <= int(tag.get("max_words", 3)):
+            return "fiction"
+    return ""
+
+
+def filter_content(articles: list[Article], settings: Settings) -> tuple[list[Article], dict[str, int]]:
+    """Drop roundups of several subjects and fiction (see ``content_exclusion``); counts per reason."""
+    kept: list[Article] = []
+    counts = {"summary_dropped": 0, "fiction_dropped": 0}
+    for a in articles:
+        why = content_exclusion(a.title, a.url, a.excerpt, a.source, (), settings)
+        if why == "fiction":
+            counts["fiction_dropped"] += 1
+        elif why:
+            counts["summary_dropped"] += 1
         else:
             kept.append(a)
     return kept, counts

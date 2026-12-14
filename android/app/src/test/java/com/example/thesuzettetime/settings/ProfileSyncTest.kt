@@ -44,6 +44,13 @@ class ProfileSyncTest {
         assertFalse(b.toString().contains("tok"))
     }
 
+    @Test fun A161_bodyCarriesThePortrait() {
+        assertEquals("", ProfileSync.body(full)["portrait"]!!.jsonPrimitive.content)
+        val b = ProfileSync.body(full.copy(readerPortrait = "Qui je suis : curieuse."))
+        assertEquals("Qui je suis : curieuse.", b["portrait"]!!.jsonPrimitive.content)
+        assertEquals(PORTRAIT_MAX, ProfileSync.body(full.copy(readerPortrait = "y".repeat(5000)))["portrait"]!!.jsonPrimitive.content.length)
+    }
+
     @Test fun body_hasNullBirthWhenIncomplete() {
         assertEquals(JsonNull, ProfileSync.body(full.copy(birthTime = null))["naissance"])
     }

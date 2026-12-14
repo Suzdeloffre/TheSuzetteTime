@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
@@ -17,7 +19,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.example.thesuzettetime.ui.WakeActivity
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.thesuzettetime.R
@@ -67,7 +76,10 @@ class RadioService : MediaSessionService(), WakeOutput {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, player)
+            .setCallback(SessionCallback())
+            .setCustomLayout(ImmutableList.of(stopButton()))
+            .build()
         // Same voice as the server's radio (Piper, offline); the phone's own voice if the model is missing or fails.
         speech = FallbackSpeech(
             PiperSpeech(cacheDir, { SherpaVoice.load(this) }, { settingsRepository().current() }),
@@ -79,15 +91,40 @@ class RadioService : MediaSessionService(), WakeOutput {
         )
     }
 
+    private fun stopButton(): CommandButton =
+        CommandButton.Builder(CommandButton.ICON_STOP)
+            .setDisplayName("Arrêter")
+            .setSessionCommand(SessionCommand(CUSTOM_STOP, Bundle.EMPTY))
+            .build()
+
+    /** Lets the notification and the lock screen controllers use the "Arrêter" button of the wake-up alarm. */
+    private inner class SessionCallback : MediaSession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                .add(SessionCommand(CUSTOM_STOP, Bundle.EMPTY)).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == CUSTOM_STOP) { wake?.stop(); stopAll() }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (action != null && action.startsWith(PREFIX)) {
-            ensureForeground()
+            ensureForeground(wake = action == ACTION_START_WAKE || action == ACTION_START_WAKE_RADIO)
             when (action) {
                 ACTION_START_RADIO -> startRadio(autoPlay = true, mode = RadioMode.fromExtra(intent.getStringExtra(RadioMode.EXTRA)))
                 ACTION_START_WAKE -> startWake()
+                // "Rallumer le réveil": the wake-up broadcast again (same queue as the alarm), without the music.
+                ACTION_START_WAKE_RADIO -> { openWakeSession(); startRadio(autoPlay = true, mode = RadioMode.WAKE) }
+                ACTION_TOGGLE -> if (player.playWhenReady) player.pause() else player.play()
                 ACTION_STOP -> { wake?.stop(); stopAll() }
                 ACTION_SNOOZE -> { wake?.snooze(); AlarmScheduler.snooze(this); stopAll() }
             }
@@ -96,19 +133,45 @@ class RadioService : MediaSessionService(), WakeOutput {
         return super.onStartCommand(intent, flags, startId)
     }
 
-    private fun ensureForeground() {
+    private fun wakeScreenIntent(): PendingIntent =
+        PendingIntent.getActivity(
+            this, 0, WakeActivity.intent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    private fun servicePendingIntent(action: String, code: Int): PendingIntent =
+        PendingIntent.getService(
+            this, code, Intent(this, RadioService::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    /** Tapping the media notification opens the wake-up screen (Pause / Arrêter) while the wake-up radio runs. */
+    private fun openWakeSession() { session?.setSessionActivity(wakeScreenIntent()) }
+
+    private fun ensureForeground(wake: Boolean) {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Radio", NotificationManager.IMPORTANCE_LOW))
-        val n = NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_envelope)
             .setContentTitle("The Suzette Time")
             .setContentText("La radio démarre…")
             .setOngoing(true)
-            .build()
-        startForeground(NOTIFICATION_ID, n)
+        if (wake) {
+            // The alarm presents itself as a full-screen screen (also over the lock screen), with Pause and Arrêter.
+            nm.createNotificationChannel(NotificationChannel(WAKE_CHANNEL_ID, "Réveil", NotificationManager.IMPORTANCE_HIGH))
+            builder.setChannelId(WAKE_CHANNEL_ID)
+                .setContentText("Le réveil sonne.")
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(wakeScreenIntent())
+                .addAction(0, "Pause", servicePendingIntent(ACTION_TOGGLE, 1))
+                .addAction(0, "Arrêter", servicePendingIntent(ACTION_STOP, 2))
+            if (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()) builder.setFullScreenIntent(wakeScreenIntent(), true)
+        }
+        startForeground(NOTIFICATION_ID, builder.build())
     }
 
     private fun startWake() {
+        openWakeSession()
         scope.launch {
             val s = settingsRepository().current()
             alarmSound = s.alarmSound
@@ -208,6 +271,10 @@ class RadioService : MediaSessionService(), WakeOutput {
         const val ACTION_START_WAKE = PREFIX + "START_WAKE"
         const val ACTION_STOP = PREFIX + "STOP"
         const val ACTION_SNOOZE = PREFIX + "SNOOZE"
+        const val ACTION_START_WAKE_RADIO = PREFIX + "START_WAKE_RADIO"
+        const val ACTION_TOGGLE = PREFIX + "TOGGLE"
+        private const val CUSTOM_STOP = PREFIX + "CUSTOM_STOP"
+        private const val WAKE_CHANNEL_ID = "wake"
         private const val CHANNEL_ID = "radio"
         private const val NOTIFICATION_ID = 42
 
@@ -216,6 +283,8 @@ class RadioService : MediaSessionService(), WakeOutput {
 
         fun startRadio(context: Context) = send(context, ACTION_START_RADIO)
         fun startWake(context: Context) = send(context, ACTION_START_WAKE)
+        /** "Rallumer le réveil": relaunches the wake-up radio of the day (same queue as the alarm). */
+        fun startWakeRadio(context: Context) = send(context, ACTION_START_WAKE_RADIO)
         fun stop(context: Context) = send(context, ACTION_STOP)
         fun snooze(context: Context) = send(context, ACTION_SNOOZE)
     }

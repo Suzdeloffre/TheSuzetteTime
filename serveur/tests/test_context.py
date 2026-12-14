@@ -107,7 +107,7 @@ def test_A121_context_reaches_the_dossier_prompt_and_is_credited(feeds_and_fetch
     edition = run(DAY, Settings(), _deps(fetch, llm, rec), feeds, tw, tmp_path)
     prompts = [p for p, (step, _) in zip(llm.prompts, llm.steps) if step.startswith("dossier_")]
     assert len(prompts) == 3 and all("MARQUEUR_ENCYCLOPEDIE" in p for p in prompts)
-    assert all("selon l'encyclopédie" in p.lower() for p in prompts)  # what comes from elsewhere is said so
+    assert all("jamais « selon l'encyclopédie" in p.lower() for p in prompts)  # context only, never a definition to recite (14 Dec)
     assert all(len(re.findall(r"api/rest_v1", u)) for u in rec.urls) and len(rec.urls) <= 6 * 3
     dossier = [a for a in edition["articles"] if a["dossier"] == 1][0]
     assert "Wikipédia" in dossier["long_summary"]["sources"]

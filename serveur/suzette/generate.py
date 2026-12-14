@@ -28,7 +28,7 @@ from .balance import balance_stats, load_feedback
 from .classify import apply_llm_labels, classify_articles
 from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources, with_feed_reliability
 from .embed import CachedEmbedder, Embedder, default_embedder
-from .filter import drop_already_broadcast, filter_sources, merge_duplicates
+from .filter import drop_already_broadcast, filter_content, filter_sources, merge_duplicates
 from .history import load_history, record_edition
 from .llm import LLM, GeminiLLM, LLMError, NemotronLLM, NoLLM
 from .models import Article
@@ -269,7 +269,7 @@ def _build_content(day: date, selected: list[Article], settings: Settings, deps:
         if llm.available:
             with timer.step("dossiers_ia"):
                 prompt = scr.dossier_prompt(day, a, rank_of[a.id], full_texts.get(a.id), cross_texts.get(a.id),
-                                            context, authors.get(a.id, ""))
+                                            context, authors.get(a.id, ""), portrait=settings.reader_portrait)
                 answer = _ask(llm, alerts, prompt, f"dossier_{rank_of[a.id]}", settings.thinking_dossier, "flash",
                               f"Dossier IA indisponible pour « {a.title[:40]} », texte modèle utilisé")
             parsed = scr.parse_dossier_answer(answer) if answer is not None else None
@@ -284,7 +284,8 @@ def _build_content(day: date, selected: list[Article], settings: Settings, deps:
     todo = [a for a in selected if a.id in needs_long]
     if todo and llm.available:
         with timer.step("resumes_ia"):
-            answer = _ask(llm, alerts, scr.summaries_prompt(day, todo, full_texts, cross_texts), "resumes",
+            answer = _ask(llm, alerts, scr.summaries_prompt(day, todo, full_texts, cross_texts,
+                                                         portrait=settings.reader_portrait), "resumes",
                           settings.thinking_summaries, "lite", "Versions longues indisponibles")
         resumes = answer.get("resumes") if isinstance(answer, dict) else None
         for a in todo:
@@ -302,7 +303,7 @@ def _build_journal(day: date, selected: list[Article], dossiers: dict[str, dict]
     with timer.step("script_ia"):
         if llm.available:
             brief = {a.id: (a.long_summary or {}).get("paragraphs", []) for a in selected[scr.DOSSIERS:]}
-            answer = _ask(llm, alerts, scr.journal_prompt(day, selected, dossiers, brief), "journal",
+            answer = _ask(llm, alerts, scr.journal_prompt(day, selected, dossiers, brief, portrait=settings.reader_portrait), "journal",
                           settings.thinking_script, "flash", "Journal IA indisponible, script modèle utilisé")
             if answer is not None:
                 # The answer may nest the texts under "script" (older habit): both shapes are read.
@@ -371,6 +372,8 @@ def _prepare(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme
         reserve = mem.load_reserve(out_root / RESERVE_FILE, day, settings, articles, history) if use_reserve else []
         articles += reserve
         funnel["from_reserve"] = len(reserve)
+        articles, dropped = filter_content(articles, settings)  # roundups and fiction, also in the reserve
+        funnel.update(dropped)
         embedder = deps.embedder
         if embedder is None:
             embedder, alert = default_embedder(settings.embedding_model)
@@ -399,7 +402,8 @@ def _prepare(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme
     with timer.step("tri_ia"):
         if llm.available and candidates:
             allowed = sorted(theme_weights)
-            answer = _ask(llm, alerts, scr.triage_prompt(candidates, allowed, settings.low_interest_topics), "tri", settings.thinking_triage,
+            answer = _ask(llm, alerts, scr.triage_prompt(candidates, allowed, settings.low_interest_topics,
+                                                       portrait=settings.reader_portrait), "tri", settings.thinking_triage,
                           "lite", "Tri final par l'IA indisponible")
             if answer is not None:
                 try:
@@ -689,6 +693,8 @@ def apply_profile(profile: dict | None, settings: Settings, workdir: Path) -> tu
                               "timezone": settings.weather.get("timezone", "Europe/Paris")}
     if isinstance(profile.get("nombre_articles"), int):
         changes["max_articles"] = profile["nombre_articles"]
+    if isinstance(profile.get("portrait"), str):
+        changes["reader_portrait"] = profile["portrait"].strip()[:4000]
     return replace(settings, **changes), birth_path
 
 

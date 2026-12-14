@@ -82,6 +82,7 @@ fun RadioRoute(edition: Edition, modifier: Modifier = Modifier) {
             onSpeed = { rc?.let { it.setSpeed(if (it.speed < 1.25f) 1.25f else if (it.speed < 1.5f) 1.5f else 1f) } },
             modifier = Modifier.weight(1f),
         )
+        RelightWakeButton(Modifier.padding(bottom = 8.dp))
         if (state.titles.isEmpty()) {
             Button(onClick = { RadioService.startRadio(context) }, Modifier.padding(16.dp)) { Text("Lancer la radio") }
         }

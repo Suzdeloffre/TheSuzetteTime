@@ -47,4 +47,13 @@ class SettingsScreenTest {
         assertEquals(12.5, saved?.birthLatitude!!, 0.0)
         assertEquals(-3.25, saved?.birthLongitude!!, 0.0)
     }
+
+    @Test fun A161_portraitFieldIsSaved() {
+        var saved: Settings? = null
+        rule.setContent { SuzetteTheme { SettingsScreen(Settings(), emptyList(), { saved = it }) } }
+        rule.onNodeWithText("Qui je suis", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("reader_portrait").performScrollTo().performTextInput("J'aime la nature.")
+        rule.onNodeWithTag("save_settings").performScrollTo().performClick()
+        assertEquals("J'aime la nature.", saved?.readerPortrait)
+    }
 }
