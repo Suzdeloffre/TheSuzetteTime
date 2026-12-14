@@ -53,6 +53,14 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
 
+        <!-- Wake-up screen (Pause / Arrêter), shown over the lock screen when the alarm rings. Internal: not exported. -->
+        <activity
+            android:name=".ui.WakeActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
         <provider
             android:name=".provider.EditionProvider"
             android:authorities="com.example.thesuzettetime.provider"

@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.DayOfWeek
 
+/** Maximum length of the reader portrait accepted by the server (docs/contrat-edition.md). */
+const val PORTRAIT_MAX = 4000
+
 /** User settings. Days are ISO numbers (1 = Monday ... 7 = Sunday). Shared contract of V1: see docs/contrat-edition.md. */
 data class Settings(
     val hour: Int = 7,
@@ -44,6 +47,8 @@ data class Settings(
     val letterMinute: Int = 0,
     // V2 (F16): wake-up music = an alarm sound of the phone (URI string); null = the phone's default alarm sound.
     val alarmSound: String? = null,
+    // Reader portrait (free text, max [PORTRAIT_MAX] characters), sent to the server in PUT /v1/profil.
+    val readerPortrait: String = "",
 )
 
 /**
@@ -80,6 +85,7 @@ class SettingsRepository(
         val LETTER_HOUR = intPreferencesKey("letter_hour")
         val LETTER_MINUTE = intPreferencesKey("letter_minute")
         val ALARM_SOUND = stringPreferencesKey("alarm_sound")
+        val PORTRAIT = stringPreferencesKey("reader_portrait")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -108,6 +114,7 @@ class SettingsRepository(
             letterHour = p[Keys.LETTER_HOUR] ?: d.letterHour,
             letterMinute = p[Keys.LETTER_MINUTE] ?: d.letterMinute,
             alarmSound = p[Keys.ALARM_SOUND]?.takeIf { it.isNotBlank() },
+            readerPortrait = p[Keys.PORTRAIT] ?: d.readerPortrait,
         )
     }
 
@@ -138,6 +145,7 @@ class SettingsRepository(
             p[Keys.LETTER_HOUR] = s.letterHour.coerceIn(0, 23)
             p[Keys.LETTER_MINUTE] = s.letterMinute.coerceIn(0, 59)
             p[Keys.ALARM_SOUND] = s.alarmSound.orEmpty()
+            p[Keys.PORTRAIT] = s.readerPortrait.take(PORTRAIT_MAX)
         }
     }
 

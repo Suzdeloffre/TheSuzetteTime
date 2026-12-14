@@ -20,6 +20,17 @@ DEFAULT_WEIGHTS = {"interest": 0.25, "novelty": 0.25, "importance": 0.20, "fresh
 class Settings:
     max_articles: int = 6
     max_per_theme: int = 2
+    # Diversity of sources (A-164): at most this many articles of one source in an edition (0 = no limit);
+    # ``max_per_source_by_theme`` overrides it for a theme (e.g. {region_bfc: 2})
+    max_per_source: int = 1
+    max_per_source_by_theme: dict[str, int] = field(default_factory=dict)
+    # Rotation of sources between days (A-165): a source kept in the last ``source_rotation_days`` days loses
+    # ``source_rotation_penalty`` of score per article kept, at most ``source_rotation_cap`` (0 days = off)
+    source_rotation_days: int = 3
+    source_rotation_penalty: float = 0.05
+    source_rotation_cap: float = 0.15
+    # Articles that are not one subject or not news (A-163), see filter.content_exclusion (keys in reglages.yaml)
+    content_exclusions: dict[str, Any] = field(default_factory=dict)
     min_themes: int = 3
     weights: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
     # Windows: older articles are dropped at collection. News (themes outside deep_themes) and deep themes.
@@ -71,6 +82,8 @@ class Settings:
     # Topics the reader does not want (11 December: an airline IT outage in Japan): the AI triage notes them 0.15 at
     # most, under the 0.2 that excludes an article (A-146).
     low_interest_topics: list[str] = field(default_factory=list)
+    # Reader's own portrait (profile field "portrait", written in the app); empty = none
+    reader_portrait: str = ""
     max_flash_calls: int = 6
     update_max_llm_calls: int = 3
     update_max_flash_calls: int = 2

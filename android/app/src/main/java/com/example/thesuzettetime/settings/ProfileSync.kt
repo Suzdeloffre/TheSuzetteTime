@@ -48,6 +48,7 @@ object ProfileSync {
             put("longitude", s.weatherLongitude)
         })
         put("nombre_articles", s.articleCount)
+        put("portrait", s.readerPortrait.take(PORTRAIT_MAX))
     }
 
     /** Immediate attempt (blocking). Throws on failure. No server configured: nothing to do. */

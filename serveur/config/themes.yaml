@@ -13,9 +13,19 @@ region_bfc:
 france:
   fr: "Actualité nationale française : gouvernement, Assemblée nationale, ministres, partis politiques, élections, présidentielle, justice, faits de société en France"
   en: "French national news: government, parliament, ministers, political parties, elections, justice, society in France"
+  mots_cles: [gouvernement, Assemblée nationale, Sénat, député, députés, sénateur, ministre, ministres, Premier ministre,
+              présidentielle, Élysée, Matignon, préfet, préfecture, élus, parti socialiste, Rassemblement national,
+              Renaissance, LFI, motion de censure, projet de loi, budget de la Sécurité sociale, Cour de cassation,
+              Conseil constitutionnel, French government, National Assembly]
 international_geo:
   fr: "Actualité internationale et géopolitique : guerre, diplomatie, pays étrangers, Europe, États-Unis, Chine, Russie, Moyen-Orient, ONU, conflits"
   en: "International news and geopolitics: war, diplomacy, foreign countries, Europe, United States, China, Russia, Middle East, UN, conflicts"
+  mots_cles: [guerre, cessez-le-feu, diplomatie, diplomate, sanctions, sommet, ONU, OTAN, Union européenne, Commission européenne,
+              Parlement européen, Premier ministre, chef de l'État, président américain, gouvernement belge, indépendantiste,
+              indépendantistes, séparatiste, séparatistes, exil, coup d'État, réfugiés, ambassade, ambassadeur, G20, G7,
+              frappes, bombardements, opposition, élections législatives, scrutin, war, ceasefire, diplomacy, sanctions,
+              summit, NATO, prime minister, separatist, separatists, coup, refugees, embassy, airstrikes, parliament,
+              Kremlin, Maison-Blanche, Gaza, Ukraine, Iran, Israël]
 economie_alternative:
   fr: "Économie sociale et solidaire, coopératives, décroissance, monnaies locales, circuits courts, communs, économie alternative"
   en: "Social and solidarity economy, cooperatives, degrowth, local currencies, short supply chains, commons, alternative economics"
@@ -29,8 +39,12 @@ economie_finance:
               profit, profits, quarterly report, quarterly results, deliveries, pay, salary, bonuses, dividend,
               layoffs, investors, bankruptcy, takeover]
 sciences_nature:
-  fr: "Sciences et nature : recherche scientifique, biologie, astronomie, physique, espèces animales, paléontologie, étude publiée"
+  fr: "Sciences et nature : recherche scientifique, biologie, astronomie, conquête spatiale, vols habités, fusées, satellites, agences spatiales, physique, espèces animales, paléontologie, étude publiée"
   en: "Science and nature: scientific research, biology, astronomy, physics, animal species, palaeontology, published study"
+  mots_cles: [espace, spatial, spatiale, spatiaux, vol spatial, astronaute, astronautes, fusée, fusées, satellite, satellites,
+              ESA, NASA, CNES, Ariane, lanceur, orbite, Lune, station spatiale, ISS, exoplanète, télescope, astronomie,
+              astronomes, galaxie, cosmos, space, spaceflight, astronaut, astronauts, rocket, rockets, orbit, moon, telescope,
+              astronomers, galaxy, exoplanet]
 environnement:
   fr: "Environnement et écologie : climat, réchauffement, biodiversité, pollution, énergie, nucléaire, réacteurs EPR2, centrales, électricité, énergies renouvelables, transition écologique"
   en: "Environment and ecology: climate, warming, biodiversity, pollution, energy, nuclear power, EPR2 reactors, power plants, electricity, renewables, ecological transition"
@@ -40,6 +54,13 @@ psychologie:
 informatique:
   fr: "Informatique : logiciels, programmation, systèmes d'exploitation, cybersécurité, Linux, bases de données, développement, cloud"
   en: "Computing: software, programming, operating systems, cybersecurity, Linux, databases, development, cloud"
+  obligatoire: true   # sans l'un de ces mots, un article d'un autre flux n'est jamais classé ici (12-14 décembre : vol spatial)
+  mots_cles: [informatique, logiciel, logiciels, programmation, développeur, développeurs, cybersécurité, cyberattaque,
+              cyberattaques, piratage, pirates informatiques, hacker, hackers, rançongiciel, ransomware, malware,
+              fuite de données, vulnérabilité, vulnérabilités, faille, failles, système d'exploitation, Linux, Windows,
+              serveur, serveurs, cloud, base de données, open source, mot de passe, numérique, ordinateur, ordinateurs,
+              software, cybersecurity, cyberattack, hacking, data breach, vulnerability, vulnerabilities, programming,
+              developer, developers, operating system, database, password, computer, computers, code]
 innovation:
   fr: "Innovation et nouvelles technologies : intelligence artificielle, robots, start-up, prototypes, batteries, inventions"
   en: "Innovation and new technology: artificial intelligence, robots, start-ups, prototypes, batteries, inventions"
@@ -83,6 +104,11 @@ couture_crochet_broderie:
 art:
   fr: "Art : peinture, sculpture, musée, exposition, galerie, artiste, histoire de l'art, patrimoine"
   en: "Art: painting, sculpture, museum, exhibition, gallery, artist, art history, heritage"
+  obligatoire: true   # sans l'un de ces mots, un article d'un autre flux n'est jamais classé ici (13 décembre : Puigdemont)
+  mots_cles: [art, arts, artiste, artistes, peintre, peintres, peinture, tableau, tableaux, sculpture, sculpteur, musée,
+              musées, exposition, expositions, galerie, vernissage, patrimoine, photographe, photographie, beaux-arts,
+              beaux livres, art contemporain, Louvre, orsay, biennale, painting, painter, sculpture, sculptor, museum,
+              exhibition, gallery, artist, artists, artwork, heritage, photography]
 architecture_design:
   fr: "Architecture et design : bâtiments, urbanisme, architectes, mobilier, design d'intérieur, rénovation"
   en: "Architecture and design: buildings, urban planning, architects, furniture, interior design, renovation"

@@ -38,6 +38,8 @@ class Profile(BaseModel):
     naissance: Birth | None = None
     meteo: Weather | None = None
     nombre_articles: int | None = Field(default=None, ge=1, le=12)
+    # Free text written by the reader (interests, expectations, sources); guides triage and writing
+    portrait: str | None = Field(default=None, max_length=4000)
 
 
 class Vote(BaseModel):

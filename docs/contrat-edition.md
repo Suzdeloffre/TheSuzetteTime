@@ -57,7 +57,7 @@ réglages de l'application. Choix V1 : plus simple et gratuit que Firebase Authe
 | `GET /v1/editions/{date}` | Édition du jour `date` |
 | `GET /v1/editions/{date}/fichiers/{chemin}` | Fichier de l'édition : audio (`audio/…`), `rapport.md`, `rapport.json` |
 | `GET /v1/rapports?jours=90` | Liste des dates disponibles avec le résumé de l'entonnoir |
-| `PUT /v1/profil` | Corps JSON : `naissance` (`date`, `heure`, `lieu`, `latitude`, `longitude`, `fuseau`) ou `null`, `meteo` (`lieu`, `latitude`, `longitude`), `nombre_articles`. Stocké côté serveur hors du dépôt Git ; remplace `config/naissance.yaml` |
+| `PUT /v1/profil` | Corps JSON : `naissance` (`date`, `heure`, `lieu`, `latitude`, `longitude`, `fuseau`) ou `null`, `meteo` (`lieu`, `latitude`, `longitude`), `nombre_articles`, `portrait` (texte libre de la lectrice, 4 000 caractères au plus : goûts, attentes, sources ; guide le tri et la rédaction). Stocké côté serveur hors du dépôt Git ; remplace `config/naissance.yaml` |
 | `PUT /v1/retours/{article_id}` | Vote 👍 / 👎 sur un article (F28). Corps JSON : `{"vote": 1 \| -1 \| 0, "date": "AAAA-MM-JJ", "theme": "...", "source": "..."}` ; `0` annule le vote. `article_id` est l'`id` de l'article dans `edition.json` (lettres, chiffres, `-`, `_`, 64 caractères au plus). Réponse `{"ok": true}` ; 422 si le corps est invalide. Un nouveau vote sur le même article remplace le précédent. Stocké dans `retours.json` (`{"votes": {id: {article_id, vote, date, theme, source}}}`) |
 | `GET /v1/retours` | Relit `retours.json` : `{"votes": {...}}` (vide : `{"votes": {}}`) |
 

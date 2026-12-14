@@ -1,4 +1,5 @@
 # The Suzette Time — sources RSS vérifiées le 2026-12-03 (réponse OK, article récent : 30 jours, 90 pour les thèmes de fond)
+# 14 décembre 2026 : 13 flux ajoutés (moto, F1, innovation, architecture, vérification, région BFC), vérifiés ce jour (réponse OK, article de moins de 4 jours) ; Le Monde Économie passe de economie_alternative à economie_finance (économie généraliste).
 # weight : priorité du thème (0 à 1), à régler dans l'application. paywall : articles souvent payants (extrait et lien seulement).
 # reliability : fiabilité de la source (0 à 1). 0,95 revue scientifique à comité de lecture ; 0,9 agence, service public, institution ;
 #   0,85 quotidien/hebdo de référence, vulgarisation sérieuse ; 0,75 magazine spécialisé, presse régionale ;
@@ -22,7 +23,8 @@ themes:
     {name: "L'Est Républicain Besançon", url: "https://www.estrepublicain.fr/edition-besancon/rss", lang: fr, paywall: true, reliability: 0.75},
     {name: macommune.info, url: "https://www.macommune.info/feed/", lang: fr, reliability: 0.7},
     {name: Le Bien Public, url: "https://www.bienpublic.com/cote-d-or/rss", lang: fr, paywall: true, reliability: 0.75},
-    {name: Le Trois, url: "https://www.letrois.info/feed/", lang: fr, reliability: 0.7}]}
+    {name: Le Trois, url: "https://www.letrois.info/feed/", lang: fr, reliability: 0.7},
+    {name: Le Progrès Jura, url: "https://www.leprogres.fr/jura/rss", lang: fr, paywall: true, reliability: 0.75}]}
   france: {weight: 0.7, feeds: [
     {name: franceinfo, url: "https://www.francetvinfo.fr/titres.rss", lang: fr, reliability: 0.9},
     {name: Le Monde à la une, url: "https://www.lemonde.fr/rss/une.xml", lang: fr, paywall: true, reliability: 0.85},
@@ -61,9 +63,9 @@ themes:
   economie_alternative: {weight: 0.5, feeds: [
     {name: Alternatives économiques, url: "https://www.alternatives-economiques.fr/rss.xml", lang: fr, paywall: true, reliability: 0.85},
     {name: "Basta!", url: "https://basta.media/spip.php?page=backend", lang: fr, reliability: 0.6},
-    {name: The Conversation Économie, url: "https://theconversation.com/fr/economie/articles.atom", lang: fr, reliability: 0.85},
-    {name: Le Monde Économie, url: "https://www.lemonde.fr/economie/rss_full.xml", lang: fr, paywall: true, reliability: 0.85}]}
+    {name: The Conversation Économie, url: "https://theconversation.com/fr/economie/articles.atom", lang: fr, reliability: 0.85}]}
   economie_finance: {weight: 0.5, feeds: [
+    {name: Le Monde Économie, url: "https://www.lemonde.fr/economie/rss_full.xml", lang: fr, paywall: true, reliability: 0.85},
     {name: La Tribune, url: "https://www.latribune.fr/feed.xml", lang: fr, paywall: true, reliability: 0.8},
     {name: Challenges, url: "https://www.challenges.fr/rss.xml", lang: fr, paywall: true, reliability: 0.75},
     {name: Capital, url: "https://feed.prismamediadigital.com/v1/cap/rss?limit=20", lang: fr, reliability: 0.7},
@@ -124,6 +126,8 @@ themes:
   innovation: {weight: 0.5, feeds: [
     {name: Maddyness, url: "https://www.maddyness.com/feed/", lang: fr, reliability: 0.7},
     {name: FrenchWeb, url: "https://www.frenchweb.fr/feed", lang: fr, reliability: 0.7},
+    {name: Siècle Digital, url: "https://siecledigital.fr/feed/", lang: fr, reliability: 0.7},
+    {name: L'ADN, url: "https://www.ladn.eu/feed/", lang: fr, reliability: 0.65},
     {name: MIT Technology Review, url: "https://www.technologyreview.com/feed", lang: en, reliability: 0.85},
     {name: Wired, url: "https://www.wired.com/feed/rss", lang: en, reliability: 0.75}]}
   mecanique: {weight: 0.4, feeds: [
@@ -137,10 +141,15 @@ themes:
   f1: {weight: 0.5, feeds: [
     {name: Motorsport.com F1, url: "https://fr.motorsport.com/rss/f1/news/", lang: fr, reliability: 0.75},
     {name: Nextgen-Auto, url: "https://www.nextgen-auto.com/spip.php?page=backend", lang: fr, reliability: 0.7},
-    {name: F1i, url: "https://f1i.autojournal.fr/feed", lang: fr, reliability: 0.7}]}
+    {name: F1i, url: "https://f1i.autojournal.fr/feed", lang: fr, reliability: 0.7},
+    {name: Autosport F1, url: "https://www.autosport.com/rss/f1/news", lang: en, reliability: 0.8},
+    {name: RaceFans, url: "https://www.racefans.net/feed/", lang: en, reliability: 0.75}]}
   moto: {weight: 0.5, feeds: [
     {name: Motorsport.com MotoGP, url: "https://fr.motorsport.com/rss/motogp/news/", lang: fr, reliability: 0.75},
-    {name: Le Repaire des Motards, url: "https://www.lerepairedesmotards.com/rss/actu.xml", lang: fr, reliability: 0.7}]}
+    {name: Le Repaire des Motards, url: "https://www.lerepairedesmotards.com/rss/actu.xml", lang: fr, reliability: 0.7},
+    {name: Paddock GP, url: "https://www.paddock-gp.com/feed/", lang: fr, reliability: 0.7},
+    {name: Autosport MotoGP, url: "https://www.autosport.com/rss/motogp/news", lang: en, reliability: 0.8},
+    {name: Ultimate Motorcycling, url: "https://www.ultimatemotorcycling.com/feed/", lang: en, reliability: 0.65}]}
   danse: {weight: 0.4, feeds: [
     {name: Danser Canal Historique, url: "https://dansercanalhistorique.fr/rss.xml", lang: fr, reliability: 0.75},
     {name: Dance Magazine, url: "https://www.dancemagazine.com/feed/", lang: en, reliability: 0.75},
@@ -209,10 +218,15 @@ themes:
     {name: Architectural Digest, url: "https://www.architecturaldigest.com/feed/rss", lang: en, reliability: 0.6},
     {name: "Wallpaper*", url: "https://www.wallpaper.com/feeds.xml", lang: en, reliability: 0.6},
     {name: The World of Interiors, url: "https://www.worldofinteriors.com/feed/rss", lang: en, reliability: 0.6},
-    {name: Designboom, url: "https://www.designboom.com/feed/", lang: en, reliability: 0.6}]}
+    {name: Designboom, url: "https://www.designboom.com/feed/", lang: en, reliability: 0.6},
+    {name: ArchDaily, url: "https://www.archdaily.com/feed", lang: en, reliability: 0.75},
+    {name: Archicree, url: "https://www.archicree.com/feed", lang: fr, reliability: 0.7}]}
   verification_faits: {weight: 0.4, feeds: [
     {name: Les Décodeurs, url: "https://www.lemonde.fr/les-decodeurs/rss_full.xml", lang: fr, reliability: 0.85},
     {name: Full Fact, url: "https://fullfact.org/feed/", lang: en, reliability: 0.85},
+    {name: franceinfo Vrai ou faux, url: "https://www.francetvinfo.fr/vrai-ou-fake.rss", lang: fr, reliability: 0.85},
+    {name: 20 Minutes Fake Off, url: "https://www.20minutes.fr/feeds/rss-fake-off.xml", lang: fr, reliability: 0.7},
+    {name: FactCheck.org, url: "https://www.factcheck.org/feed/", lang: en, reliability: 0.85},
     {name: Snopes, url: "https://www.snopes.com/feed/", lang: en, reliability: 0.75},
     {name: Bellingcat, url: "https://www.bellingcat.com/feed/", lang: en, reliability: 0.8},
     {name: Retraction Watch, url: "https://retractionwatch.com/feed/", lang: en, reliability: 0.85}]}

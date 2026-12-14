@@ -24,7 +24,7 @@ def date_fr(day: date) -> str:
 
 
 def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = None,
-                  low_interest: list[str] | None = None) -> str:
+                  low_interest: list[str] | None = None, *, portrait: str = "") -> str:
     """One call for the shortlist: importance notes (unchanged key ``notes``), plus theme and labels per id (V2, F25/F26)."""
     allowed = list(allowed_themes) if allowed_themes else sorted({t for a in candidates for t in [a.theme, *a.themes]})
     items = [{"id": a.id, "titre": a.title, "extrait": a.excerpt[:160], "theme": a.theme, "source": a.source,
@@ -39,6 +39,8 @@ def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = 
             "(ex. « présidentielle 2027 »). "
             + (("Sujets qui n'intéressent pas la lectrice (note 0,15 au plus) : " + " ; ".join(low_interest) + ". ")
                if low_interest else "")
+            + (("Portrait de la lectrice (ses goûts et attentes, à respecter pour la note d'importance) : "
+                + " ".join(portrait.split()) + ". ") if portrait and portrait.strip() else "")
             + "Réponds uniquement en JSON : {\"notes\": {\"<id>\": <note>}, "
             "\"themes\": {\"<id>\": \"<theme>\"}, \"etiquettes\": {\"<id>\": [\"<sujet suivi>\", \"<étiquette>\"]}}.\n"
             + json.dumps(items, ensure_ascii=False))
@@ -85,7 +87,9 @@ FALLBACK_CONSIGNES = (
     "\"dossier_3\": \"…\", \"en_bref\": [\"…\", \"…\"], \"cloture\": \"…\"}.")
 FALLBACK_DOSSIER_CONSIGNES = (
     "Tu es journaliste. Écris un dossier neutre et fidèle, uniquement d'après les textes fournis (article, textes "
-    "croisés, encyclopédie) ; une définition tirée de l'encyclopédie se place à la première mention du terme. Réponds uniquement en JSON : "
+    "croisés, encyclopédie). Un dossier traite un seul sujet, celui du titre. On ne définit que les termes techniques "
+    "ou spécialisés qu'une lectrice cultivée ne connaît pas, jamais les mots courants, les lieux, les personnes ou "
+    "institutions connues ni « intelligence artificielle ». Une fiction n'est jamais présentée comme un fait. Réponds uniquement en JSON : "
     "{\"analyse\": {...}, \"long_summary\": {\"paragraphs\": [...], \"author\": \"\"}, \"notes_radio\": \"…\"}.")
 
 
@@ -109,6 +113,20 @@ def load_dossier_consignes(path: Path | None = None) -> str:
     return _read_consignes(path or DOSSIER_CONSIGNES_PATH, FALLBACK_DOSSIER_CONSIGNES)
 
 
+def portrait_block(portrait: str = "") -> str:
+    """Reader portrait for the writing prompts: it guides tone and what is developed, and is never quoted on air."""
+    portrait = " ".join((portrait or "").split())
+    if not portrait:
+        return ""
+    return ("PORTRAIT DE LA LECTRICE (ses goûts et attentes : ils guident le ton et ce qu'on développe ; ne le cite "
+            "jamais, ni à l'antenne ni dans les textes, et n'invente rien pour lui plaire) : " + portrait)
+
+
+def _with_portrait(head: str, portrait: str) -> str:
+    block = portrait_block(portrait)
+    return f"{head.strip()}\n\n{block}" if block else head
+
+
 def _data_block(head: str, data: dict) -> str:
     return f"{head.strip()}\n\n---\n\nDONNÉES DU JOUR (JSON) :\n{json.dumps(data, ensure_ascii=False)}"
 
@@ -128,17 +146,18 @@ def _item(a: Article, full_texts: dict[str, str], cross_texts: dict[str, list[di
 
 def dossier_prompt(day: date, article: Article, rank: int, full_text: str | None = None,
                    cross: list[dict] | None = None, context: list[dict] | None = None, author: str = "",
-                   consignes: str | None = None) -> str:
+                   consignes: str | None = None, portrait: str = "") -> str:
     """One Flash call per dossier: 5W + consequences + author analysis, the written long version and notes for the radio."""
     item = _item(article, {article.id: full_text} if full_text else {}, {article.id: cross} if cross else {})
     data = {"date": date_fr(day), "rang_du_dossier": rank, "article": item,
             "auteur_connu": author or None, "encyclopedie": context or []}
     head = consignes if consignes is not None else load_dossier_consignes()
-    return _data_block(head, data)
+    return _data_block(_with_portrait(head, portrait), data)
 
 
 def summaries_prompt(day: date, articles: list[Article], full_texts: dict[str, str] | None = None,
-                     cross_texts: dict[str, list[dict]] | None = None, consignes: str | None = None) -> str:
+                     cross_texts: dict[str, list[dict]] | None = None, consignes: str | None = None,
+                     portrait: str = "") -> str:
     """One Flash-Lite call: the written long versions (several paragraphs) of the articles that are not dossiers."""
     full_texts, cross_texts = full_texts or {}, cross_texts or {}
     data = {"date": date_fr(day), "articles": [_item(a, full_texts, cross_texts) for a in articles]}
@@ -147,11 +166,12 @@ def summaries_prompt(day: date, articles: list[Article], full_texts: dict[str, s
             "2 à 4 paragraphes, neutre) uniquement d'après `texte`, `textes_croises` ou, à défaut, `extrait`. "
             "Ignore le format de réponse des dossiers. Réponds uniquement en JSON : {\"resumes\": {\"<id>\": "
             "{\"paragraphs\": [\"…\"], \"author\": \"auteur s'il est connu, sinon vide\"}}}.")
-    return _data_block(f"{head.strip()}\n\n{task}", data)
+    return _data_block(_with_portrait(f"{head.strip()}\n\n{task}", portrait), data)
 
 
 def journal_prompt(day: date, articles: list[Article], dossiers: dict[str, dict],
-                   brief: dict[str, list[str]] | None = None, consignes: str | None = None) -> str:
+                   brief: dict[str, list[str]] | None = None, consignes: str | None = None,
+                   portrait: str = "") -> str:
     """One Flash call writing all the audio of the journal. ``articles`` are in rank order (the first three are the
     dossiers, described by ``dossiers`` = {id: {"analyse", "notes_radio"}}); ``brief`` maps the other articles to their
     long-version paragraphs. No agenda, no tasks, no weather, no horoscope (they belong to the wake-up)."""
@@ -168,7 +188,7 @@ def journal_prompt(day: date, articles: list[Article], dossiers: dict[str, dict]
     data = {"date": date_fr(day), "rubriques": [seg for seg, _ in JOURNAL_SEGMENTS], "mots_vises": TARGET_WORDS,
             "mots_maximum": MAX_WORDS, "dossiers": dossier_items, "en_bref": bref_items}
     head = consignes if consignes is not None else load_consignes()
-    return _data_block(head, data)
+    return _data_block(_with_portrait(head, portrait), data)
 
 
 def _clean_paragraphs(value) -> list[str]:

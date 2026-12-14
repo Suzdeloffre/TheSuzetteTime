@@ -31,3 +31,47 @@ openai: ɔpœn ɛ ˈaj              # « open-é-aï » (était « eu-peune é �
 airline: ɛʁlˈajn                # « èr-laïne » (était « èr-line »)
 airlines: ɛʁlˈajnz
 japan airlines: dʒapˈan ɛʁlˈajnz
+#
+# Corrections du 14 décembre 2026 (retours sur les éditions des 12 au 14 décembre ; revue des noms de config/lieux_bfc.yaml).
+# Lieux de Bourgogne-Franche-Comté (lettres muettes ou sonores à contre-pied) :
+doubs: dˈu                      # « Doubs » était lu « doube » : ni le « b » ni le « s » ne se prononcent
+montbéliard: mɔ̃beljˈaʁ         # le « t » est muet (« mon-bé-lyard »)
+auxerre: osˈɛʁ                  # « o-sère » (était « oc-sère »)
+auxonne: osˈɔn                  # « o-sonne »
+lons-le-saunier: lɔ̃s lə sonjˈe # le « s » de « Lons » se prononce, pas celui de « le »
+tournus: tuʁnˈys                # le « s » final se prononce
+genlis: ʒɑ̃lˈis                 # idem
+is-sur-tille: isyʁtˈij          # était lu « iz » à l'anglaise
+clamecy: klamsˈi                # était lu à l'anglaise (« kleimsi »)
+cluny: klynˈi                   # était lu « klœni »
+mouthe: mˈut                    # était lu « mao-ze »
+decize: dəsˈiz                  # était lu à l'anglaise
+thizy: tizˈi
+gergy: ʒɛʁʒˈi
+cercy: sɛʁsˈi
+pouilly: pujˈi
+moirans-en-montagne: mwaʁɑ̃ɑ̃mɔ̃tˈaɲ   # sans la liaison en « z »
+nancy: nɑ̃sˈi                   # la ville (était « nanci » à l'anglaise)
+#
+# Noms propres des textes radio des 12 au 14 décembre :
+jeanmonnot: ʒanmɔnˈo            # Lou Jeanmonnot-Laurent (était « jan-mon-o » nasalisé)
+puigdemont: putʃdəmˈɔ̃          # Carles Puigdemont, à la catalane approchée (était « pui-gue-demon »)
+carles: kaʁlˈɛs
+aschbacher: aʃbakˈœʁ            # Josef Aschbacher, directeur de l'Agence spatiale européenne
+josef: josˈɛf
+merz: mɛʁts                     # Friedrich Merz
+friedrich: fʁidʁˈiʃ
+ludwig: lydvˈik                 # Ludwig Boltzmann
+bergström: bɛʁjstʁˈœm           # Anders Bergström
+anders: andˈœʁs
+kirkeeide: kiʁkˈɛjdə            # Maren Kirkeeide (norvégienne)
+lavrov: lavʁˈɔf                 # Sergueï Lavrov : le « v » final devient « f »
+wisconsin: wiskɔ̃sˈin
+milwaukee: milwokˈi
+shasta: ʃˈasta
+wever: vˈevœʁ                   # Bart De Wever
+vooruit: vˈoʁœjt                # parti flamand
+bouoiyour: buwajˈuʁ             # Jamal Bouoiyour
+ranjithkumar: ʁɑ̃ʒitkumˈaʁ
+bharat: baʁˈat
+nowell: nowˈɛl                  # Cecilia Nowell

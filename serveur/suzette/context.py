@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import time as clock
+import unicodedata
 from typing import Callable
 from urllib.parse import quote
 
@@ -22,6 +23,29 @@ MAX_TAGS = 5
 DELAY_S = 1.0  # politeness delay between two requests
 MAX_EXTRACT_CHARS = 700
 TIMEOUT_S = 10.0
+
+
+# Subjects every reader knows: never fetched, so the model is never tempted to define them (14 December 2026:
+# "selon l'encyclopédie, un astronaute est…", the water, "intelligence artificielle"). Compared without case or accents.
+COMMON_SUBJECTS = {
+    "ia", "ai", "intelligence artificielle", "artificial intelligence", "eau", "astronaute", "astronautes", "mosquee",
+    "eglise", "ecole", "ville", "pays", "gouvernement", "president", "police", "justice", "guerre", "economie",
+    "sante", "sciences", "science", "politique", "climat", "energie", "internet", "ordinateur", "telephone",
+    "voiture", "football", "musique", "cinema", "livre", "enfant", "enfants", "femme", "femmes", "homme", "hommes",
+    "emploi", "entreprise", "entreprises", "banque", "election", "elections", "religion", "pollution", "meteo",
+}
+# What the model receives with every encyclopedic summary: background to understand, never a definition to recite.
+USAGE_NOTE = "contexte pour comprendre le sujet ; ne jamais le réciter comme une définition (sauf terme technique inconnu)"
+
+
+def _plain(label: str) -> str:
+    folded = unicodedata.normalize("NFD", " ".join(label.split()).casefold())
+    return "".join(c for c in folded if unicodedata.category(c) != "Mn")
+
+
+def is_common_subject(label: str) -> bool:
+    """True for everyday words and topics that must never be looked up or defined (water, astronaut, AI...)."""
+    return _plain(label) in COMMON_SUBJECTS
 
 
 def http_get(url: str, timeout: float) -> bytes:
@@ -62,7 +86,7 @@ def fetch_context(article: Article, author: str = "", fetch: Fetcher = http_get,
     seen: set[str] = set()
     for tag in article.tags:
         key = tag.casefold().strip()
-        if len(key) >= 3 and key not in seen and len(subjects) < MAX_TAGS:
+        if len(key) >= 3 and key not in seen and len(subjects) < MAX_TAGS and not is_common_subject(tag):
             seen.add(key)
             subjects.append((tag, "etiquette"))
     if author.strip() and author.casefold().strip() not in seen:
@@ -93,6 +117,7 @@ def fetch_context(article: Article, author: str = "", fetch: Fetcher = http_get,
             continue
         titles.add(title)
         url = ((data.get("content_urls") or {}).get("desktop") or {}).get("page", "")
-        out.append({"sujet": label, "genre": kind, "titre": title, "resume": _cut(extract), "url": url})
+        out.append({"sujet": label, "genre": kind, "titre": title, "resume": _cut(extract), "url": url,
+                    "usage": USAGE_NOTE})
     alerts = [f"Contexte Wikipédia indisponible pour « {article.title[:40]} » : {'; '.join(failures)}"] if failures else []
     return out, alerts

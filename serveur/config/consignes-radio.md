@@ -72,12 +72,21 @@ rappel de ce qui a été dit, remerciements). On l'élève ici en style, et chaq
 - Chaque brève est complète : elle dit de quoi il s'agit avant les détails (jamais « Des spécimens ont été observés… »
   sans avoir dit lesquels).
 
-## Définitions et contexte
+## Définitions : seulement les termes techniques
 
-- Un terme, une institution ou une personne qui demande une explication est expliqué **à sa première mention**, en
-  une incise courte, puis le récit continue : « la Shoah, c'est-à-dire l'extermination des Juifs d'Europe par
-  les nazis, ». Jamais de définition regroupée à la fin d'un dossier, jamais « Selon l'encyclopédie, X désigne… »
-  après coup.
+- On ne définit **que** les termes techniques ou spécialisés qu'une lectrice cultivée ne connaît pas
+  (ex. bio-lixiviation, metalense, soumission chimique), en une incise courte **à sa première mention**, puis le
+  récit continue. Jamais de définition regroupée à la fin d'un dossier.
+- **Jamais** de définition pour un mot courant (astronaute, eau, mosquée), un lieu (Milwaukee, le Wisconsin), une
+  personne ou une institution connue, ni pour « intelligence artificielle ». Jamais « selon l'encyclopédie, X est… » :
+  l'encyclopédie est un contexte, pas un texte à dire. En cas de doute, ne définis pas.
+
+## Un sujet par rubrique
+
+- Chaque dossier et chaque brève traitent **un seul sujet, celui du titre**. N'ajoute aucune information qui ne se
+  rattache pas à ce sujet ; ne relie jamais artificiellement des sujets sans lien (« l'intelligence artificielle, l'eau et l'Iran »).
+- Une fiction (roman, film, série, nouvelle) n'est jamais présentée comme un fait : dis-le (« dans le roman… »).
+- Le portrait de la lectrice, s'il est fourni, guide le ton et ce qu'on développe ; il n'est jamais cité à l'antenne.
 
 ## Écrire pour l'oreille (voix de synthèse)
 
@@ -112,8 +121,7 @@ rappel de ce qui a été dit, remerciements). On l'élève ici en style, et chaq
   `notes_radio` (établies à partir de l'article complet, des textes croisés et de l'encyclopédie) ou, pour le
   « en bref », `texte`.
 - N'ajoute rien qui soit absent du texte fourni : aucun fait, chiffre, nom, citation ni contexte inventé ou ajouté de ta mémoire.
-- Ce qui vient d'ailleurs que de l'article se dit comme tel (« d'après un autre journal… ») ; une définition tirée
-  de l'encyclopédie se glisse à la première mention du terme, sans annoncer la source.
+- Ce qui vient d'ailleurs que de l'article se dit comme tel (« d'après un autre journal… ») ; seul un terme technique inconnu se définit (voir « Définitions »), à sa première mention, sans annoncer la source.
 - Si deux sources divergent sur un chiffre ou un fait, dis-le simplement (« selon franceinfo… tandis que Le Monde avance… »).
 - Cite toujours la source : « nous rapporte franceinfo », « d'après la revue Nature ».
 - Si l'on n'a qu'un extrait : dis-le avec élégance (« l'article complet est réservé aux abonnés ») et ne brode pas.

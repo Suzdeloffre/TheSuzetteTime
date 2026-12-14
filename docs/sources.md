@@ -2,7 +2,7 @@
 
 Fichier généré par `serveur/scripts/gen_sources_md.py` depuis `serveur/config/sources.yaml` : modifier le YAML, puis relancer le script.
 
-188 flux RSS ou Atom, 23 thèmes, vérifiés le 3 décembre 2026 (réponse correcte et article récent).
+201 flux RSS ou Atom, 23 thèmes, vérifiés le 3 décembre 2026 (réponse correcte et article récent).
 Le poids est la priorité de départ du thème (0 à 1), réglable dans l'application. « Payant » : articles souvent réservés aux abonnés ; le journal affiche alors l'extrait du flux et le lien. « Fiabilité » (0 à 1) : 0,95 revue scientifique à comité de lecture ; 0,9 agence, service public, institution ; 0,85 quotidien ou hebdomadaire de référence ; 0,75 magazine spécialisé ou presse régionale ; 0,6 média d'opinion ou militant ; 0,5 presse luxe, mode ou lifestyle souvent sponsorisée.
 
 Les sites de la liste de veille sans flux utilisable (et la raison) sont dans [sources-non-retenues.md](sources-non-retenues.md). Pour contrôler les flux : `serveur/.venv/bin/python serveur/scripts/verifier_flux.py`.
@@ -34,6 +34,7 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | macommune.info | FR | 0.7 |  | <https://www.macommune.info/feed/> |
 | Le Bien Public | FR | 0.75 | oui | <https://www.bienpublic.com/cote-d-or/rss> |
 | Le Trois | FR | 0.7 |  | <https://www.letrois.info/feed/> |
+| Le Progrès Jura | FR | 0.75 | oui | <https://www.leprogres.fr/jura/rss> |
 
 ## France (poids 0.7)
 
@@ -114,12 +115,12 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | Alternatives économiques | FR | 0.85 | oui | <https://www.alternatives-economiques.fr/rss.xml> |
 | Basta! | FR | 0.6 |  | <https://basta.media/spip.php?page=backend> |
 | The Conversation Économie | FR | 0.85 |  | <https://theconversation.com/fr/economie/articles.atom> |
-| Le Monde Économie | FR | 0.85 | oui | <https://www.lemonde.fr/economie/rss_full.xml> |
 
 ## Économie et finance (poids 0.5)
 
 | Source | Langue | Fiabilité | Payant | Flux |
 | --- | --- | --- | --- | --- |
+| Le Monde Économie | FR | 0.85 | oui | <https://www.lemonde.fr/economie/rss_full.xml> |
 | La Tribune | FR | 0.8 | oui | <https://www.latribune.fr/feed.xml> |
 | Challenges | FR | 0.75 | oui | <https://www.challenges.fr/rss.xml> |
 | Capital | FR | 0.7 |  | <https://feed.prismamediadigital.com/v1/cap/rss?limit=20> |
@@ -183,6 +184,8 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | --- | --- | --- | --- | --- |
 | Maddyness | FR | 0.7 |  | <https://www.maddyness.com/feed/> |
 | FrenchWeb | FR | 0.7 |  | <https://www.frenchweb.fr/feed> |
+| Siècle Digital | FR | 0.7 |  | <https://siecledigital.fr/feed/> |
+| L'ADN | FR | 0.65 |  | <https://www.ladn.eu/feed/> |
 | MIT Technology Review | EN | 0.85 |  | <https://www.technologyreview.com/feed> |
 | Wired | EN | 0.75 |  | <https://www.wired.com/feed/rss> |
 
@@ -193,6 +196,8 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | Motorsport.com F1 | FR | 0.75 |  | <https://fr.motorsport.com/rss/f1/news/> |
 | Nextgen-Auto | FR | 0.7 |  | <https://www.nextgen-auto.com/spip.php?page=backend> |
 | F1i | FR | 0.7 |  | <https://f1i.autojournal.fr/feed> |
+| Autosport F1 | EN | 0.8 |  | <https://www.autosport.com/rss/f1/news> |
+| RaceFans | EN | 0.75 |  | <https://www.racefans.net/feed/> |
 
 ## Moto (poids 0.5)
 
@@ -200,6 +205,9 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | --- | --- | --- | --- | --- |
 | Motorsport.com MotoGP | FR | 0.75 |  | <https://fr.motorsport.com/rss/motogp/news/> |
 | Le Repaire des Motards | FR | 0.7 |  | <https://www.lerepairedesmotards.com/rss/actu.xml> |
+| Paddock GP | FR | 0.7 |  | <https://www.paddock-gp.com/feed/> |
+| Autosport MotoGP | EN | 0.8 |  | <https://www.autosport.com/rss/motogp/news> |
+| Ultimate Motorcycling | EN | 0.65 |  | <https://www.ultimatemotorcycling.com/feed/> |
 
 ## Luxe (poids 0.5)
 
@@ -301,6 +309,8 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | Wallpaper* | EN | 0.6 |  | <https://www.wallpaper.com/feeds.xml> |
 | The World of Interiors | EN | 0.6 |  | <https://www.worldofinteriors.com/feed/rss> |
 | Designboom | EN | 0.6 |  | <https://www.designboom.com/feed/> |
+| ArchDaily | EN | 0.75 |  | <https://www.archdaily.com/feed> |
+| Archicree | FR | 0.7 |  | <https://www.archicree.com/feed> |
 
 ## Vérification des faits et intégrité scientifique (poids 0.4)
 
@@ -308,6 +318,9 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | --- | --- | --- | --- | --- |
 | Les Décodeurs | FR | 0.85 |  | <https://www.lemonde.fr/les-decodeurs/rss_full.xml> |
 | Full Fact | EN | 0.85 |  | <https://fullfact.org/feed/> |
+| franceinfo Vrai ou faux | FR | 0.85 |  | <https://www.francetvinfo.fr/vrai-ou-fake.rss> |
+| 20 Minutes Fake Off | FR | 0.7 |  | <https://www.20minutes.fr/feeds/rss-fake-off.xml> |
+| FactCheck.org | EN | 0.85 |  | <https://www.factcheck.org/feed/> |
 | Snopes | EN | 0.75 |  | <https://www.snopes.com/feed/> |
 | Bellingcat | EN | 0.8 |  | <https://www.bellingcat.com/feed/> |
 | Retraction Watch | EN | 0.85 |  | <https://retractionwatch.com/feed/> |

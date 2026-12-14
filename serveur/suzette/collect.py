@@ -12,6 +12,7 @@ import feedparser
 import requests
 
 from .config import Feed, Settings
+from .filter import content_exclusion
 from .models import Article
 
 Fetcher = Callable[[str, float], bytes]
@@ -64,7 +65,11 @@ def parse_feed(content: bytes, feed: Feed, settings: Settings, now: datetime) ->
         if date > now + timedelta(hours=1) or now - date > window:
             continue
         summary = entry.get("summary") or entry.get("description") or ""
-        out.append(Article(title=title, excerpt=clean_text(summary), source=feed.name, theme=feed.theme,
+        excerpt = clean_text(summary)
+        categories = [t.get("term", "") for t in entry.get("tags") or []]
+        if content_exclusion(title, url, excerpt, feed.name, categories, settings):
+            continue  # roundup of several subjects or fiction (A-163); the categories only exist here
+        out.append(Article(title=title, excerpt=excerpt, source=feed.name, theme=feed.theme,
                            url=url, lang=feed.lang, published_at=date, paywall=feed.paywall))
     return out, len(entries), undated
 
