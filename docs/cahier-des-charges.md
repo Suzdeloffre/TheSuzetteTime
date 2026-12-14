@@ -116,6 +116,8 @@ Les exigences ci-dessous reprennent ton texte et les décisions validées.
 | F23 | **Données de naissance.** Date, heure et lieu de naissance se saisissent dans les réglages de l'application. Elles sont stockées sur le téléphone et sur le serveur privé, jamais dans le dépôt Git. |
 | F24 | **Enveloppe sur Retrofutur (V1).** The Suzette Time expose l'état de l'édition du jour par un ContentProvider. Retrofutur lit cet état et affiche l'enveloppe sur son écran d'accueil. |
 
+Les exigences suivantes sont dans [evolutions-v2.md](evolutions-v2.md) (F25 à F39 : thèmes, équilibre, dossiers, réveil en texte suivi) et [evolutions-v3.md](evolutions-v3.md) (F40 à F45 : secours de l'IA, écran du réveil, portrait de lectrice, diversité des sources, rédaction).
+
 ## Moteur éditorial
 
 Le moteur retient chaque jour 6 articles par défaut (réglable de 5 à 10) en quatre temps : collecter, filtrer, noter, composer. Il tourne la nuit sur le serveur.
