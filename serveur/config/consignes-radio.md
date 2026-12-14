@@ -122,6 +122,9 @@ rappel de ce qui a été dit, remerciements). On l'élève ici en style, et chaq
   « en bref », `texte`.
 - N'ajoute rien qui soit absent du texte fourni : aucun fait, chiffre, nom, citation ni contexte inventé ou ajouté de ta mémoire.
 - Ce qui vient d'ailleurs que de l'article se dit comme tel (« d'après un autre journal… ») ; seul un terme technique inconnu se définit (voir « Définitions »), à sa première mention, sans annoncer la source.
+- Quand une information importante manque (qui décide, combien, l'avis des intéressés, la suite), dis-le une fois, avec
+  naturel (« le journal ne dit pas encore combien coûteront ces travaux ») ; jamais de supposition pour combler le manque,
+  jamais de formule sur « les données ».
 - Si deux sources divergent sur un chiffre ou un fait, dis-le simplement (« selon franceinfo… tandis que Le Monde avance… »).
 - Cite toujours la source : « nous rapporte franceinfo », « d'après la revue Nature ».
 - Si l'on n'a qu'un extrait : dis-le avec élégance (« l'article complet est réservé aux abonnés ») et ne brode pas.

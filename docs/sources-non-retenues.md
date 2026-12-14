@@ -29,3 +29,11 @@ Pour réessayer : `serveur/.venv/bin/python serveur/scripts/verifier_flux.py --d
 
 ## À noter
 - Certains sites (The Guardian) refusent un User-Agent de navigateur mais acceptent celui du serveur (`TheSuzetteTime/0.1`) ; `verifier_flux.py` utilise donc celui du serveur par défaut.
+
+## Ajouts du 14 décembre 2026 : flux écartés
+- Air Journal et TourMaG (retirés du thème voyage) : actualité commerciale du transport aérien, hors des attentes de la lectrice (14/12).
+- Sapiens (anthropologie) : dernier article il y a 363 jours. Smithsonian Travel : 12 jours ; Smithsonian Arts et culture : 5 jours mais hors sujet (général). Le Monde Archéologie : 9 jours. Textile Artist : 8 jours. Animeland : 14 jours.
+- The Conversation Tourisme : dernier article il y a plus de 750 jours. Télérama Séries : 802 jours. Le Monde Big Browser : 1 459 jours. Craftsmanship.net : 269 jours. Dance Media : 2 412 jours.
+- Sans article daté ou vide : OpenEdition Terrain, Batiactu, ICOMOS, ActuaLitté, Crunchyroll, Télérama BD, Embroidery.org, The Textile Blog, France Inter Culture, HeritageDaily.
+- Introuvables (404/403/erreur) : National Geographic France, Géo, Routard, Lonely Planet FR, Fondation du patrimoine, Manga-news, Sceneario, Flamenco World, Tango Magazine.
+- Non retenus faute de besoin : Dance Spirit et Pointe (ballet et danse scolaire anglo-saxonne, promotion), Anime News Network (volume de 146 articles, annonces commerciales), Interweave (promotion de patrons).

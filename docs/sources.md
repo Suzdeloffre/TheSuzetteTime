@@ -2,7 +2,7 @@
 
 Fichier généré par `serveur/scripts/gen_sources_md.py` depuis `serveur/config/sources.yaml` : modifier le YAML, puis relancer le script.
 
-201 flux RSS ou Atom, 23 thèmes, vérifiés le 3 décembre 2026 (réponse correcte et article récent).
+207 flux RSS ou Atom, 24 thèmes, vérifiés le 3 décembre 2026 (réponse correcte et article récent).
 Le poids est la priorité de départ du thème (0 à 1), réglable dans l'application. « Payant » : articles souvent réservés aux abonnés ; le journal affiche alors l'extrait du flux et le lien. « Fiabilité » (0 à 1) : 0,95 revue scientifique à comité de lecture ; 0,9 agence, service public, institution ; 0,85 quotidien ou hebdomadaire de référence ; 0,75 magazine spécialisé ou presse régionale ; 0,6 média d'opinion ou militant ; 0,5 presse luxe, mode ou lifestyle souvent sponsorisée.
 
 Les sites de la liste de veille sans flux utilisable (et la raison) sont dans [sources-non-retenues.md](sources-non-retenues.md). Pour contrôler les flux : `serveur/.venv/bin/python serveur/scripts/verifier_flux.py`.
@@ -15,8 +15,6 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | --- | --- | --- | --- | --- |
 | Le Figaro Voyages | FR | 0.75 |  | <https://www.lefigaro.fr/rss/figaro_voyages.xml> |
 | Le Monde M Voyage | FR | 0.75 |  | <https://www.lemonde.fr/m-voyage/rss_full.xml> |
-| Air Journal | FR | 0.7 |  | <https://www.air-journal.fr/feed/> |
-| TourMaG | FR | 0.75 |  | <https://www.tourmag.com/xml/syndication.rss> |
 | 20 Minutes Voyage | FR | 0.7 |  | <https://www.20minutes.fr/feeds/rss-voyage.xml> |
 | Condé Nast Traveler | EN | 0.6 |  | <https://www.cntraveler.com/feed/rss> |
 | Atlas Obscura | EN | 0.75 |  | <https://www.atlasobscura.com/feeds/latest> |
@@ -24,6 +22,8 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | BBC Travel | EN | 0.9 |  | <https://www.bbc.com/travel/feed.rss> |
 | Atout France | FR | 0.9 |  | <https://www.atout-france.fr/rss.xml> |
 | ONU Tourisme | EN | 0.9 |  | <https://www.unwto.org/rss.xml> |
+| Journal du Japon | FR | 0.7 |  | <https://journaldujapon.com/feed/> |
+| UNESCO Patrimoine mondial | EN | 0.9 |  | <https://whc.unesco.org/en/news/rss> |
 
 ## Région Bourgogne-Franche-Comté (poids 0.8)
 
@@ -35,6 +35,15 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | Le Bien Public | FR | 0.75 | oui | <https://www.bienpublic.com/cote-d-or/rss> |
 | Le Trois | FR | 0.7 |  | <https://www.letrois.info/feed/> |
 | Le Progrès Jura | FR | 0.75 | oui | <https://www.leprogres.fr/jura/rss> |
+
+## animes_bd_series (poids 0.8)
+
+| Source | Langue | Fiabilité | Payant | Flux |
+| --- | --- | --- | --- | --- |
+| ActuaBD | FR | 0.75 |  | <https://www.actuabd.com/spip.php?page=backend> |
+| Le Monde BD | FR | 0.8 |  | <https://www.lemonde.fr/bande-dessinee/rss_full.xml> |
+| Bodoï | FR | 0.65 |  | <https://www.bodoi.info/feed> |
+| franceinfo Séries | FR | 0.75 |  | <https://www.francetvinfo.fr/culture/series.rss> |
 
 ## France (poids 0.7)
 
@@ -311,6 +320,8 @@ Horoscope : aucune source fiable ; il est calculé (éphémérides, calendrier c
 | Designboom | EN | 0.6 |  | <https://www.designboom.com/feed/> |
 | ArchDaily | EN | 0.75 |  | <https://www.archdaily.com/feed> |
 | Archicree | FR | 0.7 |  | <https://www.archicree.com/feed> |
+| Le Monde Patrimoine | FR | 0.8 |  | <https://www.lemonde.fr/patrimoine/rss_full.xml> |
+| La Tribune de l'Art | FR | 0.7 |  | <https://www.latribunedelart.com/spip.php?page=backend> |
 
 ## Vérification des faits et intégrité scientifique (poids 0.4)
 

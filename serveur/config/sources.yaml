@@ -1,5 +1,6 @@
 # The Suzette Time — sources RSS vérifiées le 2026-12-03 (réponse OK, article récent : 30 jours, 90 pour les thèmes de fond)
 # 14 décembre 2026 : 13 flux ajoutés (moto, F1, innovation, architecture, vérification, région BFC), vérifiés ce jour (réponse OK, article de moins de 4 jours) ; Le Monde Économie passe de economie_alternative à economie_finance (économie généraliste).
+# 14 décembre 2026 (2e lot) : 8 flux ajoutés (voyage : cultures et patrimoine mondial ; patrimoine ; nouveau thème animes_bd_series), vérifiés ce jour (réponse OK, article de moins de 7 jours) ; Air Journal et TourMaG retirés de voyage (actualité commerciale du transport aérien).
 # weight : priorité du thème (0 à 1), à régler dans l'application. paywall : articles souvent payants (extrait et lien seulement).
 # reliability : fiabilité de la source (0 à 1). 0,95 revue scientifique à comité de lecture ; 0,9 agence, service public, institution ;
 #   0,85 quotidien/hebdo de référence, vulgarisation sérieuse ; 0,75 magazine spécialisé, presse régionale ;
@@ -9,15 +10,15 @@ themes:
   voyage: {weight: 1.0, feeds: [
     {name: Le Figaro Voyages, url: "https://www.lefigaro.fr/rss/figaro_voyages.xml", lang: fr, reliability: 0.75},
     {name: Le Monde M Voyage, url: "https://www.lemonde.fr/m-voyage/rss_full.xml", lang: fr, reliability: 0.75},
-    {name: Air Journal, url: "https://www.air-journal.fr/feed/", lang: fr, reliability: 0.7},
-    {name: TourMaG, url: "https://www.tourmag.com/xml/syndication.rss", lang: fr, reliability: 0.75},
     {name: 20 Minutes Voyage, url: "https://www.20minutes.fr/feeds/rss-voyage.xml", lang: fr, reliability: 0.7},
     {name: Condé Nast Traveler, url: "https://www.cntraveler.com/feed/rss", lang: en, reliability: 0.6},
     {name: Atlas Obscura, url: "https://www.atlasobscura.com/feeds/latest", lang: en, reliability: 0.75},
     {name: The Guardian Travel, url: "https://www.theguardian.com/travel/rss", lang: en, reliability: 0.85},
     {name: BBC Travel, url: "https://www.bbc.com/travel/feed.rss", lang: en, reliability: 0.9},
     {name: Atout France, url: "https://www.atout-france.fr/rss.xml", lang: fr, reliability: 0.9},
-    {name: ONU Tourisme, url: "https://www.unwto.org/rss.xml", lang: en, reliability: 0.9}]}
+    {name: ONU Tourisme, url: "https://www.unwto.org/rss.xml", lang: en, reliability: 0.9},
+    {name: Journal du Japon, url: "https://journaldujapon.com/feed/", lang: fr, reliability: 0.7},
+    {name: UNESCO Patrimoine mondial, url: "https://whc.unesco.org/en/news/rss", lang: en, reliability: 0.9}]}
   region_bfc: {weight: 0.8, feeds: [
     {name: France 3 BFC, url: "https://france3-regions.franceinfo.fr/bourgogne-franche-comte/rss", lang: fr, reliability: 0.85},
     {name: "L'Est Républicain Besançon", url: "https://www.estrepublicain.fr/edition-besancon/rss", lang: fr, paywall: true, reliability: 0.75},
@@ -220,7 +221,14 @@ themes:
     {name: The World of Interiors, url: "https://www.worldofinteriors.com/feed/rss", lang: en, reliability: 0.6},
     {name: Designboom, url: "https://www.designboom.com/feed/", lang: en, reliability: 0.6},
     {name: ArchDaily, url: "https://www.archdaily.com/feed", lang: en, reliability: 0.75},
-    {name: Archicree, url: "https://www.archicree.com/feed", lang: fr, reliability: 0.7}]}
+    {name: Archicree, url: "https://www.archicree.com/feed", lang: fr, reliability: 0.7},
+    {name: Le Monde Patrimoine, url: "https://www.lemonde.fr/patrimoine/rss_full.xml", lang: fr, reliability: 0.8},
+    {name: La Tribune de l'Art, url: "https://www.latribunedelart.com/spip.php?page=backend", lang: fr, reliability: 0.7}]}
+  animes_bd_series: {weight: 0.8, feeds: [
+    {name: ActuaBD, url: "https://www.actuabd.com/spip.php?page=backend", lang: fr, reliability: 0.75},
+    {name: Le Monde BD, url: "https://www.lemonde.fr/bande-dessinee/rss_full.xml", lang: fr, reliability: 0.8},
+    {name: Bodoï, url: "https://www.bodoi.info/feed", lang: fr, reliability: 0.65},
+    {name: franceinfo Séries, url: "https://www.francetvinfo.fr/culture/series.rss", lang: fr, reliability: 0.75}]}
   verification_faits: {weight: 0.4, feeds: [
     {name: Les Décodeurs, url: "https://www.lemonde.fr/les-decodeurs/rss_full.xml", lang: fr, reliability: 0.85},
     {name: Full Fact, url: "https://fullfact.org/feed/", lang: en, reliability: 0.85},
