@@ -303,3 +303,4 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-217 | F47 | Le dimanche, sur le téléphone : radio du journal puis onglet Horoscope | Chronique lue avant la clôture ; onglet lisible dans le style steampunk, cartes des 7 jours, écoute | Manuel | V4 |
 | A-218 | F46 | Bug du 18/12 : la sonnerie s'arrête, la sonnerie arrêtée est encore dans la file | La voix remplace la sonnerie et démarre seule (avant : ajoutée derrière, jamais jouée) | Auto: WakeAfterMusicTest#A218_* | V4 |
 | A-219 | F46 | Réveil écran verrouillé, de la sonnerie à « Arrêter » | Le processeur reste éveillé (verrou partiel) jusqu'à l'arrêt, pour que la voix soit fabriquée ; « Arrêter » le libère | Auto: WakeAfterMusicTest#A219_* | V4 |
+| A-220 | F46 | Regarder l'écran d'accueil du téléphone | Icône de Suzette Réveil : réveil analogique vintage à deux cloches, laiton et cadran crème, entier dans le masque rond | Manuel | V4 |
