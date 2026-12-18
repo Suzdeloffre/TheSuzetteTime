@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Horoscope de la semaine The Suzette Time (docs/contrat-edition.md, version 3)",
+  "type": "object",
+  "required": [
+    "week_start",
+    "generated_at",
+    "title",
+    "chronicle",
+    "days",
+    "audio",
+    "disclaimer",
+    "ai"
+  ],
+  "properties": {
+    "week_start": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chronicle": {
+      "type": "object",
+      "required": [
+        "western",
+        "chinese"
+      ],
+      "properties": {
+        "western": {
+          "type": "string",
+          "minLength": 1
+        },
+        "chinese": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "days": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "required": [
+          "date",
+          "weekday",
+          "mood",
+          "summary",
+          "watch"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "weekday": {
+            "enum": [
+              "dimanche",
+              "lundi",
+              "mardi",
+              "mercredi",
+              "jeudi",
+              "vendredi",
+              "samedi"
+            ]
+          },
+          "mood": {
+            "enum": [
+              "favorable",
+              "neutre",
+              "delicat"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "watch": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": [
+                "domain",
+                "level",
+                "text"
+              ],
+              "properties": {
+                "domain": {
+                  "enum": [
+                    "travail",
+                    "argent",
+                    "amour",
+                    "relations",
+                    "sante",
+                    "energie",
+                    "creativite",
+                    "voyage"
+                  ]
+                },
+                "level": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "audio": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "audio",
+            "duration_s",
+            "subtitles"
+          ],
+          "properties": {
+            "audio": {
+              "type": "string"
+            },
+            "duration_s": {
+              "type": "number"
+            },
+            "subtitles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "start_s",
+                  "end_s",
+                  "text"
+                ],
+                "properties": {
+                  "start_s": {
+                    "type": "number"
+                  },
+                  "end_s": {
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "disclaimer": {
+      "enum": [
+        "Divertissement, rédigé par l'IA",
+        "Divertissement, calculé d'après les astres"
+      ]
+    },
+    "ai": {
+      "type": "boolean"
+    }
+  }
+}

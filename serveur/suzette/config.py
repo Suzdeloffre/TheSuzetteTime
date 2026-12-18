@@ -94,7 +94,7 @@ class Settings:
     thinking_script: str = "low"  # the journal (radio) script
     thinking_dossier: str = "low"
     thinking_summaries: str = "off"
-    thinking_wake: str = "off"
+    thinking_horoscope: str = "low"  # the weekly horoscope (Sundays)
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     voice_model: str = "fr_FR-siwis-medium"
     # V2: one block per stage, keys and defaults defined by the stage's own module

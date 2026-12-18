@@ -48,23 +48,14 @@ fun LetterScreen(
     edition: Edition,
     maxArticles: Int,
     radioEnabled: Boolean,
-    wakeMode: Boolean,
     onStartRadio: () -> Unit,
     radio: RadioUiState = RadioUiState(),
     onToggle: () -> Unit = {},
     onNext: () -> Unit = {},
     onSpeed: () -> Unit = {},
-    onWakeStop: () -> Unit = {},
-    onWakeSnooze: () -> Unit = {},
 ) {
     var opened by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Steampunk.Paper)) {
-        if (wakeMode) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onWakeStop, Modifier.testTag("wake_stop")) { Text("Arrêt") }
-                OutlinedButton(onClick = onWakeSnooze, Modifier.testTag("wake_snooze")) { Text("Reporter") }
-            }
-        }
         Crossfade(opened, modifier = Modifier.weight(1f), label = "letter") { isOpen ->
             if (!isOpen) {
                 Envelope(onSealTouched = {

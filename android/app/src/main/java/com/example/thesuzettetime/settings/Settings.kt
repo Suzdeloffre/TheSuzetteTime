@@ -18,12 +18,12 @@ const val PORTRAIT_MAX = 4000
 
 /** User settings. Days are ISO numbers (1 = Monday ... 7 = Sunday). Shared contract of V1: see docs/contrat-edition.md. */
 data class Settings(
+    // Kept only to time the edition downloads (30 min before this hour); the wake-up itself moved to "Suzette Réveil".
+    // The old wake_mode, music_minutes and alarm_sound keys stay in the DataStore, ignored.
     val hour: Int = 7,
     val minute: Int = 0,
     val days: Set<DayOfWeek> = DayOfWeek.values().toSet(),
     val radioEnabled: Boolean = true,
-    val wakeMode: Boolean = false,
-    val musicMinutes: Int = 2,
     val articleCount: Int = 6,
     // V1: phone voice for local sections (null = system default) and speech rate (0.5 to 2.0).
     val voiceName: String? = null,
@@ -45,8 +45,6 @@ data class Settings(
     val letterEnabled: Boolean = true,
     val letterHour: Int = 10,
     val letterMinute: Int = 0,
-    // V2 (F16): wake-up music = an alarm sound of the phone (URI string); null = the phone's default alarm sound.
-    val alarmSound: String? = null,
     // Reader portrait (free text, max [PORTRAIT_MAX] characters), sent to the server in PUT /v1/profil.
     val readerPortrait: String = "",
 )
@@ -66,8 +64,6 @@ class SettingsRepository(
         val MINUTE = intPreferencesKey("minute")
         val DAYS = intPreferencesKey("days_mask")
         val RADIO = booleanPreferencesKey("radio_enabled")
-        val WAKE = booleanPreferencesKey("wake_mode")
-        val MUSIC = intPreferencesKey("music_minutes")
         val ARTICLES = intPreferencesKey("article_count")
         val VOICE = stringPreferencesKey("voice_name")
         val RATE = floatPreferencesKey("speech_rate")
@@ -84,7 +80,6 @@ class SettingsRepository(
         val LETTER_ON = booleanPreferencesKey("letter_enabled")
         val LETTER_HOUR = intPreferencesKey("letter_hour")
         val LETTER_MINUTE = intPreferencesKey("letter_minute")
-        val ALARM_SOUND = stringPreferencesKey("alarm_sound")
         val PORTRAIT = stringPreferencesKey("reader_portrait")
     }
 
@@ -95,8 +90,6 @@ class SettingsRepository(
             minute = p[Keys.MINUTE] ?: d.minute,
             days = p[Keys.DAYS]?.let(::maskToDays) ?: d.days,
             radioEnabled = p[Keys.RADIO] ?: d.radioEnabled,
-            wakeMode = p[Keys.WAKE] ?: d.wakeMode,
-            musicMinutes = p[Keys.MUSIC] ?: d.musicMinutes,
             articleCount = p[Keys.ARTICLES] ?: d.articleCount,
             voiceName = p[Keys.VOICE]?.takeIf { it.isNotBlank() },
             speechRate = p[Keys.RATE] ?: d.speechRate,
@@ -113,7 +106,6 @@ class SettingsRepository(
             letterEnabled = p[Keys.LETTER_ON] ?: d.letterEnabled,
             letterHour = p[Keys.LETTER_HOUR] ?: d.letterHour,
             letterMinute = p[Keys.LETTER_MINUTE] ?: d.letterMinute,
-            alarmSound = p[Keys.ALARM_SOUND]?.takeIf { it.isNotBlank() },
             readerPortrait = p[Keys.PORTRAIT] ?: d.readerPortrait,
         )
     }
@@ -126,8 +118,6 @@ class SettingsRepository(
             p[Keys.MINUTE] = s.minute.coerceIn(0, 59)
             p[Keys.DAYS] = daysToMask(s.days)
             p[Keys.RADIO] = s.radioEnabled
-            p[Keys.WAKE] = s.wakeMode
-            p[Keys.MUSIC] = s.musicMinutes.coerceIn(0, 60)
             p[Keys.ARTICLES] = s.articleCount.coerceIn(5, 10)
             p[Keys.VOICE] = s.voiceName.orEmpty()
             p[Keys.RATE] = s.speechRate.coerceIn(0.5f, 2.0f)
@@ -144,7 +134,6 @@ class SettingsRepository(
             p[Keys.LETTER_ON] = s.letterEnabled
             p[Keys.LETTER_HOUR] = s.letterHour.coerceIn(0, 23)
             p[Keys.LETTER_MINUTE] = s.letterMinute.coerceIn(0, 59)
-            p[Keys.ALARM_SOUND] = s.alarmSound.orEmpty()
             p[Keys.PORTRAIT] = s.readerPortrait.take(PORTRAIT_MAX)
         }
     }

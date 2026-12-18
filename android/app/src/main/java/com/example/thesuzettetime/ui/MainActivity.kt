@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.example.thesuzettetime.alarm.AlarmReceiver
 import com.example.thesuzettetime.alarm.AlarmScheduler
 import com.example.thesuzettetime.alarm.EnvelopeNotification
 import com.example.thesuzettetime.edition.Article
@@ -54,12 +53,13 @@ import com.example.thesuzettetime.radio.LocalSpeech
 import com.example.thesuzettetime.settings.Settings
 import com.example.thesuzettetime.settings.settingsRepository
 import com.example.thesuzettetime.ui.article.ArticleScreen
+import com.example.thesuzettetime.ui.horoscope.HoroscopeRoute
 import com.example.thesuzettetime.ui.radio.RadioRoute
 import com.example.thesuzettetime.ui.reports.ReportsScreen
 import com.example.thesuzettetime.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
-/** Main app: front page, radio, reports and settings, in a bottom bar. */
+/** Main app: front page, radio, weekly horoscope, reports and settings, in a bottom bar. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
 private fun granted(context: Context, permission: String) =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-private enum class Tab(val label: String) { JOURNAL("Une"), RADIO("Radio"), REPORTS("Rapports"), SETTINGS("Réglages") }
+private enum class Tab(val label: String) { JOURNAL("Une"), RADIO("Radio"), HOROSCOPE("Horoscope"), REPORTS("Rapports"), SETTINGS("Réglages") }
 
 @Composable
 private fun MainScreen() {
@@ -95,7 +95,6 @@ private fun MainScreen() {
         onDispose { lifecycle.removeObserver(obs) }
     }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
-    val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
 
     Column(Modifier.fillMaxSize().background(Steampunk.Paper)) {
         Box(Modifier.weight(1f)) {
@@ -109,6 +108,7 @@ private fun MainScreen() {
                     }
                 }
                 Tab.RADIO -> RadioRoute(edition)
+                Tab.HOROSCOPE -> HoroscopeRoute(settings)
                 Tab.REPORTS -> ReportsScreen(UiHooks.reportSource)
                 Tab.SETTINGS -> SettingsScreen(
                     settings = settings,
@@ -122,14 +122,12 @@ private fun MainScreen() {
                     },
                     header = {
                         @Suppress("UNUSED_EXPRESSION") refresh // recompose permission rows on resume
-                        Permissions(context, notifLauncher::launch, calendarLauncher::launch)
+                        Permissions(context, notifLauncher::launch)
                         HorizontalDivider(color = Steampunk.Brass)
                         Text("Essai", style = MaterialTheme.typography.titleLarge)
-                        // Simulates the real alarm: envelope, and wake sequence (music then radio) when wake mode is on.
-                        Button(onClick = { context.sendBroadcast(Intent(context, AlarmReceiver::class.java)) }) {
-                            Text(if (settings.wakeMode) "Simuler le réveil maintenant" else "Envoyer l'enveloppe maintenant")
-                        }
-                        OutlinedButton(onClick = { context.startActivity(LetterActivity.intent(context, false)) }) { Text("Ouvrir la lettre") }
+                        // Simulates the letter alarm: posts the envelope notification now.
+                        Button(onClick = { EnvelopeNotification.post(context) }) { Text("Envoyer l'enveloppe maintenant") }
+                        OutlinedButton(onClick = { context.startActivity(LetterActivity.intent(context)) }) { Text("Ouvrir la lettre") }
                     },
                 )
             }
@@ -147,7 +145,7 @@ private fun MainScreen() {
 }
 
 @Composable
-private fun Permissions(context: Context, requestNotif: (String) -> Unit, requestCalendar: (String) -> Unit) {
+private fun Permissions(context: Context, requestNotif: (String) -> Unit) {
     Text("Autorisations", style = MaterialTheme.typography.titleLarge)
     PermissionRow(
         "Notifications", "Pour déposer l'enveloppe du matin dans vos notifications.",
@@ -159,26 +157,6 @@ private fun Permissions(context: Context, requestNotif: (String) -> Unit, reques
     ) {
         context.startActivity(
             Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
-        )
-    }
-    PermissionRow(
-        "Agenda", "Pour lire à la radio les événements de votre journée. Ils restent sur le téléphone.",
-        granted(context, Manifest.permission.READ_CALENDAR),
-    ) { requestCalendar(Manifest.permission.READ_CALENDAR) }
-    PermissionRow(
-        "Tâches ToDoToday", "Pour lire à la radio vos tâches du jour. Accordée à l'installation si ToDoToday est déjà installée ; sinon, réinstaller cette application.",
-        granted(context, "com.example.todotoday.permission.READ_TASKS"),
-    ) {
-        context.startActivity(
-            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-        )
-    }
-    PermissionRow(
-        "Plein écran", "Pour afficher la lettre par-dessus l'écran de verrouillage en mode réveil.",
-        EnvelopeNotification.canUseFullScreen(context),
-    ) {
-        if (Build.VERSION.SDK_INT >= 34) context.startActivity(
-            Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
         )
     }
 }

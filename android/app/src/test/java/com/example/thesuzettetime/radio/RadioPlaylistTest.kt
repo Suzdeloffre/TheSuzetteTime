@@ -1,52 +1,40 @@
 package com.example.thesuzettetime.radio
 
 import com.example.thesuzettetime.TestEdition
-import com.example.thesuzettetime.data.AgendaEvent
-import com.example.thesuzettetime.data.TodoTask
+import com.example.thesuzettetime.edition.Segment
+import com.example.thesuzettetime.edition.Subtitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.ZoneId
 
 class RadioPlaylistTest {
-    private val zone = ZoneId.of("Europe/Paris")
-    private val event = AgendaEvent("Dentiste", 1_780_000_000_000L, 1_780_003_600_000L, false, "Besançon")
-    private val task = TodoTask(1, "Appeler la mairie", "URGENT", null)
-
     @Test fun segmentsInBroadcastOrder() { // A-10
-        val items = RadioPlaylist.build(TestEdition.sample(), listOf(event), listOf(task), zone)
-        assertEquals(listOf("intro", "meteo", "actualites", "agenda", "taches", "horoscope", "cloture"), items.map { it.id })
+        val items = RadioPlaylist.build(TestEdition.sample())
+        assertEquals(listOf("intro", "meteo", "actualites", "horoscope", "cloture"), items.map { it.id })
     }
 
-    @Test fun agendaAndTasksUseLocalSpeech() { // A-11
-        val items = RadioPlaylist.build(TestEdition.sample(), listOf(event), listOf(task), zone).associateBy { it.id }
-        for (id in listOf("agenda", "taches")) {
-            assertTrue(items.getValue(id).isLocalSpeech)
-            assertNull(items.getValue(id).audioUri) // nothing to fetch from the server
-        }
-        assertTrue(items.getValue("agenda").localText!!.contains("Dentiste"))
-        assertTrue(items.getValue("taches").localText!!.contains("Appeler la mairie"))
+    @Test fun segmentWithoutAudioIsReadByThePhoneVoice() { // A-11
+        val base = TestEdition.sample()
+        val broken = Segment("actualites", "Actualités", "", 0.0, listOf(Subtitle(0.0, 1.0, "Les nouvelles du jour.")))
+        val edition = base.copy(radio = base.radio.copy(segments = base.radio.segments.map { if (it.id == "actualites") broken else it }))
+        val items = RadioPlaylist.build(edition).associateBy { it.id }
+        assertTrue(items.getValue("actualites").isLocalSpeech)
+        assertNull(items.getValue("actualites").audioUri)
+        assertEquals("Les nouvelles du jour.", items.getValue("actualites").localText)
         // Server sections are recorded audio, never local speech
         assertTrue(!items.getValue("meteo").isLocalSpeech)
         assertEquals("asset:///demo/audio/meteo.wav", items.getValue("meteo").audioUri)
     }
 
-    @Test fun emptyAgendaAndTasksAreStillRead() { // A-11
-        val items = RadioPlaylist.build(TestEdition.sample(), emptyList(), emptyList(), zone).associateBy { it.id }
-        assertTrue(items.getValue("agenda").localText!!.isNotBlank())
-        assertTrue(items.getValue("taches").localText!!.isNotBlank())
-    }
-
     @Test fun A73_insertPositionIsPureAndKeepsBroadcastOrder() {
-        val q = listOf("intro", "meteo", "actualites", "horoscope", "cloture")
-        assertEquals(3, RadioPlaylist.insertPosition(q, 0, "agenda"))
-        assertEquals(3, RadioPlaylist.insertPosition(q, 2, "agenda"))
+        val q = listOf("intro", "actualites", "horoscope", "cloture")
+        assertEquals(1, RadioPlaylist.insertPosition(q, 0, "meteo"))
         // playback already went past the place: right after the current section
-        assertEquals(4, RadioPlaylist.insertPosition(q, 3, "agenda"))
-        assertEquals(5, RadioPlaylist.insertPosition(q, 4, "agenda"))
-        // tasks come after an agenda already inserted
-        assertEquals(4, RadioPlaylist.insertPosition(listOf("intro", "meteo", "actualites", "agenda", "horoscope", "cloture"), 0, "taches"))
-        assertEquals(0, RadioPlaylist.insertPosition(emptyList(), 0, "agenda"))
+        assertEquals(3, RadioPlaylist.insertPosition(q, 2, "meteo"))
+        assertEquals(4, RadioPlaylist.insertPosition(q, 3, "meteo"))
+        assertEquals(0, RadioPlaylist.insertPosition(emptyList(), 0, "meteo"))
+        // V3 ids: the Sunday horoscope goes before the closing
+        assertEquals(2, RadioPlaylist.insertPosition(listOf("intro", "dossier_1", "cloture"), 0, "horoscope_semaine"))
     }
 }

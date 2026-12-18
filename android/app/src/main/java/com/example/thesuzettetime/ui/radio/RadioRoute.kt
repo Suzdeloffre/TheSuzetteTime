@@ -19,8 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.example.thesuzettetime.data.CalendarReader
-import com.example.thesuzettetime.data.TodoTodayReader
 import com.example.thesuzettetime.edition.Edition
 import com.example.thesuzettetime.radio.RadioController
 import com.example.thesuzettetime.radio.RadioPlaylist
@@ -38,13 +36,9 @@ fun RadioRoute(edition: Edition, modifier: Modifier = Modifier) {
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var state by remember { mutableStateOf(RadioScreenState()) }
 
-    // Same playlist as the service, to get the subtitles (agenda and tasks: the text of the section).
+    // Same playlist as the service, to get the subtitles.
     val tracks by produceState<Map<String, SubtitleTrack>>(emptyMap(), edition) {
-        value = withContext(Dispatchers.IO) {
-            val events = runCatching { CalendarReader(context).readToday() }.getOrDefault(emptyList())
-            val tasks = runCatching { TodoTodayReader(context).readTop(3) }.getOrDefault(emptyList())
-            SubtitleTracks.build(edition, RadioPlaylist.build(edition, events, tasks))
-        }
+        value = withContext(Dispatchers.IO) { SubtitleTracks.build(edition, RadioPlaylist.build(edition)) }
     }
 
     DisposableEffect(Unit) {
@@ -54,7 +48,7 @@ fun RadioRoute(edition: Edition, modifier: Modifier = Modifier) {
     }
 
     // Rubric durations announced by the edition (segment id -> seconds); local rubrics have none.
-    val durations = remember(edition) { (edition.radio.segments + edition.wake?.segments.orEmpty()).associate { it.id to it.durationS } }
+    val durations = remember(edition) { edition.radio.segments.associate { it.id to it.durationS } }
 
     LaunchedEffect(controller, tracks) {
         val mc = controller ?: return@LaunchedEffect
@@ -82,7 +76,6 @@ fun RadioRoute(edition: Edition, modifier: Modifier = Modifier) {
             onSpeed = { rc?.let { it.setSpeed(if (it.speed < 1.25f) 1.25f else if (it.speed < 1.5f) 1.5f else 1f) } },
             modifier = Modifier.weight(1f),
         )
-        RelightWakeButton(Modifier.padding(bottom = 8.dp))
         if (state.titles.isEmpty()) {
             Button(onClick = { RadioService.startRadio(context) }, Modifier.padding(16.dp)) { Text("Lancer la radio") }
         }

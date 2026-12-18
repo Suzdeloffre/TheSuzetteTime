@@ -31,18 +31,18 @@ def _birth(tmp_path):
 
 
 def test_A115_night_plan_is_ten_calls_at_most_and_six_on_flash(feeds_and_fetch, tmp_path):
-    """F32 budget: tri and wake-up on Flash-Lite, one Flash call per dossier, long versions on Flash-Lite, journal on Flash."""
+    """F32 budget: tri on Flash-Lite, one Flash call per dossier, long versions on Flash-Lite, journal on Flash (no wake-up call since V3)."""
     feeds, tw, fetch = feeds_and_fetch
     llm = FakeLLM()
     run(DAY, Settings(), _deps(fetch, llm), feeds, tw, tmp_path, _birth(tmp_path))
-    assert llm.steps == [("tri", "lite"), ("reveil", "lite"), ("dossier_1", "flash"), ("dossier_2", "flash"),
+    assert llm.steps == [("tri", "lite"), ("dossier_1", "flash"), ("dossier_2", "flash"),
                          ("dossier_3", "flash"), ("resumes", "lite"), ("journal", "flash")]
-    assert llm.calls == 7 <= 10 and llm.flash_calls == 4 <= 6
+    assert llm.calls == 6 <= 10 and llm.flash_calls == 4 <= 6
     s = Settings()
     assert (s.max_llm_calls, s.max_flash_calls) == (10, 6) and s.update_max_flash_calls == 2
-    assert s.update_max_llm_calls + 7 <= s.max_llm_calls  # night and update fit in the same day
+    assert s.update_max_llm_calls + 6 <= s.max_llm_calls  # night and update fit in the same day
     report = json.loads((tmp_path / "2026-12-03" / "rapport.json").read_text(encoding="utf-8"))
-    assert report["ai_calls"] == {"total": 7, "flash": 4, "par_modele": {}, "par_etape": {}}  # fake: no usage recorded
+    assert report["ai_calls"] == {"total": 6, "flash": 4, "par_modele": {}, "par_etape": {}}  # fake: no usage recorded
     assert "## Appels IA" in (tmp_path / "2026-12-03" / "rapport.md").read_text(encoding="utf-8")
 
 
@@ -54,7 +54,7 @@ def test_A115_failing_ai_never_exceeds_the_budget_and_edition_is_still_complete(
     assert edition["fallback"] is False and len(edition["articles"]) == 6
     assert [s["id"] for s in edition["radio"]["segments"]] == [
         "intro", "dossier_1", "dossier_2", "dossier_3", "en_bref", "cloture"]
-    assert edition["horoscope"]["disclaimer"] == "Divertissement, calculé d'après les astres"
+    assert edition["horoscope"] is None and "wake" not in edition
     assert any("Journal IA indisponible" in a for a in edition["alerts"])
 
 
@@ -105,20 +105,19 @@ def test_A118_fit_duration_keeps_openings_and_conclusions():
     assert scr.fit_duration(texts, max_words=100) == (texts, False)
 
 
-def test_A119_edition_is_version_2_valid_and_complete(feeds_and_fetch, tmp_path):
+def test_A119_edition_is_version_3_valid_and_complete(feeds_and_fetch, tmp_path):
     feeds, tw, fetch = feeds_and_fetch
     edition = run(DAY, Settings(), _deps(fetch, FakeLLM()), feeds, tw, tmp_path, _birth(tmp_path))
     written = json.loads((tmp_path / "2026-12-03" / "edition.json").read_text(encoding="utf-8"))
     jsonschema.validate(written, SCHEMA)
-    assert edition["schema_version"] == 2 and edition["revision"] == 1 and "updated_at" not in edition
+    assert edition["schema_version"] == 3 and edition["revision"] == 1 and "updated_at" not in edition
     assert [a["dossier"] for a in edition["articles"]] == [1, 2, 3, 0, 0, 0]
     assert all(a["long_summary"]["paragraphs"] and len(a["long_summary"]["paragraphs"]) >= 2 for a in edition["articles"])
-    assert [s["id"] for s in edition["wake"]["segments"]] == ["reveil_meteo", "reveil_horoscope"]
+    assert "wake" not in edition and edition["horoscope"] is None
     ids = {s["id"] for s in edition["radio"]["segments"]}
     assert ids.isdisjoint({"meteo", "horoscope", "actualites"}) and "en_bref" in ids  # weather and stars left the journal
     notes = json.loads((tmp_path / "2026-12-03" / "dossiers.json").read_text(encoding="utf-8"))
     assert len(notes) == 3 and all(n["notes_radio"] for n in notes.values())
-    assert (tmp_path / "horoscopes.json").exists()  # kept so that the next days do not repeat it
 
 
 def test_A119_follow_up_and_dossier_fields_in_the_contract():

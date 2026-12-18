@@ -24,23 +24,22 @@ import com.example.thesuzettetime.radio.RadioService
 import com.example.thesuzettetime.settings.Settings
 import com.example.thesuzettetime.settings.settingsRepository
 
-/** Opened by the envelope notification (or its full-screen intent in wake mode). */
+/** Opened by the envelope notification . */
 class LetterActivity : ComponentActivity() {
 
     private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
     private var radioState by mutableStateOf(RadioUiState())
     private var controller: RadioController? = null
-    private var wake = false
     private var autoStartRequested = false
 
-    /** Starts the journal radio once per opening of the letter (A-153); no-op in wake mode or if already queued. */
+    /** Starts the journal radio once per opening of the letter (A-153); no-op if already queued. */
     private fun maybeAutoStart(mc: MediaController) {
-        // A finished playlist (the 7 a.m. wake radio stays loaded: the service does not stop at the end) counts as empty.
+        // A finished playlist (the service does not stop at the end) counts as empty.
         val queued = LetterAutoStart.activeItems(mc.mediaItemCount, ended = mc.playbackState == Player.STATE_ENDED)
         val playing = mc.isPlaying
         lifecycleScope.launch {
             val enabled = settingsRepository().current().radioEnabled
-            if (LetterAutoStart.shouldStart(wake, enabled, autoStartRequested, queued, playing)) {
+            if (LetterAutoStart.shouldStart(enabled, autoStartRequested, queued, playing)) {
                 autoStartRequested = true
                 RadioService.startRadio(this@LetterActivity)
             }
@@ -65,7 +64,6 @@ class LetterActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        wake = intent.getBooleanExtra(EXTRA_WAKE, false)
         autoStartRequested = savedInstanceState?.getBoolean(STATE_AUTO_STARTED) ?: false
         val source = EditionSources.get(this)
         // Local read only (demo, cache or fallback): the download is done by the worker and the radio.
@@ -83,14 +81,12 @@ class LetterActivity : ComponentActivity() {
                 LetterScreen(
                     edition = edition,
                     maxArticles = settings.articleCount,
-                    radioEnabled = settings.radioEnabled || wake,
-                    wakeMode = wake,
-                    // In wake mode the service already runs the sequence: music, then radio.
-                    // The seal also starts the radio, unless the automatic start already did.
+                    radioEnabled = settings.radioEnabled,
+                    // The seal starts the radio unless the automatic start already did.
                     // The seal starts the radio unless it is already playing (also after an automatic start that found
                     // no audio yet: the seal must still work once the edition is downloaded).
                     onStartRadio = {
-                        if (!wake && !radioState.playing) {
+                        if (!radioState.playing) {
                             autoStartRequested = true
                             RadioService.startRadio(this)
                         }
@@ -99,8 +95,6 @@ class LetterActivity : ComponentActivity() {
                     onToggle = { controller?.toggle() },
                     onNext = { controller?.next() },
                     onSpeed = { controller?.let { it.setSpeed(if (it.speed < 1.25f) 1.25f else if (it.speed < 1.5f) 1.5f else 1f) } },
-                    onWakeStop = { RadioService.stop(this); finish() },
-                    onWakeSnooze = { RadioService.snooze(this); finish() },
                 )
             }
         }
@@ -133,11 +127,9 @@ class LetterActivity : ComponentActivity() {
     }
 
     companion object {
-        const val EXTRA_WAKE = "wake"
         private const val STATE_AUTO_STARTED = "auto_started"
-        fun intent(context: Context, wake: Boolean): Intent =
+        fun intent(context: Context): Intent =
             Intent(context, LetterActivity::class.java)
-                .putExtra(EXTRA_WAKE, wake)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }

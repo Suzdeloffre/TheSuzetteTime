@@ -44,12 +44,6 @@ class LetterAlarmTest {
         assertNull(AlarmScheduler.nextLetterTrigger(morning, s.copy(letterEnabled = false)))
     }
 
-    @Test fun A130_wakeAlarmDoesNotPostTheLetter() {
-        // wake mode off: the alarm does nothing (and never the letter)
-        AlarmReceiver().onReceive(app, Intent(AlarmScheduler.ACTION_ALARM))
-        assertEquals(0, posted().size)
-    }
-
     @Test fun A131_letterAlarmPostsTheLetter() {
         runBlocking { LetterAlarmReceiver.handle(app) }
         assertEquals(1, posted().size)
@@ -72,13 +66,9 @@ class LetterAlarmTest {
         }
     }
 
-    @Test fun A129_bootSchedulesBothAlarms() {
+    @Test fun A129_bootSchedulesTheLetterAlarm() {
         val am = app.getSystemService(android.app.AlarmManager::class.java)
         BootReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
-        // default settings: wake mode off, letter on => exactly the letter alarm
         assertEquals(1, shadowOf(am).scheduledAlarms.size)
-        val s = Settings(wakeMode = true)
-        AlarmScheduler.schedule(app, s)
-        assertEquals(2, shadowOf(am).scheduledAlarms.size)
     }
 }

@@ -13,7 +13,7 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | ID | Exigence | Étapes | Résultat attendu | Type | Version |
 |---|---|---|---|---|---|
 | A-01 | F1, F15 | Régler 7 h 00, du lundi au vendredi ; demander la prochaine alarme un vendredi à 8 h, puis la veille d'un changement d'heure | Prochaine alarme lundi 7 h 00 ; 7 h 00 heure locale après le changement d'heure | Auto: AlarmSchedulerTest#nextTrigger_skipsDisabledDays, AlarmSchedulerTest#nextTrigger_keepsLocalTimeAcrossDst | V0a |
-| A-02 | F1, F15, F16, F21 | Enregistrer heure, jours, mode réveil, durée de musique, option radio ; relire | Valeurs relues à l'identique, valeurs par défaut correctes au premier lancement | Auto: SettingsRepositoryTest#savesAndReadsBackSettings, SettingsRepositoryTest#defaultsOnFirstLaunch | V0a |
+| A-02 | F1, F15, F16, F21 | Enregistrer heure, jours, mode réveil, durée de musique, option radio ; relire | Valeurs relues à l'identique, valeurs par défaut correctes au premier lancement (V4 : heure, jours, mode réveil et musique sont dans Suzette Réveil, A-212) | Auto: SettingsRepositoryTest#savesAndReadsBackSettings, SettingsRepositoryTest#defaultsOnFirstLaunch | V0a |
 | A-03 | F2 | Déclencher le récepteur d'alarme | Une notification « enveloppe » est publiée avec l'image de l'enveloppe et un lien vers l'écran Lettre ; l'alarme suivante est reprogrammée | Auto: EnvelopeNotificationTest#postsEnvelopeWithLetterIntent, EnvelopeNotificationTest#reschedulesNextAlarm | V0a |
 | A-04 | F2 | Redémarrer le téléphone | L'alarme est reprogrammée au démarrage | Auto: BootReceiverTest#rescheduleOnBoot | V0a |
 | A-05 | F2 | Laisser l'alarme sonner 7 matins de suite, écran verrouillé | L'enveloppe arrive chaque jour à l'heure (à une minute près) | Manuel | V0a |
@@ -31,8 +31,8 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | A-12 | F7 | Pause, reprise, rubrique suivante, vitesse 1,25 | L'état du lecteur suit chaque commande ; « suivante » passe au début de la rubrique d'après | Auto: RadioControllerTest#pauseResumeNextAndSpeed | V0a |
 | A-13 | F7 | Écouter avec les sous-titres | Le sous-titre affiché correspond au passage en cours | Auto: SubtitleTrackTest ; RadioScreenTest (affichage du cadran et des sous-titres à vérifier à l'œil) | V1 |
 | A-14 | F8 | Télécharger l'édition la nuit puis couper le réseau | Journal et audio restent lisibles hors ligne | Auto: EditionDownloadWorkerTest#downloadsEditionAndAudioToCache ; hors ligne réel : Manuel | V1 |
-| A-15 | F16 | Mode réveil activé, musique de 2 minutes | La musique démarre en fondu, la radio enchaîne après 2 minutes ; boutons arrêt et report | Auto: WakeSequenceTest#musicThenRadioAfterConfiguredMinutes | V0a |
-| A-16 | F16 | Mode réveil sur le téléphone, écran verrouillé | Écran plein écran, musique puis radio | Manuel | V0a |
+| A-15 | F16 | Mode réveil activé, musique de 2 minutes | La musique démarre en fondu, la radio enchaîne après 2 minutes ; boutons arrêt et report | Retiré V4 (F46) : voir A-200 | V0a |
+| A-16 | F16, F46 | Suzette Réveil sur le téléphone, écran verrouillé | Écran plein écran, musique puis radio | Manuel | V0a |
 | A-17 | F17 | Changer la voix et la vitesse dans les réglages | La radio suivante utilise ces réglages | Auto: LocalSpeechTest#usesConfiguredVoiceAndRate (voix entendue à vérifier sur le téléphone) | V1 |
 | A-55 | F6 | Générer l'édition du jour (Auto + Manuel) puis écouter la radio | Radio fidèle au texte complet des articles gratuits, d'une durée adaptée au contenu (ni minimum de mots ni durée imposée), sans information absente du texte ; articles payants jamais récupérés ; repli sur l'extrait avec alerte non bloquante ; texte complet absent de l'édition et des rapports | Auto: test_radio_script.py::test_prompt_gives_full_text_and_forbids_adding, test_prompt_without_full_text_falls_back_to_excerpt_and_has_no_fixed_length, test_template_script_covers_all_sections_with_full_excerpts_and_transitions ; test_fulltext.py::test_extract_text_keeps_article_and_drops_menu_and_footer, test_paywalled_articles_are_never_requested, test_at_most_six_pages_with_delay_between_them, test_failure_or_empty_page_falls_back_to_excerpt_with_alert ; test_pipeline.py::test_full_text_reaches_the_prompt_but_never_edition_or_reports, test_page_fetch_failure_keeps_excerpt_with_non_blocking_alert, test_short_script_is_not_an_alert_and_report_has_word_count ; fidélité et durée réelles : Manuel | V1 |
 | A-56 | F9 | Une nouvelle édition (date J) est téléchargée alors que l'application est ouverte ou en arrière-plan | La une, la radio, la lettre (même ouverte avant la fin du téléchargement) et l'enveloppe montrent toutes l'édition J, sans redémarrer l'application ; jamais l'édition de démonstration quand une édition téléchargée existe | Auto: FrontPageFreshnessTest ; TodayEditionTest#letterOpenedTooEarly_followsTheDownload ; EditionRepositoryTest (signal de téléchargement, effacement de l'historique) ; EditionDownloadWorkerTest#missingEditionOfTheDay_isDownloadedNow (édition du jour absente : téléchargement immédiat) | V1 |
@@ -91,9 +91,9 @@ ceux du serveur dans `serveur/tests/` (`fichier::fonction`).
 | ID | Exigence | Étapes | Résultat attendu | Type | Version |
 |---|---|---|---|---|---|
 | A-43 | ToDoToday | Lire les tâches depuis un curseur du ContentProvider | Les 3 premières tâches non terminées, **quelle que soit leur échéance** (priorité ToDoToday, puis échéance la plus proche, puis ordre manuel), lues avec leur échéance (« échéance dépassée », « à faire aujourd'hui », « échéance le 9 décembre ») | Auto: TodoTodayReaderTest#readsTopThreeActiveTasksWhateverTheDeadline, TodoTodayReaderTest#tasksAreSpokenWithTheirDeadline | V0a |
-| A-44 | ToDoToday | Sur le téléphone, avec ToDoToday installée | Les 3 premières vraies tâches sont lues à la radio, même si leur échéance n'est pas aujourd'hui | Manuel | V0a |
+| A-44 | ToDoToday | Sur le téléphone, avec ToDoToday installée | Les 3 premières vraies tâches sont lues à la radio, même si leur échéance n'est pas aujourd'hui | Retiré V4 (F46) : voir A-207, A-210 | V0a |
 | A-45 | Agenda | Lire les événements du jour (CalendarContract simulé) | Événements du jour triés par heure, journées entières en premier | Auto: CalendarReaderTest#readsTodayEvents | V0a |
-| A-46 | F19 | Premier lancement | Chaque permission (notifications, alarmes exactes, agenda, tâches ToDoToday, plein écran) est demandée avec une phrase d'explication | Manuel | V0a |
+| A-46 | F19 | Premier lancement | Journal : notifications et alarmes exactes ; Suzette Réveil : notifications, alarmes exactes, agenda, tâches ToDoToday, plein écran ; chaque demande a une phrase d'explication | Manuel | V0a |
 | A-47 | F24 | Lire le ContentProvider de l'édition depuis une autre application | État de l'édition du jour (absente, non lue, lue) ; Retrofutur affiche l'enveloppe | Auto: EditionProviderTest#exposesTodayEditionState ; Retrofutur : Manuel | V1 |
 | A-48 | Secrets | Parcourir le dépôt | Aucune clé d'API, aucun mot de passe, aucune donnée de naissance réelle | Auto: test_repo_hygiene.py::test_no_secrets_committed | V0b |
 | A-49 | Style | Parcourir enveloppe, lettre, radio, une | Direction steampunk : laiton, papier vieilli, polices IM Fell English et Old Standard TT ; texte lisible avec la taille système | Manuel | V1 |
@@ -180,30 +180,30 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 |---|---|---|---|---|---|
 | A-110 | F37 | Générer les faits d'horoscope sur 7 jours consécutifs avec une naissance fictive | Les faits diffèrent chaque jour (aspect de la Lune, phase, maison ou domaine) | Auto: test_horoscope.py::test_A110_facts_differ_every_day_over_a_week | V2 |
 | A-111 | F37 | Lire les faits d'un jour | La Lune figure toujours (signe, phase, maison, aspects à orbe 6°), un domaine de vie est donné, aucune donnée de naissance brute | Auto: test_horoscope.py::test_A111_moon_is_always_in_the_facts_and_domain_is_valid | V2 |
-| A-112 | F36, F37 | Construire la demande du réveil avec les 7 derniers horoscopes | Le prompt contient `recent`, la météo et les faits ; jamais date, heure ou lieu de naissance, ni agenda ni tâches | Auto: test_wake.py::test_A112_prompt_has_recent_and_no_birth_data | V2 |
-| A-113 | F36 | Réponse Gemini incomplète, puis panne de Gemini | `parse_wake_answer` rejette les réponses incomplètes et retire les balises de `western` et `chinese` ; le repli sans IA fournit les 4 textes | Auto: test_wake.py::test_A113_parse_rejects_incomplete_and_strips_tags, test_A113_template_is_complete_without_ai | V2 |
-| A-114 | F37 | Enregistrer 40 jours d'horoscopes puis relire | `horoscopes.json` garde 30 jours au plus ; `load_recent` rend les 7 jours précédents | Auto: test_wake.py::test_A114_recent_keeps_30_days | V2 |
+| A-112 | F36, F37 | Construire la demande du réveil avec les 7 derniers horoscopes | Le prompt contient `recent`, la météo et les faits ; jamais date, heure ou lieu de naissance, ni agenda ni tâches | Retiré V4 (F47, plus d'horoscope quotidien) : voir A-177 à A-180 | V2 |
+| A-113 | F36 | Réponse Gemini incomplète, puis panne de Gemini | `parse_wake_answer` rejette les réponses incomplètes et retire les balises de `western` et `chinese` ; le repli sans IA fournit les 4 textes | Retiré V4 (F47) : voir A-179 | V2 |
+| A-114 | F37 | Enregistrer 40 jours d'horoscopes puis relire | `horoscopes.json` garde 30 jours au plus ; `load_recent` rend les 7 jours précédents | Retiré V4 (F47) : voir A-177 | V2 |
 | A-115 | F32 | Générer une édition de nuit avec clé | 7 appels : tri et réveil en Flash-Lite, 3 dossiers en Flash, versions longues en Flash-Lite, journal en Flash ; jamais plus de 10 appels ni plus de 6 sur Flash, même si l'IA échoue | Auto: test_journal.py::test_A115_night_plan_is_ten_calls_at_most_and_six_on_flash, test_A115_failing_ai_never_exceeds_the_budget_and_edition_is_still_complete | V2 |
 | A-116 | F32 | Demander plus de 6 appels Flash, ou un appel Flash-Lite pendant une surcharge | Au-delà de 6, la demande passe en Flash-Lite ; l'appel « lite » n'utilise jamais Flash ; 10 appels au total | Auto: test_radio_script.py::test_A116_call_caps_are_per_model_and_total, test_A116_lite_tier_never_uses_flash_even_when_overloaded | V2 |
 | A-117 | F32, F34 | Gemini oublie ou vide un dossier dans le journal | Texte modèle pour ce dossier, avec une alerte ; les autres rubriques restent celles de l'IA | Auto: test_journal.py::test_A117_missing_or_empty_dossier_is_replaced_by_the_template_with_an_alert, test_A117_check_journal_unit | V2 |
 | A-118 | F34 | Gemini écrit un journal trop long | Durée estimée ≤ 10 min (1 500 mots) ; ouverture et conclusion de chaque rubrique conservées ; alerte | Auto: test_journal.py::test_A118_journal_lasts_at_most_ten_minutes, test_A118_fit_duration_keeps_openings_and_conclusions | V2 |
-| A-119 | F29, F32, F33, F36 | Générer une édition, la valider | `schema_version` 2, `revision` 1, `wake.segments`, 6 articles avec `long_summary`, `dossier` 1 à 3, `follow_up`, journal sans météo ni horoscope, `dossiers.json` et `horoscopes.json` écrits | Auto: test_journal.py::test_A119_edition_is_version_2_valid_and_complete, test_A119_follow_up_and_dossier_fields_in_the_contract | V2 |
+| A-119 | F29, F32, F33, F36 | Générer une édition, la valider | `schema_version` 2, `revision` 1, `wake.segments`, 6 articles avec `long_summary`, `dossier` 1 à 3, `follow_up`, journal sans météo ni horoscope, `dossiers.json` et `horoscopes.json` écrits (V4 : `schema_version` 3 sans `wake`, A-176) | Auto: test_journal.py::test_A119_edition_is_version_2_valid_and_complete, test_A119_follow_up_and_dossier_fields_in_the_contract | V2 |
 | A-120 | F32 | Chercher le contexte d'un dossier | Wikipédia français seulement, 6 requêtes au plus par dossier, délai entre requêtes, User-Agent générique, pages absentes ou d'homonymie ignorées | Auto: test_context.py::test_A120_* | V2 |
 | A-121 | F32 | Wikipédia en panne, puis disponible | En panne : une alerte non bloquante, édition complète ; disponible : contexte dans la demande (« selon l'encyclopédie ») et Wikipédia cité dans les sources | Auto: test_context.py::test_A121_* | V2 |
 | A-122 | F31 | Un article nettement plus important arrive à 9 h 30 | Il remplace l'article le moins pertinent hors dossiers, qui part en réserve ; `revision` 2 ; 2 appels Flash au plus et 3 en tout ; réveil inchangé ; rapport de la nuit conservé | Auto: test_update.py::test_A122_a_more_important_article_replaces_the_weakest_which_goes_to_the_reserve | V2 |
 | A-123 | F31 | Un article sur le même sujet qu'un article du jour arrive à 9 h 30 | Il le complète ; seul son dossier ou sa version longue est refait, plus le journal ; aucun article remplacé | Auto: test_update.py::test_A123_* | V2 |
 | A-124 | F31 | Rien de plus important à 9 h 30, ou aucune édition du jour | Rien n'est écrit (un appel Flash-Lite) ; sans édition utilisable, toute la journée est générée | Auto: test_update.py::test_A124_* | V2 |
 | A-144 | F31 | Après déploiement : regarder Cloud Scheduler | La tâche `suzette-maj` existe, à 9 h 30 heure de Paris | Manuel | V2 |
-| A-125 | F36 | Jouer le réveil d'une édition V2 | Salutation et date, météo, agenda, tâches avec conseils, horoscope, clôture ; aucune nouvelle | Auto: WakePlaylistTest#A125_wakePlaylistHasNoNews | V2 |
+| A-125 | F36 | Jouer le réveil d'une édition V2 | Salutation et date, météo, agenda, tâches avec conseils, horoscope, clôture ; aucune nouvelle | Retiré V4 (F46) : voir A-209, A-211 | V2 |
 | A-126 | F32 | Jouer le journal d'une édition V2 | Seulement `radio.segments`, sans agenda ni tâches | Auto: WakePlaylistTest#A126_journalPlaylistHasNoAgendaNorTasks | V2 |
-| A-127 | F6 | Jouer le réveil ou le journal d'une édition V1 (sans `wake`) | Ancienne radio inchangée (agenda et tâches dedans) dans les deux modes | Auto: WakePlaylistTest#A127_v1EditionKeepsTheOldBroadcastInBothModes | V2 |
-| A-128 | F36 | Conseils sur les tâches : retard, aujourd'hui, important et urgent, demain, dans trois jours, liste vide | Règles sur le téléphone, 4 conseils au plus, français correct quel que soit le titre (« à faire aujourd'hui : … ») | Auto: WakePlaylistTest#A128_* | V2 |
+| A-127 | F6 | Jouer le réveil ou le journal d'une édition V1 (sans `wake`) | Ancienne radio inchangée (agenda et tâches dedans) dans les deux modes | Retiré V4 (F46) : voir A-187 | V2 |
+| A-128 | F36 | Conseils sur les tâches : retard, aujourd'hui, important et urgent, demain, dans trois jours, liste vide | Règles sur le téléphone, 4 conseils au plus, français correct quel que soit le titre (« à faire aujourd'hui : … ») | Retiré V4 (F46) : voir A-210 | V2 |
 | A-129 | F32 | Calculer la prochaine alarme de la lettre ; redémarrer le téléphone | 10 h, le lendemain si l'heure est passée, aucune si désactivée ; réveil et lettre replanifiés au démarrage | Auto: LetterAlarmTest#A129_* | V2 |
-| A-130 | F32 | L'alarme du réveil sonne | Elle ne poste plus la lettre | Auto: EnvelopeNotificationTest#A130_wakeAlarmDoesNotPostTheLetter | V2 |
+| A-130 | F32 | L'alarme du réveil sonne | Elle ne poste plus la lettre | Retiré V4 (F46) : voir A-189 | V2 |
 | A-131 | F32 | Heure de la lettre, réseau présent puis coupé | La dernière révision est téléchargée, puis la notification « lettre » est postée dans tous les cas | Auto: LetterAlarmTest#A131_* | V2 |
 | A-132 | F16 | Relire les réglages V2 | Lettre 10:00 activée et son d'alarme par défaut ; anciennes clés lues | Auto: SettingsRepositoryTest#A132_v2SettingsHaveDefaultsAndAreReadBack | V2 |
 | A-142 | F32 | Sur le téléphone, à 10 h, écran verrouillé | La notification « lettre » arrive et ouvre le journal | Manuel | V2 |
-| A-143 | F16, F36 | Choisir un son d'alarme dans les réglages, puis se faire réveiller écran verrouillé | La musique monte en fondu, puis la voix du réveil (sans nouvelles) | Manuel | V2 |
+| A-143 | F16, F46 | Dans Suzette Réveil, choisir un son d'alarme, puis se faire réveiller écran verrouillé | La musique monte en fondu, puis la voix du réveil (sans nouvelles) | Manuel | V2 |
 | A-133 | F33 | Ouvrir la une V2 et une page d'article | Les 6 articles affichent plusieurs paragraphes, la ligne d'auteur et « D'après … » ; 👍/👎 conservés | Auto: JournalLongVersionTest#A133_* | V2 |
 | A-134 | F32 | Une avec dossiers | « Dossier n° N » sur les dossiers 1 à 3, en tête de la une, dans l'ordre | Auto: JournalLongVersionTest#A134_* | V2 |
 | A-135 | F29 | Article avec `follow_up` | « Suite de l'article du lundi 7 décembre : … » (date en français) | Auto: JournalLongVersionTest#A135_* | V2 |
@@ -212,7 +212,7 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-138 | F34, F38 | Écran radio pendant la lecture | Rubriques listées (titre, durée), rubrique en cours mise en évidence | Auto: RadioScreenLayoutTest#A138_* | V2 |
 | A-139 | F31 | Le serveur publie une révision supérieure, égale, ou le réseau est coupé | Supérieure : remplace JSON et audio ; égale : ignorée ; erreur : l'ancienne reste | Auto: EditionRevisionTest#A139_* | V2 |
 | A-140 | F33, F38 | Sur le téléphone : ouvrir la lettre puis l'écran radio | Une (dossiers, texte long, suite) et écran radio conformes au style steampunk | Manuel | V2 |
-| A-141 | F36 | Télécharger une édition V2 avec réveil, puis une V1 | L'audio de `wake.segments` est téléchargé et résolu en `file://` ; V1 sans `wake` inchangée | Auto: EditionRevisionTest#A141_* | V2 |
+| A-141 | F36 | Télécharger une édition V2 avec réveil, puis une V1 | L'audio de `wake.segments` est téléchargé et résolu en `file://` ; V1 sans `wake` inchangée | Retiré V4 (F46) : voir A-187 | V2 |
 | A-145 | F25 | Gemini propose au tri un thème sans rapport avec le contenu (« moto » pour une attaque des Houthis, « f1 » pour des Airbus au sol) | Thème ignoré : seuls les thèmes plausibles d'après le contenu (principal, secondaires, flux ; géographiques pour un flux généraliste seulement) sont acceptés | Auto: test_classify.py::test_A145_ai_theme_outside_the_plausible_ones_is_ignored | V2 |
 | A-146 | F27, F31 | Un article noté moins de 0,2 par Gemini (programme télé d'un flux) | Jamais sélectionné, ni la nuit ni à 9 h 30, quel que soit l'équilibre de la semaine ; raison dans le rapport | Auto: test_pipeline.py::test_A146_article_the_ai_judged_worthless_is_never_selected | V2 |
 | A-147 | F40 | Essai Nemotron : réglage `llm_provider: nemotron` (ou `SUZETTE_IA=nemotron`) avec ou sans `NVIDIA_API_KEY` | Nemotron est appelé avec le même budget, les mêmes niveaux (Ultra pour flash, Lightning sans réflexion pour lite) ; sans clé, script modèle sans IA ; Gemini reste le choix par défaut | Auto: test_nemotron.py::test_A147_provider_choice | Essai |
@@ -227,8 +227,8 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-156 | F6 | Consignes de la radio et des dossiers | « Chère auditrice » une seule fois ; une transition avant chaque brève ; définitions à la première mention ; phrases de 25 mots au plus et virgules à chaque respiration | Auto: test_retours_11_12.py::test_A156_instructions_ask_for_transitions_definitions_and_one_greeting | V3 |
 | A-157 | F27 | Article sur une panne informatique d'une compagnie aérienne au Japon | Sujet listé dans `low_interest_topics` : note de l'IA 0,15 au plus, donc jamais retenu ; le thème « voyage » ne décrit plus les compagnies aériennes | Auto: test_retours_11_12.py::test_A157_low_interest_topics_reach_the_triage_and_travel_means_destinations | V3 |
 | A-158 | F6 | Écouter l'édition suivante sur le téléphone | Pauses nettes aux points et aux virgules, pas de silence entre un adjectif et un nom, mots du 11/12 bien prononcés, transitions entre les brèves, définitions à la première mention | Manuel | V3 |
-| A-159 | F41 | Le réveil sonne (aussi écran verrouillé) | Un écran du réveil s'affiche : « Pause » met en pause puis reprend, « Arrêter » arrête la radio du réveil et ferme l'écran ; les mêmes actions sont sur la notification | Auto: WakeScreenTest.A159_* (boutons, arrêt du service, fermeture) | V3 |
-| A-160 | F41 | Onglet Radio : bouton « Rallumer le réveil » (icône réveil), distinct de « Lancer la radio » | Relance la radio du réveil du jour (file du réveil) et ouvre l'écran du réveil ; la radio du journal n'est pas lancée | Auto: WakeScreenTest.A160_* | V3 |
+| A-159 | F41 | Le réveil sonne (aussi écran verrouillé) | Un écran du réveil s'affiche : « Pause » met en pause puis reprend, « Arrêter » arrête la radio du réveil et ferme l'écran ; les mêmes actions sont sur la notification | Retiré V4 (F46) : voir A-213 | V3 |
+| A-160 | F41 | Onglet Radio : bouton « Rallumer le réveil » (icône réveil), distinct de « Lancer la radio » | Relance la radio du réveil du jour (file du réveil) et ouvre l'écran du réveil ; la radio du journal n'est pas lancée | Retiré V4 (F46) : voir A-214 | V3 |
 | A-161 | F42 | Réglages : « Mon portrait de lectrice », texte libre de 4 000 caractères au plus | Enregistré, relu au redémarrage, envoyé dans `portrait` du PUT /v1/profil | Auto: SettingsRepositoryTest.A161_*, ProfileSyncTest.A161_*, SettingsScreenTest.A161_* | V3 |
 | A-162 | F42 | Le serveur reçoit le portrait | Stocké (4 000 caractères au plus), repris dans les réglages de la génération et passé aux prompts du tri, des dossiers, des résumés et du journal | Auto: test_retours_14_12_profil.py::test_A162_* | V3 |
 | A-163 | F44 | Un résumé de plusieurs sujets (« Daily briefing », « The Download », « ce qu'il faut retenir », « en bref ») ou une nouvelle de fiction (Nature Futures) arrive dans les flux | Écarté dès la collecte ; les vrais articles restent | Auto: test_retours_14_12_choix.py::test_A163_* | V3 |
@@ -244,3 +244,60 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-173 | F45 | Une information importante manque dans l'article (qui décide, combien, l'avis des intéressés) | Le dossier et la radio le disent une fois, simplement, sans supposition ni formule sur « les données » (Gemini et le secours Nemotron) | Auto: test_portrait_themes_14_12.py::test_A173_missing_important_information_is_said_once | V3 |
 | A-174 | F25 | Article de voyage | Le thème `voyage` décrit les cultures, l'anthropologie, les monuments étrangers, les effets du tourisme et les guides de pays ; fenêtre de 15 jours ; Air Journal et TourMaG retirés | Auto: test_portrait_themes_14_12.py::test_A174_travel_means_cultures_not_airlines | V3 |
 | A-175 | F42 | Centres d'intérêt du portrait du 14/12 | Thème `animes_bd_series` (famille art et culture), patrimoine et vitraux en architecture, danse (flamenco, street jazz) et musique (jazz, classique) décrites ; espace, énergie, faits divers hors région, bourse ordinaire et promotion ordinaire de films dans les sujets sans intérêt | Auto: test_portrait_themes_14_12.py::test_A175_reader_interests_have_a_theme_and_avoided_topics_are_listed | V3 |
+
+## V4 — Horoscope hebdomadaire (serveur, F47)
+
+| ID | Exigence | Étapes | Résultat attendu | Type | Version |
+|---|---|---|---|---|---|
+| A-176 | F47 | Édition V3 générée et validée | Pas de `wake`, `horoscope` null, aucun appel « réveil », schéma validé | Auto: test_horoscope_semaine.py::test_A176_edition_v3_has_no_wake_and_a_null_horoscope | V4 |
+| A-177 | F47 | Nuit du dimanche, puis nuit du jeudi | Fichier `horoscope-semaine/{dimanche}.json` conforme le dimanche, rien le jeudi | Auto: test_horoscope_semaine.py::test_A177_weekly_horoscope_is_generated_on_sundays_only | V4 |
+| A-178 | F47 | Réponse de l'IA, dont une hors contrat | 7 jours dimanche → samedi ; domaines, niveaux et humeurs conformes ; valeurs inconnues corrigées | Auto: test_horoscope_semaine.py::test_A178_seven_days_follow_the_contract | V4 |
+| A-179 | F47 | IA en panne ou réponse inutilisable | Texte calculé, `ai: false`, mention « calculé d'après les astres » | Auto: test_horoscope_semaine.py::test_A179_without_ai_the_week_is_a_computed_text | V4 |
+| A-180 | F47 | Compter les appels d'une nuit de dimanche | Un seul appel Flash pour l'horoscope, budget respecté, aucune donnée de naissance dans la demande | Auto: test_horoscope_semaine.py::test_A180_one_single_ai_call_within_the_budget | V4 |
+| A-181 | F47 | Journal du dimanche et d'un autre jour | `horoscope_semaine` juste avant `cloture` le dimanche seulement, même audio que le fichier | Auto: test_horoscope_semaine.py::test_A181_journal_has_the_horoscope_section_before_the_closing_on_sundays_only | V4 |
+| A-182 | F47 | Mise à jour de 9 h 30 un dimanche | L'horoscope n'est pas régénéré ; rubrique et fichier gardés | Auto: test_horoscope_semaine.py::test_A182_the_930_update_keeps_the_weekly_horoscope | V4 |
+| A-183 | F47 | `GET /v1/horoscope/latest` sans puis avec jeton | 401, puis 200 avec la dernière semaine | Auto: test_horoscope_semaine.py::test_A183_latest_horoscope_endpoint_serves_the_last_week | V4 |
+| A-184 | F47 | `GET /v1/horoscope/latest` sans fichier | 404 | Auto: test_horoscope_semaine.py::test_A184_latest_horoscope_is_404_when_there_is_none | V4 |
+| A-185 | F47 | Sans données de naissance | Ni fichier, ni rubrique, ni appel IA, ni erreur | Auto: test_horoscope_semaine.py::test_A185_without_birth_data_there_is_no_horoscope_and_no_error | V4 |
+
+## V4 — Journal sans réveil, onglet Horoscope (application, F46, F47)
+
+| ID | Exigence | Étapes | Résultat attendu | Type | Version |
+|---|---|---|---|---|---|
+| A-186 | F46 | Lire une édition V3 | Lue sans `wake`, `horoscope` null | Auto: EditionV3Test#A186_* | V4 |
+| A-187 | F46 | Lire une ancienne édition avec `wake` | Lue, `wake` et son audio ignorés | Auto: EditionV3Test#A187_*, EditionRevisionTest#A187_* | V4 |
+| A-188 | F46 | Ouvrir les réglages du journal | Plus de mode réveil ; anciennes clés ignorées | Auto: SettingsRepositoryTest#A188_* | V4 |
+| A-189 | F46 | Planifier les alarmes du journal | Seule la lettre est planifiée ; l'ancien réveil est annulé | Auto: AlarmSchedulerLetterOnlyTest#A189_* | V4 |
+| A-190 | F47 | Lire la semaine d'horoscope | 7 jours, `mood`, `watch`, chroniques et audio lus | Auto: HoroscopeTest#A190_* | V4 |
+| A-191 | F47 | Ouvrir l'onglet Horoscope | 7 cartes, jour courant mis en avant, symboles des domaines, bouton d'écoute | Auto: HoroscopeScreenTest#A191_* | V4 |
+| A-192 | F47 | Onglet Horoscope sans chronique (404) | « La chronique paraît le dimanche » | Auto: HoroscopeTest#A192_*, HoroscopeScreenTest#A192_* | V4 |
+| A-193 | F47 | Radio du dimanche | `horoscope_semaine` lu avant `cloture`, voix du téléphone si audio absent | Auto: EditionV3Test#A193_* | V4 |
+| A-194 | F47 | Onglet Horoscope hors ligne | Texte et audio en cache ; message sans cache ; texte gardé si l'audio échoue | Auto: HoroscopeTest#A194_* | V4 |
+| A-195 | F47 | Toucher une carte du jour | Résumé et points de vigilance du jour affichés | Auto: HoroscopeScreenTest#A195_* | V4 |
+
+## V4 — Suzette Réveil (`android/reveil/src/test/…`, F46)
+
+| ID | Exigence | Étapes | Résultat attendu | Type | Version |
+|---|---|---|---|---|---|
+| A-196 | F46 | Régler heure et jours | Réveil planifié à l'heure locale, y compris au changement d'heure | Auto: AlarmSchedulerTest#A196_* | V4 |
+| A-197 | F46 | Désactiver le réveil | Aucune alarme ; l'ancienne est annulée | Auto: AlarmSchedulerTest#A197_* | V4 |
+| A-198 | F46 | Toucher « Rappel dans 9 minutes » | Sonne de nouveau 9 minutes plus tard | Auto: AlarmSchedulerTest#A198_* | V4 |
+| A-199 | F46 | Redémarrer le téléphone | Réveil replanifié (rien si éteint) | Auto: BootReceiverTest#A199_* | V4 |
+| A-200 | F46 | Sonnerie puis voix | Fondu pendant `musicMinutes`, puis voix ; arrêt, rappel, 0 minute | Auto: WakeSequenceTest#A200_* | V4 |
+| A-201 | F46 | Météo depuis une réponse Open-Meteo fictive | « Il fera entre 2 et 8 degrés, averses l'après-midi. » ; URL sans clé | Auto: WeatherTest#A201_* | V4 |
+| A-202 | F46 | Codes météo et pannes | Codes WMO en français, températures négatives, météo indisponible sans plantage | Auto: WeatherTest#A202_* | V4 |
+| A-203 | F46 | Lire LifeQuest | `/api/v1/day/{date}` et `/api/v1/tasks/today` avec `Authorization: Bearer` (jeton d'appareil) | Auto: LifeQuestClientTest#A203_* | V4 |
+| A-204 | F46 | Convertir les données LifeQuest | Journées entières d'abord, lieu ; tâches terminées retirées, échéance gardée | Auto: LifeQuestClientTest#A204_* | V4 |
+| A-205 | F46 | LifeQuest injoignable avec cache | Dernière réponse utilisée ; agenda d'un autre jour jamais réutilisé | Auto: LifeQuestClientTest#A205_* | V4 |
+| A-206 | F46 | Service planning indisponible | Pas un faux « agenda vide » : cache ; un jour vraiment vide reste vide | Auto: LifeQuestClientTest#A206_* | V4 |
+| A-207 | F46 | LifeQuest non réglé | Aucune requête ; agenda du téléphone et ToDoToday | Auto: LifeQuestClientTest#A207_*, WakeDataLoaderTest#A207_* | V4 |
+| A-208 | F46 | LifeQuest injoignable sans cache | Repli sur le téléphone, jamais d'exception | Auto: WakeDataLoaderTest#A208_* | V4 |
+| A-209 | F46 | Écouter le réveil | Ni horoscope, ni nouvelles, ni allusion au journal | Auto: WakePlaylistTest#A209_* | V4 |
+| A-210 | F46 | Conseils sur les tâches | Retard, aujourd'hui, demain, dans trois jours, urgentes ; 4 au plus ; liste vide | Auto: WakePlaylistTest#A210_* | V4 |
+| A-211 | F46 | Ordre du réveil | Salutation (date et heure, sans attendre les données), météo, agenda, tâches, clôture | Auto: WakePlaylistTest#A211_* | V4 |
+| A-212 | F46 | Réglages du réveil | Valeurs par défaut (Besançon), tout relu à l'identique dont LifeQuest, bornes | Auto: SettingsRepositoryTest#A212_* | V4 |
+| A-213 | F46 | Écran du réveil | Pause/Lecture, Rappel, Arrêter (arrête le service et ferme l'écran) | Auto: WakeScreenTest#A213_* | V4 |
+| A-214 | F46 | Bouton « Rallumer le réveil » | Relance la voix sans la sonnerie et ouvre l'écran | Auto: WakeScreenTest#A214_* | V4 |
+| A-215 | F46 | Veille au soir | Lecture de LifeQuest à 21 h la veille, seulement si LifeQuest est réglé ; annulée si le réveil est éteint | Auto: PrefetchTest#A215_* | V4 |
+| A-216 | F46 | Sur le téléphone, LifeQuest réglé (adresse Tailscale en https et jeton d'appareil), écran verrouillé | Sonnerie, puis voix siwis : heure, météo, vrais titres de l'agenda et des tâches LifeQuest | Manuel | V4 |
+| A-217 | F47 | Le dimanche, sur le téléphone : radio du journal puis onglet Horoscope | Chronique lue avant la clôture ; onglet lisible dans le style steampunk, cartes des 7 jours, écoute | Manuel | V4 |

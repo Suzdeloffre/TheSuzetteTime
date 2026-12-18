@@ -37,12 +37,11 @@ def test_gemini_calls_within_daily_budget(feeds_and_fetch, tmp_path):
     llm = FakeLLM()
     edition = run(date(2026, 12, 3), Settings(), _deps(fetch, llm), feeds, tw, tmp_path, _birth(tmp_path))
     assert 1 <= llm.calls <= 10 and llm.flash_calls <= 6
-    assert edition["fallback"] is False and len(edition["articles"]) == 6 and edition["schema_version"] == 2
-    assert edition["horoscope"]["western"] == "Texte occidental."
+    assert edition["fallback"] is False and len(edition["articles"]) == 6 and edition["schema_version"] == 3
+    assert edition["horoscope"] is None and "wake" not in edition
     assert [s["id"] for s in edition["radio"]["segments"]] == [
         "intro", "dossier_1", "dossier_2", "dossier_3", "en_bref", "cloture"]
-    assert [s["id"] for s in edition["wake"]["segments"]] == ["reveil_meteo", "reveil_horoscope"]
-    segments = edition["radio"]["segments"] + edition["wake"]["segments"]
+    segments = edition["radio"]["segments"]
     assert all((tmp_path / "2026-12-03" / s["audio"]).stat().st_size > 0 for s in segments)
     report = json.loads((tmp_path / "2026-12-03" / "rapport.json").read_text(encoding="utf-8"))
     assert report["llm_calls"] == llm.calls and (tmp_path / "historique.json").exists()
@@ -102,16 +101,16 @@ def test_voice_failure_degrades_to_text_only(feeds_and_fetch, tmp_path):
 
 def test_radio_reads_ai_horoscope_not_template(feeds_and_fetch, tmp_path):
     """Regression (real run 2026-12-02): the radio must read the AI horoscope, labelled as written by the AI.
-    V2: it is read in the wake-up (``reveil_horoscope``), and the edition's ``horoscope`` carries the same texts."""
+    V3: it is the weekly horoscope, read on Sundays in the journal (``horoscope_semaine``)."""
     from datetime import date
 
     feeds, tw, fetch = feeds_and_fetch
-    edition = run(date(2026, 12, 3), Settings(), _deps(fetch, FakeLLM()), feeds, tw, tmp_path, _birth(tmp_path))
-    seg = next(s for s in edition["wake"]["segments"] if s["id"] == "reveil_horoscope")
+    edition = run(date(2026, 12, 6), Settings(), _deps(fetch, FakeLLM()), feeds, tw, tmp_path, _birth(tmp_path))
+    seg = next(s for s in edition["radio"]["segments"] if s["id"] == "horoscope_semaine")
     spoken = " ".join(t["text"] for t in seg["subtitles"])
-    assert "Les astres vous sourient." in spoken
+    assert "Chronique occidentale." in spoken
     assert "rédigé par l'IA" in spoken and "calculé d'après les astres" not in spoken
-    assert edition["horoscope"]["disclaimer"] == "Divertissement, rédigé par l'IA"
+    assert edition["horoscope"] is None
 
 
 def test_short_script_is_not_an_alert_and_report_has_word_count(feeds_and_fetch, tmp_path):
@@ -168,7 +167,7 @@ def test_english_tags_never_reach_the_edition(feeds_and_fetch, tmp_path):
             if step == "resumes":
                 for v in out["resumes"].values():
                     v["paragraphs"][0] += " Revue <en>Nature</en>."
-            if step == "reveil":
+            if step == "horoscope":
                 out["western"] = "Une journée <en>lucky</en> pour vous."
             return out
 
@@ -177,7 +176,7 @@ def test_english_tags_never_reach_the_edition(feeds_and_fetch, tmp_path):
                   _birth(tmp_path))
     written = (tmp_path / "2026-12-03" / "edition.json").read_text(encoding="utf-8")
     assert "<en>" not in written and "</en>" not in written
-    assert "Nature" in written and "lucky" in written
+    assert "Nature" in written
 
 
 def test_A101_v2_stages_are_wired_into_the_generation(feeds_and_fetch, tmp_path):

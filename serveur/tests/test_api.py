@@ -125,7 +125,7 @@ def test_generation_uses_the_stored_profile(client, storage, feeds_and_fetch, tm
     assert places[-1] == (44.0, 4.0)
     assert len(edition["articles"]) == 4
     assert edition["weather"]["place"] == "Ville fictive"
-    assert edition["horoscope"] is not None
+    assert edition["horoscope"] is None  # V3: the daily horoscope is gone (weekly one on Sundays only)
     # The edition is now in the storage and served by the API, history included
     assert client.get("/v1/editions/latest", headers=AUTH).json()["date"] == "2026-12-03"
     assert storage.read("historique.json") is not None

@@ -2,21 +2,20 @@ package com.example.thesuzettetime.alarm
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.example.thesuzettetime.settings.Settings
 import java.time.DayOfWeek
-import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Computes and registers the next "envelope" alarm. */
+/** Computes and registers the next "letter" (10 o'clock journal) alarm. */
 object AlarmScheduler {
 
-    const val ACTION_ALARM = "com.example.thesuzettetime.ACTION_ALARM"
-    const val EXTRA_SNOOZE = "snooze"
-    private const val REQUEST_CODE = 100
-    private const val REQUEST_SHOW = 101
+    private const val LEGACY_ACTION_ALARM = "com.example.thesuzettetime.ACTION_ALARM"
+    private const val LEGACY_WAKE_RECEIVER = "com.example.thesuzettetime.alarm.AlarmReceiver"
+    private const val LEGACY_REQUEST_WAKE = 100
     private const val REQUEST_LETTER = 102
     const val ACTION_LETTER = "com.example.thesuzettetime.ACTION_LETTER"
 
@@ -36,8 +35,6 @@ object AlarmScheduler {
         return null
     }
 
-    fun nextTrigger(now: ZonedDateTime, s: Settings): ZonedDateTime? = nextTrigger(now, s.hour, s.minute, s.days)
-
     fun canScheduleExact(context: Context): Boolean =
         context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
@@ -46,12 +43,12 @@ object AlarmScheduler {
         if (s.letterEnabled) nextTrigger(now, s.letterHour, s.letterMinute, DayOfWeek.values().toSet()) else null
 
     /**
-     * Registers both alarms: the wake-up one (only in wake mode; returns its trigger time, or null if none or
-     * not permitted) and the letter one.
+     * Registers the letter alarm (the only alarm of this app since V3: the wake-up is the "Suzette Réveil" app),
+     * and cancels the wake-up alarm that an older version of this app may have registered.
      */
     fun schedule(context: Context, settings: Settings, now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())): ZonedDateTime? {
-        scheduleLetter(context, settings, now)
-        return scheduleWake(context, settings, now)
+        cancelLegacyWakeAlarm(context)
+        return scheduleLetter(context, settings, now)
     }
 
     /** Registers the letter alarm (inexact if exact alarms are not allowed), or cancels it when disabled. */
@@ -76,40 +73,16 @@ object AlarmScheduler {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    /** Registers the wake-up alarm with setAlarmClock. Without wake mode there is no wake-up: the alarm is cancelled. */
-    fun scheduleWake(context: Context, settings: Settings, now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())): ZonedDateTime? {
-        val next = if (settings.wakeMode) nextTrigger(now, settings) else null
-        val am = context.getSystemService(AlarmManager::class.java)
-        if (next == null) {
-            am.cancel(alarmIntent(context, snooze = false))
-            return null
-        }
-        return if (scheduleAt(context, next.toInstant().toEpochMilli(), snooze = false)) next else null
-    }
-
-    /** Snooze: rings again after [minutes] minutes (same receiver, wake sequence). */
-    fun snooze(context: Context, minutes: Long = 9, nowMillis: Long = System.currentTimeMillis()): Boolean =
-        scheduleAt(context, nowMillis + Duration.ofMinutes(minutes).toMillis(), snooze = true)
-
-    private fun scheduleAt(context: Context, triggerMillis: Long, snooze: Boolean): Boolean {
-        val am = context.getSystemService(AlarmManager::class.java)
-        return try {
-            val show = PendingIntent.getActivity(
-                context, REQUEST_SHOW,
-                Intent(context, com.example.thesuzettetime.ui.MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerMillis, show), alarmIntent(context, snooze))
-            true
-        } catch (e: SecurityException) {
-            false // exact alarms not allowed: the settings screen asks the user
-        }
-    }
-
-    private fun alarmIntent(context: Context, snooze: Boolean): PendingIntent =
-        PendingIntent.getBroadcast(
-            context, REQUEST_CODE,
-            Intent(context, AlarmReceiver::class.java).setAction(ACTION_ALARM).putExtra(EXTRA_SNOOZE, snooze),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    /** Same request code, action and component as the V1/V2 wake-up alarm, whose receiver no longer exists. */
+    private fun cancelLegacyWakeAlarm(context: Context) {
+        val old = PendingIntent.getBroadcast(
+            context, LEGACY_REQUEST_WAKE,
+            Intent().setComponent(ComponentName(context, LEGACY_WAKE_RECEIVER)).setAction(LEGACY_ACTION_ALARM).putExtra("snooze", false),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
         )
+        if (old != null) {
+            context.getSystemService(AlarmManager::class.java).cancel(old)
+            old.cancel()
+        }
+    }
 }

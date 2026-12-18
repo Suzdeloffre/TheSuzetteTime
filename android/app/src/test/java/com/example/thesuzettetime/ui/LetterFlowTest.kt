@@ -20,7 +20,7 @@ class LetterFlowTest {
 
     private fun show(radioEnabled: Boolean, onRadio: () -> Unit) = rule.setContent {
         SuzetteTheme {
-            LetterScreen(TestEdition.sample(), 6, radioEnabled, wakeMode = false, onStartRadio = onRadio)
+            LetterScreen(TestEdition.sample(), 6, radioEnabled, onStartRadio = onRadio)
         }
     }
 

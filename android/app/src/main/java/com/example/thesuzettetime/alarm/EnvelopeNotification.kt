@@ -19,7 +19,7 @@ object EnvelopeNotification {
     const val CHANNEL_ID = "envelope"
     const val NOTIFICATION_ID = 1
 
-    fun post(context: Context, wake: Boolean) {
+    fun post(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Enveloppe du matin", NotificationManager.IMPORTANCE_HIGH)
@@ -29,7 +29,7 @@ object EnvelopeNotification {
         ) return
 
         val open = PendingIntent.getActivity(
-            context, 0, LetterActivity.intent(context, wake),
+            context, 0, LetterActivity.intent(context),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val picture = ContextCompat.getDrawable(context, R.drawable.envelope)!!.toBitmap(800, 520)
@@ -40,12 +40,8 @@ object EnvelopeNotification {
             .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as android.graphics.Bitmap?))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setCategory(if (wake) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_MESSAGE)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-        if (wake && canUseFullScreen(context)) builder.setFullScreenIntent(open, true)
         nm.notify(NOTIFICATION_ID, builder.build())
     }
-
-    fun canUseFullScreen(context: Context): Boolean =
-        Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 }

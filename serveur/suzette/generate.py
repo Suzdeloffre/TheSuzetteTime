@@ -21,7 +21,7 @@ from . import fulltext
 from . import horoscope as horo
 from . import script as scr
 from . import voice as vox
-from . import wake as wk
+from . import weekly
 from .collect import Fetcher, collect, http_fetch
 from . import memory as mem
 from .balance import balance_stats, load_feedback
@@ -41,7 +41,6 @@ from .weather import JsonFetcher, fetch_weather, http_json
 PARIS = ZoneInfo("Europe/Paris")
 FEEDBACK_FILE = "retours.json"  # 👍/👎 votes written by the API (F28)
 DOSSIERS_FILE = "dossiers.json"  # notes of the three dossiers, in the day folder (9:30 update)
-HOROSCOPES_FILE = "horoscopes.json"  # horoscopes of the last days, so as not to repeat them (F37)
 RESERVE_FILE = "reserve.json"  # good articles left aside, offered again the next days (F30)
 
 
@@ -125,10 +124,9 @@ class Timer:
             self.steps[name] = round(self.steps.get(name, 0.0) + clock.monotonic() - t0, 2)
 
 
-def _horoscope_facts(birth_path: Path | None, day: date, alerts: list[str]) -> dict | None:
+def _load_birth(birth_path: Path | None, alerts: list[str]) -> horo.Birth | None:
     try:
-        birth = horo.load_birth(birth_path)
-        return horo.compute_facts(day, birth) if birth else None
+        return horo.load_birth(birth_path)
     except Exception as exc:  # noqa: BLE001
         alerts.append(f"Horoscope indisponible ({type(exc).__name__}: {str(exc)[:80]})")
         return None
@@ -174,21 +172,18 @@ def _build_radio(texts: dict[str, str], folder: Path, deps: Deps, settings: Sett
     return segments
 
 
-def _edition(day: date, fallback: bool, articles: list[Article], weather, horoscope, segments, alerts,
-             wake_segments: list[dict] | None = None, revision: int = 1, updated_at: str | None = None,
-             generated_at: str | None = None) -> dict:
-    """Edition of the contract, schema_version 2 (``wake`` only when the wake-up was built)."""
+def _edition(day: date, fallback: bool, articles: list[Article], weather, segments, alerts,
+             revision: int = 1, updated_at: str | None = None, generated_at: str | None = None) -> dict:
+    """Edition of the contract, schema_version 3 (no ``wake``; ``horoscope`` is always null: see F46, F47)."""
     edition = {
-        "schema_version": 2, "revision": revision, "date": day.isoformat(),
+        "schema_version": 3, "revision": revision, "date": day.isoformat(),
         "generated_at": generated_at or datetime.now(PARIS).isoformat(timespec="seconds"), "fallback": fallback,
-        "articles": [a.to_contract() for a in articles], "weather": weather, "horoscope": horoscope,
+        "articles": [a.to_contract() for a in articles], "weather": weather, "horoscope": None,
         "radio": {"segments": segments}, "report": {"json": "rapport.json", "markdown": "rapport.md"},
         "alerts": list(alerts),
     }
     if updated_at:
         edition["updated_at"] = updated_at
-    if wake_segments is not None:
-        edition["wake"] = {"segments": wake_segments}
     return edition
 
 
@@ -318,37 +313,33 @@ def _build_journal(day: date, selected: list[Article], dossiers: dict[str, dict]
     return texts
 
 
-def _build_wake(day: date, weather, facts, settings: Settings, llm, alerts: list[str], timer: Timer,
-                recent_path: Path) -> tuple[dict[str, str], dict | None]:
-    """Wake-up texts (one Flash-Lite call) and the ``horoscope`` object of the edition (F36, F37)."""
-    template = wk.template_wake(day, weather, facts)
-    parsed = None
-    with timer.step("reveil_ia"):
-        if llm.available and (weather or facts):
-            answer = _ask(llm, alerts, wk.wake_prompt(day, weather, facts, wk.load_recent(recent_path, day)), "reveil",
-                          settings.thinking_wake, "lite", "Réveil IA indisponible, texte modèle utilisé")
-            parsed = wk.parse_wake_answer(answer) if answer is not None else None
-            if answer is not None and parsed is None:
-                alerts.append("Réveil : réponse de l'IA inutilisable, texte modèle utilisé")
-        elif not llm.available:
-            alerts.append("Réveil sans IA (texte modèle)")
-    keys = ("reveil_meteo", "reveil_horoscope", "western", "chinese")
-    merged = {k: ((parsed or {}).get(k) or template.get(k, "")).strip() for k in keys}
-    # Written texts of the front page: language tags must never leak there. The spoken texts keep them (English
-    # pronunciation); the subtitles drop them when the audio is built.
-    for k in ("western", "chinese"):
-        merged[k] = vox.strip_tags(merged[k]).strip()
-    section = None
-    if facts is not None:
-        ai_text = bool(parsed and parsed.get("western") and parsed.get("chinese"))
-        section = {"western": merged["western"], "chinese": merged["chinese"],
-                   "disclaimer": horo.DISCLAIMER if ai_text else horo.DISCLAIMER_TEMPLATE}
-        wk.save_recent(recent_path, day, merged)  # spoken and written texts: not repeated next days
-    texts = {"reveil_meteo": merged["reveil_meteo"]}
-    if facts is not None and merged["reveil_horoscope"]:
-        spoken = merged["reveil_horoscope"]
-        texts["reveil_horoscope"] = spoken if "Divertissement" in spoken else f"{spoken} {section['disclaimer']}."
-    return {k: v for k, v in texts.items() if v.strip()}, section
+def _build_weekly(week_start: date, birth_path: Path | None, settings: Settings, llm, alerts: list[str],
+                  timer: Timer) -> tuple[dict, str] | None:
+    """Weekly horoscope (F47): the document (audio not yet known) and the text read on the radio.
+
+    One AI call (Flash); model text when it fails. None without birth data."""
+    birth = _load_birth(birth_path, alerts)
+    if birth is None:
+        return None
+    try:
+        facts = weekly.week_facts(week_start, birth)
+    except Exception as exc:  # noqa: BLE001
+        alerts.append(f"Horoscope de la semaine indisponible ({type(exc).__name__}: {str(exc)[:80]})")
+        return None
+    content = None
+    with timer.step("horoscope_ia"):
+        if llm.available:
+            answer = _ask(llm, alerts, weekly.prompt(week_start, facts), "horoscope", settings.thinking_horoscope,
+                          "flash", "Horoscope de la semaine IA indisponible, texte modèle utilisé")
+            content = weekly.parse_answer(answer, week_start) if answer is not None else None
+            if answer is not None and content is None:
+                alerts.append("Horoscope de la semaine : réponse de l'IA inutilisable, texte modèle utilisé")
+        else:
+            alerts.append("Horoscope de la semaine sans IA (texte modèle)")
+    ai = content is not None
+    content = content or weekly.template_content(week_start, facts)
+    doc = weekly.build_document(week_start, content, ai, datetime.now(PARIS).isoformat(timespec="seconds"))
+    return doc, weekly.spoken_text(content, doc["disclaimer"].rstrip("."))
 
 
 def _prepare(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weights: dict[str, float],
@@ -468,7 +459,7 @@ def _finish_report(folder: Path, day: date, settings: Settings, funnel: dict, se
 
 def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weights: dict[str, float],
         out_root: Path = OUTPUT_DIR, birth_path: Path | None = None) -> dict:
-    """Night edition (revision 1): wake-up, six articles in long version, three dossiers, journal of about 10 min."""
+    """Night edition (revision 1): six articles in long version, three dossiers, journal of about 10 min."""
     started = clock.monotonic()
     folder = out_root / day.isoformat()
     folder.mkdir(parents=True, exist_ok=True)
@@ -502,11 +493,8 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
                 weather = fetch_weather(day, settings, deps.weather_fetch)
             except Exception as exc:  # noqa: BLE001
                 alerts.append(f"Météo indisponible ({type(exc).__name__}: {str(exc)[:80]})")
-            facts = _horoscope_facts(birth_path, day, alerts)
 
         dossiers: dict[str, dict] = {}
-        wake_texts, horoscope = _build_wake(day, weather, facts, settings, llm, alerts, timer,
-                                            out_root / HOROSCOPES_FILE)
         ids = [a.id for a in selected]
         _build_content(day, selected, settings, deps, llm, alerts, script_stats, timer,
                        ids[:scr.DOSSIERS], ids[scr.DOSSIERS:], dossiers)
@@ -514,21 +502,36 @@ def run(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weig
         journal = _build_journal(day, selected, dossiers, settings, llm, alerts, timer)
         words = scr.word_count(journal)
         script_stats.update(script_words=words, script_minutes=round(scr.estimated_minutes(words), 1))
+        order, week = scr.JOURNAL_SEGMENTS, None
+        if weekly.is_sunday(day):  # the week's horoscope is read once, before the closing words
+            week = _build_weekly(day, birth_path, settings, llm, alerts, timer)
+            if week is not None:
+                journal = {**journal, weekly.SEGMENT_ID: week[1]}
+                order = scr.journal_segments(True)
         with timer.step("synthese"):
-            segments = _build_radio({**wake_texts, **journal}, folder, deps, settings, alerts, synth_durations,
-                                    scr.WAKE_SEGMENTS + scr.JOURNAL_SEGMENTS)
-        wake_ids = {s for s, _ in scr.WAKE_SEGMENTS}
+            segments = _build_radio(journal, folder, deps, settings, alerts, synth_durations, order)
+        if week is not None:
+            _write_weekly(out_root, week[0], segments)
         _write_dossiers(folder, selected, dossiers)
-        edition = _edition(day, False, selected, weather, horoscope, [s for s in segments if s["id"] not in wake_ids],
-                           alerts, [s for s in segments if s["id"] in wake_ids])
+        edition = _edition(day, False, selected, weather, segments, alerts)
         record_edition(out_root / "historique.json", day, selected, keep_days=mem.keep_days(settings))
     except Exception as exc:  # noqa: BLE001 - fallback edition (F5)
         alerts.append(f"Échec de la génération, édition de secours : {type(exc).__name__}: {str(exc)[:120]}")
-        edition = _edition(day, True, selected, None, None, [], alerts)
+        edition = _edition(day, True, selected, None, [], alerts)
     _finish_report(folder, day, settings, funnel, selected, rejected, alerts, llm, started, script_stats, timer,
                    synth_durations, report_extra)
     (folder / "edition.json").write_text(json.dumps(edition, ensure_ascii=False, indent=1), encoding="utf-8")
     return edition
+
+
+def _write_weekly(out_root: Path, doc: dict, segments: list[dict]) -> None:
+    """``horoscope-semaine/{week_start}.json``: the document, with the audio of the journal's section."""
+    seg = next((s for s in segments if s["id"] == weekly.SEGMENT_ID), None)
+    if seg is not None:
+        doc["audio"] = {"audio": seg["audio"], "duration_s": seg["duration_s"], "subtitles": seg["subtitles"]}
+    target = out_root / weekly.FOLDER / f"{doc['week_start']}.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _write_dossiers(folder: Path, selected: list[Article], dossiers: dict[str, dict]) -> None:
@@ -649,6 +652,11 @@ def update(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_w
     script_stats.update(script_words=words, script_minutes=round(scr.estimated_minutes(words), 1))
     with timer.step("synthese"):
         segments = _build_radio(journal, folder, deps, settings, alerts, synth_durations, scr.JOURNAL_SEGMENTS)
+    # The Sunday horoscope section is not regenerated at 9:30: it stays in the journal, before the closing words.
+    kept = next((s for s in edition.get("radio", {}).get("segments", []) if s.get("id") == weekly.SEGMENT_ID), None)
+    if kept is not None:
+        at = next((i for i, s in enumerate(segments) if s["id"] == "cloture"), len(segments))
+        segments.insert(at, kept)
     _write_dossiers(folder, selected, dossiers)
     if removed is not None:
         # The reserve keeps its best scores only; the article just displaced must not be cut for the sake of the
@@ -656,12 +664,9 @@ def update(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_w
         removed.score = max(removed.score, 1.0)
         mem.add_to_reserve(out_root / RESERVE_FILE, [removed], day, settings)
     record_edition(out_root / "historique.json", day, selected, keep_days=mem.keep_days(settings))
-    result = _edition(day, False, selected, edition.get("weather"), edition.get("horoscope"), segments,
-                      [*edition.get("alerts", []), *alerts], edition.get("wake", {}).get("segments"),
-                      int(edition.get("revision", 1)) + 1,
+    result = _edition(day, False, selected, edition.get("weather"), segments,
+                      [*edition.get("alerts", []), *alerts], int(edition.get("revision", 1)) + 1,
                       datetime.now(PARIS).isoformat(timespec="seconds"), edition.get("generated_at"))
-    if "wake" not in edition:
-        result.pop("wake", None)
     # The update's report lists the articles it scored (the others, rebuilt from the edition, have no score detail)
     _finish_report(folder, day, settings, funnel, [a for a in selected if a.components], [], alerts, llm, started,
                    script_stats, timer, synth_durations, {"candidates": candidates}, name="rapport-maj")
@@ -710,7 +715,7 @@ def run_stored(day: date, storage: Storage, settings: Settings, deps: Deps, feed
         history = storage.read("historique.json")
         if history is not None:
             (work / "historique.json").write_bytes(history)
-        for name in ["embeddings.npz", RESERVE_FILE, FEEDBACK_FILE, HOROSCOPES_FILE, *archive_names(day, history),
+        for name in ["embeddings.npz", RESERVE_FILE, FEEDBACK_FILE, *archive_names(day, history),
                      *day_files]:
             data = storage.read(name)
             if data is not None:

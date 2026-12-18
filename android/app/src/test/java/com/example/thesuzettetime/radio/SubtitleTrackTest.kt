@@ -30,17 +30,16 @@ class SubtitleTrackTest { // A-13
 
     @Test fun tracksOfABroadcastAreKeyedBySectionId() {
         val edition = TestEdition.sample()
-        val items = RadioPlaylist.build(edition, emptyList(), emptyList())
+        val items = RadioPlaylist.build(edition)
         val tracks = SubtitleTracks.build(edition, items)
         assertEquals(items.map { it.id }.toSet(), tracks.keys)
-        assertTrue(tracks.getValue("agenda").textAt(1000)!!.contains("agenda"))
     }
 
     @Test fun emptyAudioIsReadWithPhoneVoiceFromSubtitles() {
         val base = TestEdition.sample()
         val seg = Segment("intro", "Intro", "", 0.0, listOf(Subtitle(0.0, 1.0, "Bonjour."), Subtitle(1.0, 2.0, "Bienvenue.")))
         val edition = base.copy(radio = base.radio.copy(segments = listOf(seg)))
-        val item = RadioPlaylist.build(edition, emptyList(), emptyList()).first { it.id == "intro" }
+        val item = RadioPlaylist.build(edition).first { it.id == "intro" }
         assertTrue(item.isLocalSpeech)
         assertEquals("Bonjour. Bienvenue.", item.localText)
     }

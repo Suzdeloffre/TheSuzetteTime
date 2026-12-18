@@ -97,7 +97,7 @@ Sans serveur configuré, l'édition de démonstration compte comme présente.
   Une application du journal qui reçoit une ancienne édition ignore `wake`.
 - Le dimanche, `radio.segments[]` du journal contient `horoscope_semaine` juste avant `cloture`.
 - Nouvel accès : `GET /v1/horoscope/latest` (même jeton que les éditions) renvoie la dernière semaine, ou 404 s'il n'y en a pas encore.
-  L'audio est servi par `/fichiers/...` comme celui des éditions. Fichier stocké : `horoscope-semaine/{week_start}.json`.
+  L'audio est relatif au dossier du dimanche : `GET /v1/editions/{week_start}/fichiers/{audio}` (ex. `audio/horoscope_semaine.ogg`). Fichier stocké : `horoscope-semaine/{week_start}.json`.
 
 | Champ | Type | Description |
 |---|---|---|
