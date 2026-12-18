@@ -74,12 +74,22 @@ class FakeLLM:
             raise LLMError("quota atteint (faux)")
         return self.answer(prompt, step)
 
+    def horoscope_answer(self, prompt):
+        """Valid weekly horoscope answer (F47) for the seven dates found in the prompt facts."""
+        from datetime import date, timedelta
+        start = date.fromisoformat(re.search(r'"semaine_du": "([\d-]+)"', prompt).group(1))
+        days = [{"date": (start + timedelta(days=i)).isoformat(), "mood": ("favorable", "neutre", "delicat")[i % 3],
+                 "summary": f"Résumé du jour {i}.",
+                 "watch": [{"domain": "travail", "level": 2, "text": "Prudence dans les échanges."}] if i % 3 == 2 else []}
+                for i in range(7)]
+        return {"title": "Une semaine nuancée", "western": "Chronique occidentale.\n\nSecond paragraphe.",
+                "chinese": "Chronique chinoise.", "days": days}
+
     def answer(self, prompt, step):
         if step == "tri":
             return {"notes": {i: 0.6 for i in re.findall(r'"id": "([0-9a-f]+)"', prompt)}}
-        if step == "reveil":
-            return {"reveil_meteo": "Un temps variable, prenez un parapluie.", "reveil_horoscope": "Les astres vous sourient.",
-                    "western": "Texte occidental.", "chinese": "Texte chinois."}
+        if step == "horoscope":
+            return self.horoscope_answer(prompt)
         if step.startswith("dossier_"):
             return {"analyse": {"qui": "Des gens", "quoi": "Un fait", "ou": "Ici", "quand": "Hier",
                                 "pourquoi": "Parce que", "consequences": "Des suites", "auteur": "non précisé"},

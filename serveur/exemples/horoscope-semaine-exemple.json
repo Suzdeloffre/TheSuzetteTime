@@ -1,0 +1,85 @@
+{
+ "week_start": "2026-12-20",
+ "generated_at": "2026-12-20T04:12:00+01:00",
+ "title": "Une semaine en demi-teintes",
+ "chronicle": {
+  "western": "Cette semaine, la Lune traverse plusieurs signes et dessine un climat changeant. Rien n'est écrit, mais on gagnera à ménager ses forces en milieu de semaine.\n\nVers la fin, un trigone avec votre Soleil pourrait ouvrir une piste de réflexion sur ce que vous souhaitez vraiment pour l'année qui vient.",
+  "chinese": "Les jours du Cheval et de la Chèvre alternent. Votre animal de naissance trouve des affinités en début de semaine ; la fin invite à la patience."
+ },
+ "days": [
+  {
+   "date": "2026-12-20",
+   "weekday": "dimanche",
+   "mood": "neutre",
+   "summary": "Une journée de tendance neutre, à aborder avec mesure.",
+   "watch": []
+  },
+  {
+   "date": "2026-12-21",
+   "weekday": "lundi",
+   "mood": "favorable",
+   "summary": "Une journée de tendance favorable, à aborder avec mesure.",
+   "watch": []
+  },
+  {
+   "date": "2026-12-22",
+   "weekday": "mardi",
+   "mood": "favorable",
+   "summary": "Une journée de tendance favorable, à aborder avec mesure.",
+   "watch": []
+  },
+  {
+   "date": "2026-12-23",
+   "weekday": "mercredi",
+   "mood": "delicat",
+   "summary": "Une journée de tendance delicat, à aborder avec mesure.",
+   "watch": [
+    {
+     "domain": "travail",
+     "level": 2,
+     "text": "Une tension possible dans les échanges, mieux vaut prendre le temps de reformuler."
+    }
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "weekday": "jeudi",
+   "mood": "neutre",
+   "summary": "Une journée de tendance neutre, à aborder avec mesure.",
+   "watch": []
+  },
+  {
+   "date": "2026-12-25",
+   "weekday": "vendredi",
+   "mood": "delicat",
+   "summary": "Une journée de tendance delicat, à aborder avec mesure.",
+   "watch": [
+    {
+     "domain": "travail",
+     "level": 2,
+     "text": "Une tension possible dans les échanges, mieux vaut prendre le temps de reformuler."
+    }
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "weekday": "samedi",
+   "mood": "favorable",
+   "summary": "Une journée de tendance favorable, à aborder avec mesure.",
+   "watch": []
+  }
+ ],
+ "audio": {
+  "audio": "audio/horoscope_semaine.ogg",
+  "duration_s": 200.0,
+  "subtitles": [
+   {
+    "start_s": 0.0,
+    "end_s": 6.0,
+    "text": "Avant de nous quitter, un regard vers les astres pour la semaine qui s'ouvre."
+   }
+  ]
+ },
+ "disclaimer": "Divertissement, rédigé par l'IA",
+ "ai": true
+}

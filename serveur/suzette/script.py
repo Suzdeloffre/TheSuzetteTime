@@ -13,7 +13,14 @@ from .models import Article
 DOSSIERS = 3
 JOURNAL_SEGMENTS = [("intro", "Générique"), ("dossier_1", "Premier dossier"), ("dossier_2", "Deuxième dossier"),
                     ("dossier_3", "Troisième dossier"), ("en_bref", "En bref"), ("cloture", "Clôture")]
-WAKE_SEGMENTS = [("reveil_meteo", "La météo"), ("reveil_horoscope", "Les astres")]
+HOROSCOPE_SEGMENT = ("horoscope_semaine", "L'horoscope de la semaine")  # Sundays only (F47), before the closing
+
+
+def journal_segments(sunday: bool = False) -> list[tuple[str, str]]:
+    """Order of the journal's sections; on Sundays the weekly horoscope comes just before ``cloture``."""
+    if not sunday:
+        return list(JOURNAL_SEGMENTS)
+    return [*JOURNAL_SEGMENTS[:-1], HOROSCOPE_SEGMENT, JOURNAL_SEGMENTS[-1]]
 MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
           "novembre", "décembre"]
 WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -174,7 +181,7 @@ def journal_prompt(day: date, articles: list[Article], dossiers: dict[str, dict]
                    portrait: str = "") -> str:
     """One Flash call writing all the audio of the journal. ``articles`` are in rank order (the first three are the
     dossiers, described by ``dossiers`` = {id: {"analyse", "notes_radio"}}); ``brief`` maps the other articles to their
-    long-version paragraphs. No agenda, no tasks, no weather, no horoscope (they belong to the wake-up)."""
+    long-version paragraphs. No agenda, no tasks, no weather, no horoscope (the wake-up app and the weekly horoscope have their own texts)."""
     brief = brief or {}
     dossier_items = []
     for rank, a in enumerate(articles[:DOSSIERS], 1):

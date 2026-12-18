@@ -232,7 +232,7 @@ def test_A65_report_has_durations_per_step_and_ai_tokens(feeds_and_fetch, tmp_pa
     d = r["durations_s"]
     assert {"collecte", "filtre_doublons", "embeddings_score", "tri_ia", "selection", "meteo", "textes_complets",
             "script_ia", "synthese"} <= set(d)
-    assert set(d["synthese_par_rubrique"]) == {"reveil_meteo", "intro", "dossier_1", "dossier_2", "dossier_3",
+    assert set(d["synthese_par_rubrique"]) == {"intro", "dossier_1", "dossier_2", "dossier_3",
                                                "en_bref", "cloture"}
     assert r["ai_calls"]["par_modele"] == {"m": 2} and set(r["ai_calls"]["par_etape"]) == {"tri", "script"}
     assert r["ai_usage"][1]["thoughts_tokens"] == 400

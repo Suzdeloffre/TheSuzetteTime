@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import androidx.datastore.preferences.core.edit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -31,29 +33,23 @@ class SettingsRepositoryTest {
         assertEquals(7, s.hour); assertEquals(0, s.minute)
         assertEquals(DayOfWeek.values().toSet(), s.days)
         assertEquals(true, s.radioEnabled)
-        assertEquals(false, s.wakeMode)
         assertEquals(6, s.articleCount)
-        assertEquals(2, s.musicMinutes)
     }
 
     @Test fun A132_v2SettingsHaveDefaultsAndAreReadBack() = runBlocking {
         val d = repo.current()
         assertEquals(true, d.letterEnabled); assertEquals(10, d.letterHour); assertEquals(0, d.letterMinute)
-        assertEquals(null, d.alarmSound)
         // settings saved by V1 never wrote the new keys: they are read with their defaults
         repo.save(d.copy(hour = 6))
-        val wanted = d.copy(letterEnabled = false, letterHour = 9, letterMinute = 45, alarmSound = "content://media/internal/audio/media/7")
+        val wanted = d.copy(letterEnabled = false, letterHour = 9, letterMinute = 45)
         repo.save(wanted)
         assertEquals(wanted, repo.current())
-        // clearing the sound goes back to the phone's default
-        repo.save(wanted.copy(alarmSound = null))
-        assertEquals(null, repo.current().alarmSound)
     }
 
     @Test fun savesAndReadsBackSettings() = runBlocking { // A-02
         val wanted = Settings(
             hour = 6, minute = 45, days = setOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY),
-            radioEnabled = false, wakeMode = true, musicMinutes = 5, articleCount = 8,
+            radioEnabled = false, articleCount = 8,
         )
         repo.save(wanted)
         assertEquals(wanted, repo.current())
@@ -83,7 +79,7 @@ class SettingsRepositoryTest {
         assertEquals("https://exemple.run.app", prefilled.current().serverUrl)
         assertEquals("jeton-long", prefilled.current().apiToken)
         // Saving other settings (blank server fields) keeps the prefilled values.
-        prefilled.save(prefilled.current().copy(wakeMode = true, serverUrl = "", apiToken = ""))
+        prefilled.save(prefilled.current().copy(radioEnabled = false, serverUrl = "", apiToken = ""))
         assertEquals("jeton-long", prefilled.current().apiToken)
         // A value typed in Settings wins.
         prefilled.save(prefilled.current().copy(serverUrl = "https://autre.run.app"))
@@ -96,5 +92,23 @@ class SettingsRepositoryTest {
         assertEquals("Je lis le matin.\nPas de sport.", repo.current().readerPortrait)
         repo.save(repo.current().copy(readerPortrait = "x".repeat(5000)))
         assertEquals(PORTRAIT_MAX, repo.current().readerPortrait.length)
+    }
+
+    @Test fun A188_wakeModeSettingsAreGoneAndOldKeysAreIgnored() = runBlocking {
+        val names = Settings::class.java.declaredFields.map { it.name }
+        listOf("wakeMode", "musicMinutes", "alarmSound").forEach { assertEquals(it, false, it in names) }
+        // A DataStore written by an older version still holds the wake keys: they are read without error and left alone.
+        val store = PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("old.preferences_pb").also { it.delete() } }
+        store.edit {
+            it[androidx.datastore.preferences.core.booleanPreferencesKey("wake_mode")] = true
+            it[androidx.datastore.preferences.core.intPreferencesKey("music_minutes")] = 9
+            it[androidx.datastore.preferences.core.stringPreferencesKey("alarm_sound")] = "content://media/internal/audio/media/7"
+            it[androidx.datastore.preferences.core.intPreferencesKey("article_count")] = 8
+        }
+        val old = SettingsRepository(store, defaultServerUrl = "", defaultApiToken = "")
+        assertEquals(8, old.current().articleCount)
+        old.save(old.current())
+        assertEquals(8, old.current().articleCount)
+        assertEquals(true, store.data.first()[androidx.datastore.preferences.core.booleanPreferencesKey("wake_mode")])
     }
 }

@@ -35,7 +35,7 @@ class LetterAlarmReceiver : BroadcastReceiver() {
                     withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) { EditionDownloadWorker.repositoryFactory(context).download(settings) }
                 }
             }
-            EnvelopeNotification.post(context, wake = false)
+            EnvelopeNotification.post(context)
         }
     }
 }

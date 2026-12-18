@@ -1,5 +1,5 @@
 {
- "schema_version": 2,
+ "schema_version": 3,
  "date": "2026-12-03",
  "generated_at": "2026-12-03T04:12:00+01:00",
  "fallback": false,
@@ -115,11 +115,7 @@
   "precip_mm": 3.2,
   "weather_code": 61
  },
- "horoscope": {
-  "western": "La Lune en Taureau adoucit votre Vénus natale…",
-  "chinese": "Jour Jia-Zi, Rat de bois…",
-  "disclaimer": "Divertissement, rédigé par l'IA"
- },
+ "horoscope": null,
  "radio": {
   "segments": [
    {
@@ -164,6 +160,19 @@
     "subtitles": []
    },
    {
+    "id": "horoscope_semaine",
+    "title": "L'horoscope de la semaine",
+    "audio": "audio/horoscope_semaine.ogg",
+    "duration_s": 200.0,
+    "subtitles": [
+     {
+      "start_s": 0.0,
+      "end_s": 6.0,
+      "text": "Avant de nous quitter, un regard vers les astres pour la semaine qui s'ouvre."
+     }
+    ]
+   },
+   {
     "id": "cloture",
     "title": "Clôture",
     "audio": "audio/cloture.mp3",
@@ -178,29 +187,5 @@
  },
  "alerts": [],
  "revision": 2,
- "updated_at": "2026-12-03T09:34:00+01:00",
- "wake": {
-  "segments": [
-   {
-    "id": "reveil_meteo",
-    "title": "La météo",
-    "audio": "audio/reveil_meteo.mp3",
-    "duration_s": 30.0,
-    "subtitles": [
-     {
-      "start_s": 0.0,
-      "end_s": 6.0,
-      "text": "Ciel couvert ce matin, prenez un parapluie."
-     }
-    ]
-   },
-   {
-    "id": "reveil_horoscope",
-    "title": "Les astres",
-    "audio": "audio/reveil_horoscope.mp3",
-    "duration_s": 50.0,
-    "subtitles": []
-   }
-  ]
- }
+ "updated_at": "2026-12-03T09:34:00+01:00"
 }

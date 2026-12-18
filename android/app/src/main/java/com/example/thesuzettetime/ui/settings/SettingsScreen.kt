@@ -1,12 +1,6 @@
 package com.example.thesuzettetime.ui.settings
 
-import android.app.Activity
 import android.app.TimePickerDialog
-import android.content.Intent
-import android.media.RingtoneManager
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,10 +35,8 @@ import androidx.compose.ui.unit.dp
 import com.example.thesuzettetime.settings.PORTRAIT_MAX
 import com.example.thesuzettetime.settings.Settings
 import com.example.thesuzettetime.ui.Steampunk
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.TextStyle
 import java.util.Locale
 
 /** Parsing of the free-text fields of the settings. Blank means "not set". */
@@ -76,13 +67,6 @@ fun SettingsScreen(
     var wLon by remember(settings) { mutableStateOf(settings.weatherLongitude.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
     var voiceMenu by remember { mutableStateOf(false) }
-    val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) {
-            val picked = r.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            draft = draft.copy(alarmSound = picked?.toString()) // none picked = the phone's default alarm sound
-        }
-    }
-
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("settings"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -90,46 +74,8 @@ fun SettingsScreen(
         Text("Réglages", style = MaterialTheme.typography.headlineMedium)
         header()
 
-        Section("Heure et jours du réveil")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Heure : %02d:%02d".format(draft.hour, draft.minute), style = MaterialTheme.typography.bodyLarge)
-            OutlinedButton(onClick = {
-                TimePickerDialog(context, { _, h, m -> draft = draft.copy(hour = h, minute = m) }, draft.hour, draft.minute, true).show()
-            }) { Text("Changer") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            DayOfWeek.values().forEach { d ->
-                FilterChip(
-                    selected = d in draft.days,
-                    onClick = { draft = draft.copy(days = if (d in draft.days) draft.days - d else draft.days + d) },
-                    label = { Text(d.getDisplayName(TextStyle.NARROW, Locale.FRENCH)) },
-                )
-            }
-        }
-
-        Section("Radio et réveil")
+        Section("Radio")
         SwitchRow("Radio à l'ouverture de la lettre", draft.radioEnabled) { draft = draft.copy(radioEnabled = it) }
-        SwitchRow("Mode réveil (musique puis radio)", draft.wakeMode) { draft = draft.copy(wakeMode = it) }
-        if (draft.wakeMode) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Musique : " + soundTitle(context, draft.alarmSound), Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                OutlinedButton(onClick = {
-                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, draft.alarmSound?.let(Uri::parse))
-                    runCatching { soundPicker.launch(intent) }
-                }, modifier = Modifier.testTag("pick_sound")) { Text("Choisir") }
-            }
-            Text("Durée de la musique : ${draft.musicMinutes} min", style = MaterialTheme.typography.bodyLarge)
-            Slider(
-                value = draft.musicMinutes.toFloat(), onValueChange = { draft = draft.copy(musicMinutes = it.toInt()) },
-                valueRange = 0f..15f, steps = 14, modifier = Modifier.testTag("music_slider"),
-            )
-        }
 
         Section("Journal")
         SwitchRow("Lettre du journal", draft.letterEnabled) { draft = draft.copy(letterEnabled = it) }
@@ -148,7 +94,7 @@ fun SettingsScreen(
         )
 
         Section("Voix du téléphone")
-        Text("Pour l'agenda et les tâches, lus sur le téléphone.", style = MaterialTheme.typography.labelMedium)
+        Text("Pour les rubriques que le serveur n'a pas pu enregistrer, lues sur le téléphone.", style = MaterialTheme.typography.labelMedium)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 "Voix : " + (draft.voiceName ?: "par défaut"), Modifier.weight(1f),
@@ -226,10 +172,6 @@ fun SettingsScreen(
         }, Modifier.fillMaxWidth().testTag("save_settings")) { Text("Enregistrer") }
     }
 }
-
-/** Name of the chosen alarm sound, "par défaut" when none (or unreadable). */
-private fun soundTitle(context: android.content.Context, uri: String?): String =
-    uri?.let { runCatching { RingtoneManager.getRingtone(context, Uri.parse(it))?.getTitle(context) }.getOrNull() } ?: "son d'alarme par défaut"
 
 private fun validate(d: Settings, bLat: String, bLon: String, wLat: String, wLon: String): String? {
     if (!d.birthDate.isNullOrBlank() && !SettingsInput.isDate(d.birthDate)) return "Date de naissance : format AAAA-MM-JJ attendu."

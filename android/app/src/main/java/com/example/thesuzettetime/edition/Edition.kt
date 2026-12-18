@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Daily edition, as defined by docs/contrat-edition.md (schema_version 1 or 2; V2 fields are optional). */
+/** Daily edition, as defined by docs/contrat-edition.md (schema_version 1 to 3; V2 fields are optional; the V2 `wake` field is ignored since V3). */
 @Serializable
 data class Edition(
     @SerialName("schema_version") val schemaVersion: Int,
@@ -20,8 +20,6 @@ data class Edition(
     /** V2: 1 = night edition, 2+ = 9:30 update (F31). */
     val revision: Int = 1,
     @SerialName("updated_at") val updatedAt: String? = null,
-    /** V2: wake-up sections (weather, horoscope); null in V1 editions (F36). */
-    val wake: Radio? = null,
 )
 
 @Serializable

@@ -83,6 +83,16 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             raise HTTPException(404, "Aucune édition")
         return Response(raw, media_type="application/json")
 
+    @app.get("/v1/horoscope/latest", dependencies=[Depends(check_token)])
+    def latest_horoscope() -> Response:
+        # The weekly horoscope is written by the Sunday night run, next to that day's edition: look at the latest ones.
+        sundays = [d for d in store.list_dates() if Date.fromisoformat(d).weekday() == 6]
+        for d in reversed(sundays[-8:]):
+            raw = store.read(f"horoscope-semaine/{d}.json")
+            if raw is not None:
+                return Response(raw, media_type="application/json")
+        raise HTTPException(404, "Aucun horoscope de la semaine")
+
     @app.get("/v1/editions/{day}", dependencies=[Depends(check_token)])
     def edition(day: str) -> Response:
         raw = store.read(f"{valid_date(day)}/edition.json")

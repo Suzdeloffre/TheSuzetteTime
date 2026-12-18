@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Edition The Suzette Time (docs/contrat-edition.md, schema_version 2)",
+  "title": "Edition The Suzette Time (docs/contrat-edition.md, schema_version 3)",
   "type": "object",
   "required": [
     "schema_version",
@@ -16,7 +16,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 2
+      "const": 3
     },
     "date": {
       "type": "string",
@@ -208,29 +208,7 @@
       }
     },
     "horoscope": {
-      "type": [
-        "object",
-        "null"
-      ],
-      "required": [
-        "western",
-        "chinese",
-        "disclaimer"
-      ],
-      "properties": {
-        "western": {
-          "type": "string"
-        },
-        "chinese": {
-          "type": "string"
-        },
-        "disclaimer": {
-          "enum": [
-            "Divertissement, rédigé par l'IA",
-            "Divertissement, calculé d'après les astres"
-          ]
-        }
-      }
+      "type": "null"
     },
     "radio": {
       "type": "object",
@@ -257,6 +235,7 @@
                   "dossier_2",
                   "dossier_3",
                   "en_bref",
+                  "horoscope_semaine",
                   "cloture"
                 ]
               },
@@ -324,66 +303,6 @@
     "updated_at": {
       "type": "string",
       "format": "date-time"
-    },
-    "wake": {
-      "type": "object",
-      "required": [
-        "segments"
-      ],
-      "properties": {
-        "segments": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "id",
-              "title",
-              "audio",
-              "duration_s",
-              "subtitles"
-            ],
-            "properties": {
-              "id": {
-                "enum": [
-                  "reveil_meteo",
-                  "reveil_horoscope"
-                ]
-              },
-              "title": {
-                "type": "string"
-              },
-              "audio": {
-                "type": "string"
-              },
-              "duration_s": {
-                "type": "number"
-              },
-              "subtitles": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "start_s",
-                    "end_s",
-                    "text"
-                  ],
-                  "properties": {
-                    "start_s": {
-                      "type": "number"
-                    },
-                    "end_s": {
-                      "type": "number"
-                    },
-                    "text": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
     }
   }
 }

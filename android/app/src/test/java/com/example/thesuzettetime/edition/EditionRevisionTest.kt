@@ -112,23 +112,13 @@ class EditionRevisionTest {
         assertFalse(r.refreshToday())
     }
 
-    @Test fun A141_wakeAudioIsDownloadedAndResolvedLocally() = runBlocking {
-        val wake = "\"wake\": {\"segments\": [" +
-            "{\"id\": \"reveil_meteo\", \"title\": \"Météo\", \"audio\": \"audio/reveil_meteo.mp3\", \"duration_s\": 30.0}," +
-            "{\"id\": \"reveil_horoscope\", \"title\": \"Astres\", \"audio\": \"audio/reveil_horoscope.mp3\", \"duration_s\": 40.0}]},"
-        withWake = wake
-        val r = repo()
-        val loaded = r.loadToday().edition
-        val segs = loaded.wake!!.segments
-        assertEquals(listOf("reveil_meteo", "reveil_horoscope"), segs.map { it.id })
-        assertTrue(segs.all { it.audio.startsWith("file:") })
-        assertEquals("AUDIO-R1", File(store.dir("2026-12-03"), "audio/reveil_meteo.mp3").readText())
-        assertTrue(loaded.radio.segments.all { it.audio.startsWith("file:") })
-    }
-
-    @Test fun A141_v1EditionWithoutWakeIsUnchanged() = runBlocking {
+    @Test fun A187_oldEditionWithWakeIsStillReadAndItsWakeAudioIgnored() = runBlocking {
+        // A V2 edition carries `wake`: the field is ignored (the wake-up is its own app now), the journal is read as usual.
+        withWake = "\"wake\": {\"segments\": [" +
+            "{\"id\": \"reveil_meteo\", \"title\": \"Météo\", \"audio\": \"audio/reveil_meteo.mp3\", \"duration_s\": 30.0}]},"
         val loaded = repo().loadToday().edition
-        assertEquals(null, loaded.wake)
         assertTrue(loaded.radio.segments.isNotEmpty())
+        assertTrue(loaded.radio.segments.all { it.audio.startsWith("file:") })
+        assertFalse(File(store.dir("2026-12-03"), "audio/reveil_meteo.mp3").exists())
     }
 }

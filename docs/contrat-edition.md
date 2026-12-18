@@ -90,3 +90,23 @@ Sans serveur configuré, l'édition de démonstration compte comme présente.
 ## Rapport (F27, F39)
 
 `rapport.json` contient en plus : `candidates` (les 25 candidats de la liste restreinte, retenus et écartés, avec `components` détaillés, `kept`, `reason`) et `balance` (`window_days`, `total`, `families` : `label`, `count`, `share`, `target`, `adjusted_target`, et `votes`). La composante `balance` apparaît dans `components` de chaque article.
+
+## Version 3 du contrat (F46, F47 — 18 décembre 2026)
+
+- `schema_version` = 3. `wake` disparaît (le réveil est l'application `android/reveil`) et `horoscope` vaut toujours `null`.
+  Une application du journal qui reçoit une ancienne édition ignore `wake`.
+- Le dimanche, `radio.segments[]` du journal contient `horoscope_semaine` juste avant `cloture`.
+- Nouvel accès : `GET /v1/horoscope/latest` (même jeton que les éditions) renvoie la dernière semaine, ou 404 s'il n'y en a pas encore.
+  L'audio est relatif au dossier du dimanche : `GET /v1/editions/{week_start}/fichiers/{audio}` (ex. `audio/horoscope_semaine.ogg`). Fichier stocké : `horoscope-semaine/{week_start}.json`.
+
+| Champ | Type | Description |
+|---|---|---|
+| `week_start` | `AAAA-MM-JJ` | Dimanche de la semaine couverte (7 jours, dimanche → samedi) |
+| `generated_at` | ISO 8601 | Fin de génération |
+| `title` | texte | Titre de la semaine, court |
+| `chronicle.western` | texte | Chronique occidentale (environ 250 à 400 mots, paragraphes séparés par `\n\n`) |
+| `chronicle.chinese` | texte | Chronique chinoise (environ 120 à 200 mots) |
+| `days[]` | 7 objets, dans l'ordre | `date`, `weekday` (« dimanche »…), `mood` ∈ `favorable`, `neutre`, `delicat`, `summary` (une phrase), `watch[]` (0 à 3 : `domain` ∈ `travail`, `argent`, `amour`, `relations`, `sante`, `energie`, `creativite`, `voyage` ; `level` 1 à 3 ; `text` une phrase) |
+| `audio` | objet ou `null` | Même format qu'un segment radio : `audio`, `duration_s`, `subtitles[]` |
+| `disclaimer` | texte | « Divertissement, rédigé par l'IA » (ou « … calculé d'après les astres » sans IA) |
+| `ai` | booléen | `false` si la chronique a été écrite par modèle (quota épuisé) |

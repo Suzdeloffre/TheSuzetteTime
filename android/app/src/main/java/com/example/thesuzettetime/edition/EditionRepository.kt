@@ -114,7 +114,7 @@ class EditionStore(private val root: File, private val statusPrefs: android.cont
 
 /**
  * Edition of the day: demo edition without server, otherwise the downloaded one (cache), otherwise a fallback
- * edition built from local data (F5). Agenda and tasks are not part of it: the playlist adds them on the phone.
+ * edition built from local data (F5).
  */
 class EditionRepository(
     private val context: Context,
@@ -200,7 +200,7 @@ class EditionRepository(
         val staging = store.stagingDir(date)
         staging.deleteRecursively()
         try {
-            (edition.radio.segments + edition.wake?.segments.orEmpty()).forEach { seg ->
+            edition.radio.segments.filter { it.audio.isNotBlank() }.forEach { seg -> // blank audio: read by the phone's voice
                 val rel = seg.audio.takeUnless { it.startsWith("http") } ?: ("audio/" + Uri.parse(seg.audio).lastPathSegment)
                 val target = store.audioFile(date, rel, staging)
                     ?: throw java.io.IOException("Chemin audio refusé : ${seg.audio}")
@@ -234,15 +234,16 @@ class EditionRepository(
 
     /** Segments whose audio is in the cache point to file:// URIs; the others are dropped (unplayable offline). */
     private fun resolve(e: Edition): Edition {
-        fun local(segments: List<Segment>) = segments.mapNotNull { seg ->
+        val local = e.radio.segments.mapNotNull { seg ->
+            if (seg.audio.isBlank()) return@mapNotNull seg // synthesis failed on the server: subtitles read by the phone
             val rel = if (seg.audio.startsWith("http")) "audio/" + Uri.parse(seg.audio).lastPathSegment else seg.audio
             val f = store.audioFile(e.date, rel)
             if (f != null && f.isFile && f.length() > 0) seg.copy(audio = Uri.fromFile(f).toString()) else null
         }
-        return e.copy(radio = Radio(local(e.radio.segments)), wake = e.wake?.let { Radio(local(it.segments)) })
+        return e.copy(radio = Radio(local))
     }
 
-    /** F5: no remote section, last known weather, error message; the playlist adds agenda and tasks. */
+    /** F5: no remote section, last known weather, error message. */
     private fun fallback(date: String, error: String): LoadedEdition = LoadedEdition(
         Edition(
             schemaVersion = 1,

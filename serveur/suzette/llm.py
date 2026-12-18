@@ -1,7 +1,7 @@
 """AI access: Gemini (google-genai) or Nemotron (NVIDIA API). The key stays in the environment.
 
 Free-tier budget (V2): ``max_calls`` successful calls in all, ``max_flash_calls`` of them on the main (Flash) model.
-Each call chooses its tier: ``"flash"`` (dossiers, radio script) or ``"lite"`` (triage, short summaries, wake-up).
+Each call chooses its tier: ``"flash"`` (dossiers, radio script, weekly horoscope) or ``"lite"`` (triage, short summaries).
 An overloaded Flash falls back to Flash-Lite, and a Flash call is never made once the Flash budget is spent.
 """
 from __future__ import annotations

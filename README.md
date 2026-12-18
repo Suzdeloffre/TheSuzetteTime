@@ -2,14 +2,17 @@
 
 Journal personnel pour Android, en deux rendez-vous, dans un univers steampunk. Projet personnel, gratuit à l'usage.
 
-- **Le réveil**, à l'heure choisie : une musique monte, puis une voix d'époque donne la météo, l'agenda, les tâches de
-  ToDoToday et l'horoscope (calculé d'après les astres, pour le divertissement). Pas de nouvelles. Un écran du réveil,
-  aussi sur l'écran verrouillé, permet de le mettre en pause ou de l'arrêter, et un bouton « Rallumer le réveil » le
-  relance dans la journée.
+- **Le réveil**, dans une application à part, **Suzette Réveil** (V4, 18 décembre 2026) : à l'heure choisie, une
+  musique monte, puis une voix d'époque donne l'heure, la météo (Open-Meteo), l'agenda et les tâches du jour lus dans
+  **LifeQuest** (repli : agenda du téléphone et ToDoToday). Pas de nouvelles ni d'horoscope. Écran du réveil, aussi
+  sur l'écran verrouillé : pause, rappel dans 9 minutes, arrêt ; bouton « Rallumer le réveil ».
 - **Le journal de 10 h** : une notification « lettre » s'ouvre sur une une de 10 articles choisis parmi 207 flux RSS
   de 24 thèmes, dont 3 dossiers détaillés (qui, quoi, où, quand, pourquoi, conséquences) croisés entre plusieurs
   sources gratuites, et sur une radio d'une dizaine de minutes au ton de la TSF des années 1930, qui démarre seule
   à l'ouverture de la lettre.
+- **L'horoscope de la semaine**, chaque dimanche : une chronique occidentale et chinoise nuancée, calculée d'après les
+  astres puis rédigée par l'IA, lue à la fin du journal du dimanche ; l'onglet « Horoscope » montre les sept jours et
+  ce à quoi faire attention chaque jour.
 
 ## Fonctionnement
 
@@ -34,7 +37,8 @@ Journal personnel pour Android, en deux rendez-vous, dans un univers steampunk. 
 
 ## Dossiers
 
-- `android/` : application (Kotlin, Jetpack Compose, Room, Media3, sherpa-onnx pour la voix hors ligne).
+- `android/app` : application du journal (Kotlin, Jetpack Compose, Room, Media3, sherpa-onnx pour la voix hors ligne).
+- `android/reveil` : application Suzette Réveil (`com.example.suzettereveil`, même voix, même clé de signature).
 - `serveur/` : génération (Python 3.11, FastAPI, Gemini, Nemotron, fastembed, Piper) ; déploiement dans
   `serveur/deploy/` (Cloud Run, Cloud Storage, Secret Manager, Cloud Scheduler).
 - `serveur/config/` : réglages modifiables sans toucher au code : `reglages.yaml` (poids, budget IA, sujets écartés,

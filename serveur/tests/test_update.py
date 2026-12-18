@@ -64,7 +64,7 @@ def test_A122_a_more_important_article_replaces_the_weakest_which_goes_to_the_re
     # at most 2 Flash calls, 3 in all; only what is touched is redone, always the journal
     assert llm.flash_calls <= 2 and llm.calls <= 3 and llm.steps[0] == ("tri", "lite") and llm.steps[-1] == ("journal", "flash")
     assert sum(1 for s, t in llm.steps if s.startswith("dossier_")) <= 1
-    assert edition["wake"] == night["wake"] and edition["weather"] == night["weather"]
+    assert "wake" not in edition and edition["horoscope"] is None and edition["weather"] == night["weather"]
     assert all(a["long_summary"]["paragraphs"] for a in edition["articles"])
     on_disk = json.loads((tmp_path / FOLDER / "edition.json").read_text(encoding="utf-8"))
     assert on_disk == edition
@@ -121,7 +121,7 @@ def test_A124_nothing_more_important_means_nothing_is_rewritten(feeds_and_fetch,
         assert after == before
 
 
-def test_A124_run_stored_update_writes_the_new_revision_and_keeps_the_wake_audio(feeds_and_fetch, tmp_path):
+def test_A124_run_stored_update_writes_the_new_revision_and_keeps_the_journal_audio(feeds_and_fetch, tmp_path):
     feeds_all, tw, fetch_all = feeds_and_fetch
     store = LocalStorage(tmp_path / "stock")
     night = run_stored(DAY, store, Settings(), _deps(fetch_all, FakeLLM()), feeds_all, tw)
@@ -129,8 +129,9 @@ def test_A124_run_stored_update_writes_the_new_revision_and_keeps_the_wake_audio
     edition = run_stored(DAY, store, Settings(update_margin=-1.0), _deps(fetch, _update_llm()), feeds, tw,
                          update_only=True)
     stored = json.loads(store.read(f"{FOLDER}/edition.json"))
-    assert edition["revision"] == 2 and stored["revision"] == 2 and stored["wake"] == night["wake"]
-    assert all(store.read(f"{FOLDER}/{s['audio']}") for s in stored["wake"]["segments"] + stored["radio"]["segments"])
+    assert edition["revision"] == 2 and stored["revision"] == 2 and "wake" not in stored
+    assert night["schema_version"] == stored["schema_version"] == 3
+    assert all(store.read(f"{FOLDER}/{s['audio']}") for s in stored["radio"]["segments"])
     assert store.read(f"{FOLDER}/rapport-maj.json") and store.read(f"{FOLDER}/dossiers.json")
 
 
