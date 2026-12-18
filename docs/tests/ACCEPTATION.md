@@ -301,3 +301,5 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-215 | F46 | Veille au soir | Lecture de LifeQuest à 21 h la veille, seulement si LifeQuest est réglé ; annulée si le réveil est éteint | Auto: PrefetchTest#A215_* | V4 |
 | A-216 | F46 | Sur le téléphone, LifeQuest réglé (adresse Tailscale en https et jeton d'appareil), écran verrouillé | Sonnerie, puis voix siwis : heure, météo, vrais titres de l'agenda et des tâches LifeQuest | Manuel | V4 |
 | A-217 | F47 | Le dimanche, sur le téléphone : radio du journal puis onglet Horoscope | Chronique lue avant la clôture ; onglet lisible dans le style steampunk, cartes des 7 jours, écoute | Manuel | V4 |
+| A-218 | F46 | Bug du 18/12 : la sonnerie s'arrête, la sonnerie arrêtée est encore dans la file | La voix remplace la sonnerie et démarre seule (avant : ajoutée derrière, jamais jouée) | Auto: WakeAfterMusicTest#A218_* | V4 |
+| A-219 | F46 | Réveil écran verrouillé, de la sonnerie à « Arrêter » | Le processeur reste éveillé (verrou partiel) jusqu'à l'arrêt, pour que la voix soit fabriquée ; « Arrêter » le libère | Auto: WakeAfterMusicTest#A219_* | V4 |

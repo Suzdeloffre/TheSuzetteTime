@@ -26,6 +26,7 @@ chronique hebdomadaire approfondie lue le dimanche avec un onglet à part.
 - `scripts/tests.sh --build` : pytest vert, 131 tests pour le journal et 48 pour Réveil, sans échec ; les deux APK sont
   construites (145 et 143 Mo) avec armeabi-v7a.
 - Scénarios A-176 à A-217 ; scénarios du réveil quotidien et de l'horoscope quotidien marqués « Retiré V4 ».
+- **Bug corrigé** (signalé le 18/12, A-218, A-219) : après la sonnerie, la voix était ajoutée derrière la sonnerie arrêtée et ne jouait jamais ; aucun verrou anti-veille. Corrigé dans Suzette Réveil.
 - **Non vérifié** sur le téléphone : la sonnerie et la voix, l'onglet, la chronique d'un vrai dimanche et
   l'accès à LifeQuest (le téléphone n'a pas encore Tailscale). Pas encore déployé.
 

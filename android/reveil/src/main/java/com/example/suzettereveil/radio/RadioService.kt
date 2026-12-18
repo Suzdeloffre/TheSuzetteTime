@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
@@ -63,6 +64,20 @@ class RadioService : MediaSessionService(), WakeOutput {
     private var wake: WakeSequence? = null
     private var radioJob: Job? = null
     private var alarmSound: String? = null
+
+    /**
+     * Keeps the CPU awake from the alarm to the end of the voice. Without it, once the alarm sound stopped, a locked
+     * phone could fall asleep while the voice was being rendered (several seconds on the 32-bit Galaxy A13), A-219.
+     */
+    private var cpuLock: PowerManager.WakeLock? = null
+
+    private fun holdCpu(minutes: Int) {
+        val lock = cpuLock ?: getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "suzettereveil:wake").also { it.setReferenceCounted(false); cpuLock = it }
+        lock.acquire(minutes * 60_000L)
+    }
+
+    private fun releaseCpu() { cpuLock?.takeIf { it.isHeld }?.release() }
 
     /** Agenda, tasks and weather, collected while the alarm sound plays (never before it). */
     private var content: Deferred<WakeContent>? = null
@@ -129,7 +144,7 @@ class RadioService : MediaSessionService(), WakeOutput {
             when (action) {
                 ACTION_START_WAKE -> startWake()
                 // "Rallumer le réveil": the spoken broadcast again, without the alarm sound.
-                ACTION_START_WAKE_RADIO -> { openWakeSession(); collectContent(); startSpeech() }
+                ACTION_START_WAKE_RADIO -> { holdCpu(VOICE_MINUTES); openWakeSession(); collectContent(); startSpeech() }
                 ACTION_TOGGLE -> if (player.playWhenReady) player.pause() else player.play()
                 ACTION_STOP -> { wake?.stop(); stopAll() }
                 ACTION_SNOOZE -> { wake?.snooze(); AlarmScheduler.snooze(this); stopAll() }
@@ -187,9 +202,11 @@ class RadioService : MediaSessionService(), WakeOutput {
     }
 
     private fun startWake() {
+        holdCpu(60 + VOICE_MINUTES) // music lasts at most 60 min (settings bounds); refined below
         openWakeSession()
         scope.launch {
             val s = settingsRepository().current()
+            holdCpu(s.musicMinutes + VOICE_MINUTES)
             alarmSound = s.alarmSound
             wake = WakeSequence(this@RadioService, s.musicMinutes, System::currentTimeMillis).also { it.start() }
             handler.removeCallbacks(ticker)
@@ -218,6 +235,7 @@ class RadioService : MediaSessionService(), WakeOutput {
 
     override fun stopMusic() {
         player.stop()
+        player.clearMediaItems() // the ringtone must not stay in front of the voice (A-218)
         player.repeatMode = Player.REPEAT_MODE_OFF
         player.volume = 1f
     }
@@ -247,6 +265,7 @@ class RadioService : MediaSessionService(), WakeOutput {
         content?.cancel()
         content = null
         player.stop()
+        releaseCpu()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -254,6 +273,7 @@ class RadioService : MediaSessionService(), WakeOutput {
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
         scope.cancel()
+        releaseCpu()
         speech.shutdown()
         session?.run { player.release(); release() }
         session = null
@@ -271,6 +291,8 @@ class RadioService : MediaSessionService(), WakeOutput {
         private const val WAKE_CHANNEL_ID = "wake"
         private const val CHANNEL_ID = "radio"
         private const val NOTIFICATION_ID = 42
+        /** Upper bound for rendering and reading the voice; the lock is released earlier by "Arrêter". */
+        private const val VOICE_MINUTES = 15
 
         private fun send(context: Context, action: String) =
             ContextCompat.startForegroundService(context, Intent(context, RadioService::class.java).setAction(action))
