@@ -10,3 +10,4 @@ S'ajoute au `CLAUDE.md` du dossier `projet/`.
 - Secours (V3, 10 décembre 2026) : Nemotron Ultra (NVIDIA) remplace Flash-Lite quand Gemini est saturé ; clé `NVIDIA_API_KEY`
   (`cles/nvidia.env`, secret du même nom) ; essai et choix dans `docs/rapports/2026-12-10-essai-nemotron.md`.
 - Données de naissance réelles : jamais dans le dépôt (`serveur/config/naissance.yaml` est ignoré par Git).
+- **Branches** (décision du 18/12/2026) : `reveil` pour Suzette Réveil (`android/reveil`), `journal` pour le journal (`android/app`, `serveur/`). Une tâche part de la branche de son app (sous-branche si besoin), et ces branches ne sont fusionnées dans `main` que sur demande. Une modification commune (docs, `scripts/tests.sh`) se fait sur `main` puis est reportée dans les deux branches.
