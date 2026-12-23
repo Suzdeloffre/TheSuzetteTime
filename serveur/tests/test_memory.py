@@ -42,12 +42,16 @@ def test_A97_rerun_above_novelty_sim_high_is_not_linked(embedder):
     assert link_follow_ups([a], hist, DAY, _s(), embedder) == 0
 
 
-def test_A97_common_tag_links_and_most_recent_wins(embedder):
+def test_A97_a_label_alone_no_longer_links_and_most_recent_wins(embedder):
+    # 23 December 2026: a common label (« climat », « intelligence artificielle ») is a theme, not a subject.
     a = make_article("Sujet sans rapport lexical")
     a.tags = ["Climat"]
     old, recent = _entry(10, "Alpha", tags=["climat"]), _entry(2, "Beta", tags=["climat"])
-    assert link_follow_ups([a], [old, recent], DAY, _s(), embedder) == 1
-    assert a.follow_up["title"] == "Beta"
+    assert link_follow_ups([a], [old, recent], DAY, _s(), embedder) == 0
+    b = make_article("Procès Vincent Bolloré ouvert au Togo")
+    old, recent = _entry(10, "Procès Vincent Bolloré prévu au Togo"), _entry(2, "Vincent Bolloré jugé, Togo ouvert")
+    assert link_follow_ups([b], [old, recent], DAY, _s(), embedder) == 1
+    assert b.follow_up["title"] == recent.title
 
 
 def _rejected(title, score, hours_old=2.0, theme="voyage"):

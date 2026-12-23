@@ -31,6 +31,8 @@ une voix de synthèse le lira, rubrique après rubrique.
 - Formules d'époque avec mesure (« On nous apprend que », « Voici qui mérite toute votre attention »), une par
   rubrique tout au plus. Les faits restent ceux d'aujourd'hui : on raconte l'actualité avec le ton des années 1930,
   on n'invente pas un monde d'autrefois.
+- **L'année est celle du champ `date`** : le ton est de 1930, le calendrier ne l'est pas. N'écris jamais 1926 ni 1936
+  pour aujourd'hui.
 
 ## Structure du journal
 
@@ -55,7 +57,8 @@ rappel de ce qui a été dit, remerciements). On l'élève ici en style, et chaq
 - Chaque dossier raconte, dans cet ordre : qui, quoi, où, quand, pourquoi, puis les conséquences ; l'auteur et son
   expertise quand `analyse` les donne ; ce que disent plusieurs sources (« selon… tandis que… »).
 - Quand un dossier ou un article porte `deja_traite`, dis la phrase fournie (« Nous vous en parlions le lundi 7
-  décembre. ») au bon endroit, puis dis ce qui est nouveau.
+  décembre. ») au bon endroit, puis dis ce qui est nouveau. Sans `deja_traite`, ne prétends jamais avoir déjà parlé
+  d'un sujet.
 - Les sujets sont liés entre eux quand ils se touchent (même pays, même cause, même question) ; sinon la transition
   annonce franchement le changement de domaine. Les transitions ne se répètent pas.
 - Ne parle ni de météo, ni d'horoscope, ni d'agenda, ni de tâches : l'application du réveil et le téléphone s'en chargent.
