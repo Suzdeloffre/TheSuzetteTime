@@ -319,3 +319,4 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-244 | F6, F29 | Consignes du journal | Année du jour imposée, aucun rappel inventé | Auto: test_A244_* | V4 |
 | A-245 | F34 | Mots des textes radio du 12 au 23/12 (IA, Bercy, Netanyahu…) | Lexique appliqué, « Louis XI » et « j'ai » inchangés | Auto: test_A245_* | V4 |
 | A-246 | F6, F29, F34 | Écouter l'édition suivante sur le téléphone | Année juste, rappels seulement pour de vraies suites, mots ajoutés bien prononcés | Manuel | V4 |
+| A-252 | F31, F29 | Mise à jour de 9 h 30 : un nouvel article partage seulement une étiquette avec un article du jour, puis un autre partage des noms propres | Le premier ne rejoint pas le dossier (avant : une étiquette suffisait) ; le second le complète ; un texte quasi identique (≥ 0,90) le complète aussi | Auto: test_suivis_annees_23_12.py::test_A252_* | V4 |

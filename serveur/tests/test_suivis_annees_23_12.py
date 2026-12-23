@@ -148,3 +148,46 @@ def test_A245_words_of_the_latest_radio_texts_are_in_the_lexicon():
     assert lexicon["ia"] == "i ˈa"  # was read « ja »
     read = voice.french_words("L'IA à Bercy. Louis XI et J'ai lu.", lexicon)
     assert "[[ li ˈa ]]" in read and "[[ bɛʁsˈi. ]]" in read and "Louis XI et J'ai lu." in read
+
+
+# --- A-252: the 9:30 update no longer puts two stories in one dossier on a shared tag -------------------------
+
+class _FixedEmbedder:
+    """Returns vectors whose dot products are the given similarities with the first text."""
+    def __init__(self, sims):
+        self.sims = sims
+
+    def embed(self, texts):
+        import numpy as np
+        rows = [np.array([1.0, 0.0])]
+        for s in self.sims:
+            rows.append(np.array([s, (1 - s * s) ** 0.5]))
+        return np.array(rows)
+
+
+def _art(title, excerpt, tags):
+    from conftest import make_article
+    a = make_article(title)
+    a.excerpt, a.tags = excerpt, tags
+    return a
+
+
+def test_A252_shared_tag_without_shared_names_is_not_the_same_subject():
+    from suzette.config import Settings
+    from suzette.generate import _same_subject
+    s = Settings()
+    new = _art("Le Brésil protège ses forêts", "Brasilia annonce un plan.", ["environnement"])
+    day = [_art("Le poulpe, animal surprenant", "Une étude sur la mer.", ["environnement"])]
+    assert _same_subject(new, day, s, _FixedEmbedder([0.30])) is None  # was 0: a shared tag was enough
+
+
+def test_A252_shared_names_or_near_identical_text_is_the_same_subject():
+    from suzette.config import Settings
+    from suzette.generate import _same_subject
+    s = Settings()
+    new = _art("Vincent Bolloré jugé au Togo", "Le procès de Vincent Bolloré s'ouvre à Lomé.", [])
+    day = [_art("Bolloré : le procès du Togo approche", "Vincent Bolloré sera jugé à Lomé.", [])]
+    assert _same_subject(new, day, s, _FixedEmbedder([0.55])) == 0
+    twin = [_art("Un train de nuit relie deux capitales", "La ligne rouvre.", [])]
+    assert _same_subject(_art("Un train de nuit relie deux villes", "La ligne rouvre.", []), twin, s,
+                         _FixedEmbedder([0.95])) == 0

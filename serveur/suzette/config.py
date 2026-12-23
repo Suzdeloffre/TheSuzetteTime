@@ -50,6 +50,8 @@ class Settings:
     duplicate_threshold: float = 0.80
     # Similarity from which a free article is "the same subject" as a retained paywalled one (below duplicate_threshold)
     cross_sim_threshold: float = 0.68
+    # 9:30 update: similarity from which two texts are the same story even without a shared proper name (23/12/2026)
+    same_story_sim: float = 0.90
     # Representative of a subject: the most reliable non-paywalled article (False: the most reliable, paywalled or not)
     prefer_free_representative: bool = True
     redundancy_sim_low: float = 0.40
