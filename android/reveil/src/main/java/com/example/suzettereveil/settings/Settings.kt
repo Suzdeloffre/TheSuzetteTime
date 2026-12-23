@@ -22,8 +22,8 @@ data class Settings(
     val hour: Int = 7,
     val minute: Int = 0,
     val days: Set<DayOfWeek> = DayOfWeek.values().toSet(),
-    /** Minutes of alarm sound (fading in) before the voice starts; 0 = the voice starts at once. */
-    val musicMinutes: Int = 2,
+    /** Seconds of alarm sound (fading in) before the voice starts; 0 = the voice starts at once. */
+    val musicSeconds: Int = 120,
     /** Alarm sound (URI string); null = the phone's default alarm sound. */
     val alarmSound: String? = null,
     /** Pace of the voice (0.5 to 2.0); 0.9 is the pace of the journal's voice. */
@@ -46,7 +46,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val HOUR = intPreferencesKey("hour")
         val MINUTE = intPreferencesKey("minute")
         val DAYS = intPreferencesKey("days_mask")
-        val MUSIC = intPreferencesKey("music_minutes")
+        /** Old setting in minutes: only read, when [MUSIC_S] was never written. */
+        val MUSIC_MIN = intPreferencesKey("music_minutes")
+        val MUSIC_S = intPreferencesKey("music_seconds")
         val ALARM_SOUND = stringPreferencesKey("alarm_sound")
         val RATE = floatPreferencesKey("speech_rate")
         val LQ_URL = stringPreferencesKey("lifequest_url")
@@ -63,7 +65,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             hour = p[Keys.HOUR] ?: d.hour,
             minute = p[Keys.MINUTE] ?: d.minute,
             days = p[Keys.DAYS]?.let(::maskToDays) ?: d.days,
-            musicMinutes = p[Keys.MUSIC] ?: d.musicMinutes,
+            musicSeconds = p[Keys.MUSIC_S] ?: p[Keys.MUSIC_MIN]?.let { it * 60 } ?: d.musicSeconds,
             alarmSound = p[Keys.ALARM_SOUND]?.takeIf { it.isNotBlank() },
             speechRate = p[Keys.RATE] ?: d.speechRate,
             lifequestUrl = p[Keys.LQ_URL] ?: d.lifequestUrl,
@@ -82,7 +84,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             p[Keys.HOUR] = s.hour.coerceIn(0, 23)
             p[Keys.MINUTE] = s.minute.coerceIn(0, 59)
             p[Keys.DAYS] = daysToMask(s.days)
-            p[Keys.MUSIC] = s.musicMinutes.coerceIn(0, 60)
+            p[Keys.MUSIC_S] = clampMusicSeconds(s.musicSeconds)
             p[Keys.ALARM_SOUND] = s.alarmSound.orEmpty()
             p[Keys.RATE] = s.speechRate.coerceIn(0.5f, 2.0f)
             p[Keys.LQ_URL] = s.lifequestUrl.trim().trimEnd('/')
@@ -94,6 +96,13 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     }
 
     companion object {
+        const val MIN_MUSIC_SECONDS = 10
+        const val MAX_MUSIC_SECONDS = 3600
+
+        /** 0 (no music) stays 0; any other duration is kept between 10 seconds and 60 minutes. */
+        fun clampMusicSeconds(seconds: Int): Int =
+            if (seconds <= 0) 0 else seconds.coerceIn(MIN_MUSIC_SECONDS, MAX_MUSIC_SECONDS)
+
         fun daysToMask(days: Set<DayOfWeek>): Int = days.fold(0) { acc, d -> acc or (1 shl (d.value - 1)) }
         fun maskToDays(mask: Int): Set<DayOfWeek> =
             DayOfWeek.values().filter { mask and (1 shl (it.value - 1)) != 0 }.toSet()

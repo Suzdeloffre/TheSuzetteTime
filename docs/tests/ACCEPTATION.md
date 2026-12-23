@@ -304,3 +304,19 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-218 | F46 | Bug du 18/12 : la sonnerie s'arrête, la sonnerie arrêtée est encore dans la file | La voix remplace la sonnerie et démarre seule (avant : ajoutée derrière, jamais jouée) | Auto: WakeAfterMusicTest#A218_* | V4 |
 | A-219 | F46 | Réveil écran verrouillé, de la sonnerie à « Arrêter » | Le processeur reste éveillé (verrou partiel) jusqu'à l'arrêt, pour que la voix soit fabriquée ; « Arrêter » le libère | Auto: WakeAfterMusicTest#A219_* | V4 |
 | A-220 | F46 | Regarder l'écran d'accueil du téléphone | Icône de Suzette Réveil : réveil analogique vintage à deux cloches, laiton et cadran crème, entier dans le masque rond | Manuel | V4 |
+| A-221 | F46 | Bug du 23/12 : la musique se termine, la voix n'est pas encore prête | Le service reste au premier plan avec la notification du réveil jusqu'à « Arrêter » : Android ne gèle pas le processus | Auto: ForegroundAndThreadTest#A221_* | V4 |
+| A-222 | F46 | Bug du 19/12 : fermer le service pendant la fabrication de la voix | Le modèle n'est libéré qu'après la synthèse, sur le même fil ; pas de plantage | Auto: ForegroundAndThreadTest#A222_* | V4 |
+| A-223 | F46 | Mettre à jour avec un réglage de musique en minutes | Durée reprise en secondes (3 min = 180 s), aucun réglage perdu | Auto: MusicDurationTest#A223_* | V4 |
+| A-224 | F46 | Régler la durée de la musique en secondes | 0 (aucune) ou de 10 s à 60 min ; curseur et boutons de 5 s | Auto: MusicDurationTest#A224_* | V4 |
+| A-225 | F46 | Courbes des fondus | Baisse linéaire sur 4 s, voix en 1,5 s ; musique courte à plein volume plus tôt | Auto: FadeTest#A225_* | V4 |
+| A-226 | F46 | Fin de la musique, voix prête ou en retard | La musique continue jusqu'à ce que la voix s'entende, puis fondu enchaîné ; « Arrêter » coupe tout | Auto: FadeTest#A226_* | V4 |
+| A-227 | F46 | Laisser le réveil sans y toucher | Le service s'arrête seul au délai maximal (ou à la fin de la voix) | Auto: ForegroundAndThreadTest#A227_* | V4 |
+| A-228 | F46 | Planifier puis éteindre le réveil | Préparation 15 min avant l'heure (tout de suite si moins de 15 min) ; annulée avec le réveil | Auto: PreparedWakeTest#A228_* | V4 |
+| A-229 | F46 | Sonnerie, rappel, essai, réglage changé ou fichier effacé | Voix préparée seulement pour son alarme et ses réglages ; sinon synthèse en direct | Auto: PreparedWakeTest#A229_* | V4 |
+| A-230 | F46 | Préparation du réveil | Toutes les rubriques fabriquées à l'avance, avec l'heure à laquelle la voix sera entendue | Auto: PreparedWakeTest#A230_* | V4 |
+| A-231 | F46 | La préparation échoue (voix, réseau, météo) | Rien de partiel n'est utilisé ; la sonnerie reste planifiée à son heure | Auto: PreparedWakeTest#A231_* | V4 |
+| A-232 | F46 | L'alarme sonne, puis « Rappel » | L'heure prévue est transmise au service ; le rappel ne la porte pas | Auto: PreparedWakeTest#A232_* | V4 |
+| A-233 | F46 | Sonnerie avec une voix préparée | Les fichiers préparés sont lus sans attente | Auto: PreparedWakeTest#A233_* | V4 |
+| A-234 | F46 | Sur le téléphone, écran verrouillé : musique réglée à 10 s, laisser sonner | Musique, puis fondu enchaîné et voix immédiate, jusqu'à la clôture ; « Arrêter » s'éteint en douceur | Manuel | V4 |
+| A-235 | F46 | Sur le téléphone : réveil réglé plus de 15 min à l'avance, lire les journaux (`adb logcat -s SuzettePrepare SuzetteVoice`) | « Préparation du réveil commencée » puis « Réveil prêt : voix préparée » environ 15 min avant | Manuel | V4 |
+| A-251 | F46 | Volume « média » à zéro, le réveil sonne (ou « Rallumer le réveil ») | La voix s'entend au volume des alarmes, comme la musique ; le focus audio est rendu à la fin | Auto: ForegroundAndThreadTest#A251_* | V4 |

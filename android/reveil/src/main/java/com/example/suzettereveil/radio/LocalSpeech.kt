@@ -22,6 +22,7 @@ interface SpeechRenderer {
 class LocalSpeech(
     private val context: Context,
     private val settingsProvider: suspend () -> Settings = { context.settingsRepository().current() },
+    private val outputDir: File = context.cacheDir,
 ) : SpeechRenderer {
     private var tts: TextToSpeech? = null
 
@@ -42,7 +43,8 @@ class LocalSpeech(
         val engine = engine() ?: return null
         engine.language = Locale.FRENCH
         engine.setSpeechRate(runCatching { settingsProvider() }.getOrDefault(Settings()).speechRate.coerceIn(0.5f, 2.0f))
-        val file = File(context.cacheDir, "local-$id.wav")
+        outputDir.mkdirs()
+        val file = File(outputDir, "local-$id.wav")
         return suspendCancellableCoroutine { cont ->
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}

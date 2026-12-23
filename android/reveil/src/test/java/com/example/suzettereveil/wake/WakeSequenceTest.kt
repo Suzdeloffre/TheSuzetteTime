@@ -18,7 +18,7 @@ class WakeSequenceTest {
     private val out = Recorder()
 
     @Test fun A200_musicThenVoiceAfterConfiguredMinutes() {
-        val seq = WakeSequence(out, musicMinutes = 2, clock = { now })
+        val seq = WakeSequence(out, musicSeconds = 120, clock = { now })
         seq.start()
         assertEquals(listOf("music"), out.events)
         assertTrue("fade-in starts quiet", out.volume < 0.1f)
@@ -40,7 +40,7 @@ class WakeSequenceTest {
     }
 
     @Test fun A200_stopCutsTheMusicAndNeverStartsTheVoice() {
-        val seq = WakeSequence(out, 2, { now })
+        val seq = WakeSequence(out, 120, { now })
         seq.start()
         seq.stop()
         now += 300_000; seq.tick()
@@ -49,7 +49,7 @@ class WakeSequenceTest {
     }
 
     @Test fun A200_snoozeStopsLikeStop() {
-        val seq = WakeSequence(out, 2, { now })
+        val seq = WakeSequence(out, 120, { now })
         seq.start(); seq.snooze()
         assertEquals(WakeSequence.State.STOPPED, seq.state)
     }

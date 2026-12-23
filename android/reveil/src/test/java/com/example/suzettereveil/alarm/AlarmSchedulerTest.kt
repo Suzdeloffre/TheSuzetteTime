@@ -49,7 +49,9 @@ class AlarmSchedulerTest {
         val now = ZonedDateTime.of(2026, 12, 4, 20, 0, 0, 0, paris)
         val next = AlarmScheduler.schedule(app, Settings(enabled = true, hour = 6, minute = 45), now)!!
         assertEquals(ZonedDateTime.of(2026, 12, 5, 6, 45, 0, 0, paris), next)
-        val scheduled = shadowOf(app.getSystemService(AlarmManager::class.java)).nextScheduledAlarm
+        // The preparation alarm is earlier: look for the alarm clock itself.
+        val scheduled = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+            .singleOrNull { it.alarmClockInfo != null }
         assertNotNull(scheduled)
         assertEquals(next.toInstant().toEpochMilli(), scheduled!!.triggerAtTime)
     }
