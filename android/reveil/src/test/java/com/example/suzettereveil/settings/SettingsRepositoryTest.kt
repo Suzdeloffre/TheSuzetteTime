@@ -33,7 +33,7 @@ class SettingsRepositoryTest {
         assertFalse("nothing rings until the user turns the alarm on", s.enabled)
         assertEquals(7, s.hour); assertEquals(0, s.minute)
         assertEquals(DayOfWeek.values().toSet(), s.days)
-        assertEquals(2, s.musicMinutes)
+        assertEquals(120, s.musicSeconds)
         assertEquals("", s.lifequestUrl); assertEquals("", s.deviceToken)
         assertFalse(s.lifequestConfigured)
         // default weather place = the server's (serveur/config/reglages.yaml: Besançon 47.2378, 6.0241)
@@ -43,7 +43,7 @@ class SettingsRepositoryTest {
 
     @Test fun A212_everySettingIsStoredAndReadBack() = runBlocking {
         val wanted = Settings(
-            enabled = true, hour = 6, minute = 45, days = setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), musicMinutes = 5,
+            enabled = true, hour = 6, minute = 45, days = setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), musicSeconds = 300,
             alarmSound = "content://media/internal/audio/media/7", speechRate = 1.1f,
             lifequestUrl = "http://100.64.0.1:8080", deviceToken = "lqd_abc",
             weatherPlace = "Dijon", weatherLatitude = 47.32, weatherLongitude = 5.04,
@@ -57,11 +57,11 @@ class SettingsRepositoryTest {
     }
 
     @Test fun A212_addressIsTrimmedAndLimitsAreEnforced() = runBlocking {
-        repo.save(Settings(lifequestUrl = " http://lq:8080/ ", deviceToken = " lqd_x ", musicMinutes = 99, hour = 30))
+        repo.save(Settings(lifequestUrl = " http://lq:8080/ ", deviceToken = " lqd_x ", musicSeconds = 5940, hour = 30))
         val s = repo.current()
         assertEquals("http://lq:8080", s.lifequestUrl)
         assertEquals("lqd_x", s.deviceToken)
-        assertEquals(60, s.musicMinutes)
+        assertEquals(3600, s.musicSeconds)
         assertEquals(23, s.hour)
     }
 }

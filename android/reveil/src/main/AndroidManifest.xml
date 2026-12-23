@@ -48,6 +48,9 @@
 
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
 
+        <!-- 15 minutes before the alarm: starts the preparation of the voice. -->
+        <receiver android:name=".work.PrepareReceiver" android:exported="false" />
+
         <receiver android:name=".alarm.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

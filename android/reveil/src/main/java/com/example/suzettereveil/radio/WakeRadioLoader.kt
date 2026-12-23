@@ -31,6 +31,11 @@ class WakeRadioLoader(
         val media = MediaItem.Builder().setUri(uri).setMediaId(item.id)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build()).build()
         if (!loaded) { RadioController(player).load(listOf(media), autoPlay = true); loaded = true }
-        else player.addMediaItem(media)
+        else {
+            // If the queue ran out while this section was being made, appending alone would not resume it.
+            val ended = player.playbackState == Player.STATE_ENDED
+            player.addMediaItem(media)
+            if (ended) player.seekTo(player.mediaItemCount - 1, 0L)
+        }
     }
 }

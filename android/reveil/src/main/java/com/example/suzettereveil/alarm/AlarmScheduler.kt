@@ -7,6 +7,7 @@ import android.content.Intent
 import com.example.suzettereveil.settings.Settings
 import com.example.suzettereveil.ui.MainActivity
 import com.example.suzettereveil.work.LifeQuestPrefetchWorker
+import com.example.suzettereveil.work.WakePreparation
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalTime
@@ -18,6 +19,8 @@ object AlarmScheduler {
 
     const val ACTION_ALARM = "com.example.suzettereveil.ACTION_ALARM"
     const val EXTRA_SNOOZE = "snooze"
+    /** The planned time of a regular alarm (not set for a snooze). */
+    const val EXTRA_TRIGGER = "trigger"
     const val SNOOZE_MINUTES = 9L
     private const val REQUEST_CODE = 100
     private const val REQUEST_SHOW = 101
@@ -53,8 +56,8 @@ object AlarmScheduler {
         context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
     /**
-     * Registers the wake-up alarm with setAlarmClock, and the evening fetch. When the alarm is off the alarm is
-     * cancelled. Returns the trigger time, or null if none or not permitted.
+     * Registers the wake-up alarm with setAlarmClock, the evening fetch and the preparation of the voice
+     * 15 minutes before. When the alarm is off they are all cancelled. Returns the trigger time, or null if none or not permitted.
      */
     fun schedule(context: Context, settings: Settings, now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())): ZonedDateTime? {
         val next = if (settings.enabled) nextTrigger(now, settings) else null
@@ -62,13 +65,18 @@ object AlarmScheduler {
         if (next == null) {
             am.cancel(alarmIntent(context, snooze = false))
             LifeQuestPrefetchWorker.cancel(context)
+            WakePreparation.cancel(context)
             return null
         }
         if (settings.lifequestConfigured) {
             // A failure of the background queue must never prevent the alarm from being registered.
             runCatching { LifeQuestPrefetchWorker.schedule(context, prefetchDelay(now, next)) }
         }
-        return if (scheduleAt(context, next.toInstant().toEpochMilli(), snooze = false)) next else null
+        val trigger = next.toInstant().toEpochMilli()
+        if (!scheduleAt(context, trigger, snooze = false)) return null
+        // After the alarm itself: the preparation must never prevent it.
+        WakePreparation.schedule(context, trigger, now.toInstant().toEpochMilli())
+        return next
     }
 
     /** Snooze: rings again after [minutes] minutes (same receiver, same wake sequence). */
@@ -82,17 +90,21 @@ object AlarmScheduler {
                 context, REQUEST_SHOW, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerMillis, show), alarmIntent(context, snooze))
+            am.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerMillis, show),
+                alarmIntent(context, snooze, if (snooze) 0L else triggerMillis),
+            )
             true
         } catch (e: SecurityException) {
             false // exact alarms not allowed: the settings screen asks the user
         }
     }
 
-    private fun alarmIntent(context: Context, snooze: Boolean): PendingIntent =
+    private fun alarmIntent(context: Context, snooze: Boolean, trigger: Long = 0L): PendingIntent =
         PendingIntent.getBroadcast(
             context, REQUEST_CODE,
-            Intent(context, AlarmReceiver::class.java).setAction(ACTION_ALARM).putExtra(EXTRA_SNOOZE, snooze),
+            Intent(context, AlarmReceiver::class.java).setAction(ACTION_ALARM).putExtra(EXTRA_SNOOZE, snooze)
+                .putExtra(EXTRA_TRIGGER, trigger),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 }

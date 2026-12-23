@@ -2,13 +2,15 @@ package com.example.suzettereveil.radio
 
 import com.example.suzettereveil.settings.Settings
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** A speech model that turns one short text into mono float samples. Today Piper through sherpa-onnx. */
 interface VoiceSynth {
@@ -94,10 +96,12 @@ class PiperSpeech(
     private val outputDir: File,
     private val engine: () -> VoiceSynth?,
     private val settingsProvider: suspend () -> Settings = { Settings() },
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = SherpaThread,
 ) : SpeechRenderer {
+    // Both are only touched on [dispatcher], which must run one task at a time.
     private var synth: VoiceSynth? = null
-    private var failed = false
+    private var closed = false
+    @Volatile private var failed = false
 
     override suspend fun synthesize(id: String, text: String): File? {
         if (failed) return null
@@ -106,6 +110,7 @@ class PiperSpeech(
         val speed = (settings.speechRate.coerceIn(0.5f, 2.0f)) / Settings().speechRate
         return try {
             withContext(dispatcher) {
+                if (closed) return@withContext null
                 val s = synth ?: engine()?.also { synth = it } ?: run { failed = true; return@withContext null }
                 val audio = SpeechUnits.assemble(SpeechUnits.split(text), s.sampleRate) { clause ->
                     ensureActive()
@@ -124,7 +129,23 @@ class PiperSpeech(
         }
     }
 
-    override fun shutdown() { synth?.release(); synth = null }
+    /**
+     * Releases the model AFTER any synthesis in progress: the release is queued on the same single thread.
+     * Releasing it from another thread while it was speaking crashed the native library (19/12/2026).
+     */
+    override fun shutdown() {
+        dispatcher.dispatch(EmptyCoroutineContext, Runnable {
+            closed = true
+            synth?.release()
+            synth = null
+        })
+    }
+
+    companion object {
+        /** The only thread that loads, runs and releases sherpa-onnx models, for the whole application. */
+        val SherpaThread: CoroutineDispatcher =
+            Executors.newSingleThreadExecutor { r -> Thread(r, "sherpa-voice") }.asCoroutineDispatcher()
+    }
 }
 
 /** Tries [primary], and the [fallback] when it gives nothing: the radio is never left without the section. */

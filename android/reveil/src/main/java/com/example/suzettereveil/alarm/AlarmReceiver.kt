@@ -16,7 +16,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val settings = runBlocking { context.settingsRepository().current() }
         val manualTest = intent.action == null
-        if (settings.enabled || manualTest) RadioService.startWake(context)
+        if (settings.enabled || manualTest) RadioService.startWake(context, intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER, 0L))
         // A snooze alarm replaces the daily one in AlarmManager: always restore the next regular alarm.
         AlarmScheduler.schedule(context, settings)
     }

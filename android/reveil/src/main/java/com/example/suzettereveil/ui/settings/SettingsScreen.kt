@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.suzettereveil.settings.Settings
+import com.example.suzettereveil.settings.SettingsRepository
 import com.example.suzettereveil.ui.Steampunk
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -52,6 +53,31 @@ object SettingsInput {
         if (number(lat)?.let { it in -90.0..90.0 } != true) return "Latitude de la météo invalide."
         if (number(lon)?.let { it in -180.0..180.0 } != true) return "Longitude de la météo invalide."
         return null
+    }
+}
+
+/** Duration of the music on the settings screen: slider steps, fine adjustment and French label. */
+object MusicDuration {
+    /** 0 (voice at once), short durations, then every minute up to 15 (the values of the old slider). */
+    val STEPS: List<Int> = listOf(0, 10, 15, 20, 30, 45, 60, 90, 120, 150) + (3..15).map { it * 60 }
+
+    fun index(seconds: Int): Int = STEPS.indices.minBy { kotlin.math.abs(STEPS[it] - seconds) }
+
+    /** Adds [delta] seconds; below the minimum the music is off, and from off "+" gives the minimum. */
+    fun nudge(seconds: Int, delta: Int): Int {
+        val next = seconds + delta
+        return when {
+            next >= SettingsRepository.MIN_MUSIC_SECONDS -> SettingsRepository.clampMusicSeconds(next)
+            delta > 0 -> SettingsRepository.MIN_MUSIC_SECONDS
+            else -> 0
+        }
+    }
+
+    fun label(seconds: Int): String = when {
+        seconds <= 0 -> "aucune (la voix tout de suite)"
+        seconds < 60 -> "$seconds s"
+        seconds % 60 == 0 -> "${seconds / 60} min"
+        else -> "${seconds / 60} min ${seconds % 60} s"
     }
 }
 
@@ -117,11 +143,23 @@ fun SettingsScreen(
                 runCatching { soundPicker.launch(intent) }
             }, modifier = Modifier.testTag("pick_sound")) { Text("Choisir") }
         }
-        Text("Durée de la musique : ${draft.musicMinutes} min", style = MaterialTheme.typography.bodyLarge)
+        Text("Durée de la musique : ${MusicDuration.label(draft.musicSeconds)}", style = MaterialTheme.typography.bodyLarge)
         Slider(
-            value = draft.musicMinutes.toFloat(), onValueChange = { draft = draft.copy(musicMinutes = it.toInt()) },
-            valueRange = 0f..15f, steps = 14, modifier = Modifier.testTag("music_slider"),
+            value = MusicDuration.index(draft.musicSeconds).toFloat(),
+            onValueChange = { draft = draft.copy(musicSeconds = MusicDuration.STEPS[Math.round(it)]) },
+            valueRange = 0f..MusicDuration.STEPS.lastIndex.toFloat(), steps = MusicDuration.STEPS.size - 2,
+            modifier = Modifier.testTag("music_slider"),
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { draft = draft.copy(musicSeconds = MusicDuration.nudge(draft.musicSeconds, -5)) },
+                modifier = Modifier.testTag("music_minus"),
+            ) { Text("− 5 s") }
+            OutlinedButton(
+                onClick = { draft = draft.copy(musicSeconds = MusicDuration.nudge(draft.musicSeconds, 5)) },
+                modifier = Modifier.testTag("music_plus"),
+            ) { Text("+ 5 s") }
+        }
         Text("Débit de la voix : %.2f".format(Locale.FRENCH, draft.speechRate), style = MaterialTheme.typography.bodyLarge)
         Slider(
             value = draft.speechRate, onValueChange = { draft = draft.copy(speechRate = (Math.round(it * 20) / 20f)) },
