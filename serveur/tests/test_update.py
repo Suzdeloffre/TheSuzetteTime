@@ -75,12 +75,17 @@ def test_A122_a_more_important_article_replaces_the_weakest_which_goes_to_the_re
     assert len(json.loads((tmp_path / FOLDER / "dossiers.json").read_text(encoding="utf-8"))) == 3
 
 
+# The synthetic articles carry no proper name and the test embedder gives about 0.8 to two versions of one story,
+# where the real model gives above 0.9: same_story_sim is lowered to that scale (rule itself: A-252).
+TOY_SAME_STORY = 0.75
+
+
 def test_A123_a_new_article_on_the_same_subject_completes_a_dossier(feeds_and_fetch, tmp_path):
     night, tw = _night(feeds_and_fetch, tmp_path)
     first = night["articles"][0]
     feeds, fetch = _new_article(first["title"].rsplit(" ", 1)[0] + " gammanew", excerpt=first["excerpt"])
     llm = _update_llm()
-    edition = update(DAY, Settings(update_margin=-1.0), _deps(fetch, llm), feeds, tw, tmp_path)
+    edition = update(DAY, Settings(update_margin=-1.0, same_story_sim=TOY_SAME_STORY), _deps(fetch, llm), feeds, tw, tmp_path)
     assert edition is not None and edition["revision"] == 2
     assert [a["url"] for a in edition["articles"]] == [a["url"] for a in night["articles"]]  # nothing replaced
     assert "Source nouvelle" in edition["articles"][0]["also_covered_by"]
@@ -97,7 +102,7 @@ def test_A123_completing_an_article_outside_the_top_three_only_rewrites_its_long
     fifth = night["articles"][4]
     feeds, fetch = _new_article(fifth["title"].rsplit(" ", 1)[0] + " gammanew", excerpt=fifth["excerpt"])
     llm = _update_llm()
-    edition = update(DAY, Settings(update_margin=-1.0), _deps(fetch, llm), feeds, tw, tmp_path)
+    edition = update(DAY, Settings(update_margin=-1.0, same_story_sim=TOY_SAME_STORY), _deps(fetch, llm), feeds, tw, tmp_path)
     assert edition is not None and llm.steps == [("tri", "lite"), ("resumes", "lite"), ("journal", "flash")]
     assert llm.flash_calls == 1 and [a["dossier"] for a in edition["articles"]] == [1, 2, 3, 0, 0, 0]
 

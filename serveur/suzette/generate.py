@@ -25,6 +25,8 @@ from . import weekly
 from .collect import Fetcher, collect, http_fetch
 from . import memory as mem
 from . import years
+from .entities import shared_names
+from .memory import memory_settings
 from .balance import balance_stats, load_feedback
 from .classify import apply_llm_labels, classify_articles
 from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources, with_feed_reliability
@@ -566,13 +568,23 @@ def _article_from_edition(d: dict, history: list) -> Article:
 
 
 def _same_subject(new: Article, current: list[Article], settings: Settings, embedder: Embedder) -> int | None:
-    """Index of the article of the day that ``new`` is about (similar enough, or a shared tag), else None."""
+    """Index of the article of the day that ``new`` is about, else None.
+
+    Same rule as « Nous vous en parlions » (23/12/2026): a shared tag or theme is not a subject. Two articles are on
+    the same subject when they share proper names: one name and a similarity of at least ``cross_sim_threshold``,
+    or two names and at least ``follow_up_sim_low``; a near-identical text (``same_story_sim``) needs no name.
+    Otherwise two different stories ended up in one dossier."""
+    cfg = memory_settings(settings)
+    low = float(cfg["follow_up_sim_low"])
     vectors = embedder.embed([new.text, *[a.text for a in current]])
     best, best_sim = None, -1.0
     for i, a in enumerate(current):
         sim = float(vectors[0] @ vectors[i + 1])
-        shared = bool({t.casefold() for t in new.tags} & {t.casefold() for t in a.tags})
-        if (sim >= settings.cross_sim_threshold or shared) and sim > best_sim:
+        if sim < low:
+            continue
+        names = 0 if sim >= settings.same_story_sim else shared_names([new.title, new.excerpt], [a.title, a.excerpt])
+        same = sim >= settings.same_story_sim or names >= 2 or (names == 1 and sim >= settings.cross_sim_threshold)
+        if same and sim > best_sim:
             best, best_sim = i, sim
     return best
 

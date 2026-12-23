@@ -28,6 +28,6 @@ Branche `journal-suivis-prononciation` (issue de `journal`). Retours de l'utilis
 - A97 inversé : une étiquette seule ne crée plus de lien. C'était l'exigence en cause dans le retour.
 
 ## Reste
-- La mise à jour de 9 h 30 (`_same_subject` dans `generate.py`) rapproche encore deux articles sur une étiquette
+- Corrigé le même soir (A-252) : la mise à jour de 9 h 30 (`_same_subject`) applique la même règle des noms propres ; une dépêche quasi identique (`same_story_sim`, 0,90) suffit sans nom. Ne rapproche plus deux articles sur une étiquette
   commune.
 - Déploiement à faire.
