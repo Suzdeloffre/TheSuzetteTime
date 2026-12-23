@@ -303,3 +303,19 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-217 | F47 | Le dimanche, sur le téléphone : radio du journal puis onglet Horoscope | Chronique lue avant la clôture ; onglet lisible dans le style steampunk, cartes des 7 jours, écoute | Manuel | V4 |
 | A-218 | F46 | Bug du 18/12 : la sonnerie s'arrête, la sonnerie arrêtée est encore dans la file | La voix remplace la sonnerie et démarre seule (avant : ajoutée derrière, jamais jouée) | Auto: WakeAfterMusicTest#A218_* | V4 |
 | A-219 | F46 | Réveil écran verrouillé, de la sonnerie à « Arrêter » | Le processeur reste éveillé (verrou partiel) jusqu'à l'arrêt, pour que la voix soit fabriquée ; « Arrêter » le libère | Auto: WakeAfterMusicTest#A219_* | V4 |
+
+## V4 — Suivis, année à l'antenne et prononciation (`serveur/tests/test_suivis_annees_23_12.py`)
+
+| ID | Exigence | Étapes | Résultat attendu | Type | Version |
+|---|---|---|---|---|---|
+| A-236 | F29 | Deux articles du même thème ou de même étiquette, sujets différents (vrais cas du 15 au 23/12) | Aucun « Nous vous en parlions » | Auto: test_A236_* | V4 |
+| A-237 | F29 | Vraie suite (procès Bolloré, départ de Vasseur chez Ferrari, budget 2027) | Le lien est gardé | Auto: test_A237_* | V4 |
+| A-238 | F29 | Noms propres et ressemblance | Les deux sont exigés ; les pays et mots courants ne comptent pas | Auto: test_A238_* | V4 |
+| A-239 | F6 | L'IA écrit « 1926 » ou « 1936 » pour aujourd'hui, en chiffres ou en lettres | L'année réelle est rétablie | Auto: test_A239_* | V4 |
+| A-240 | F6 | Texte avec de vraies années anciennes, présentes dans les sources | Elles restent intactes ; la date du jour porte toujours l'année en cours | Auto: test_A240_* | V4 |
+| A-241 | F6 | Toute année de 1900 à 2100 | La voix reçoit l'année du texte, sans modification | Auto: test_A241_* | V4 |
+| A-242 | F6 | Voix siwis installée, « 2026 » | Lu « deux mille vingt-six » (test ignoré sans la voix) | Auto: test_A242_* | V4 |
+| A-243 | F6 | Journal de l'IA avec une année fausse | Corrigé avant les sous-titres et la synthèse | Auto: test_A243_* | V4 |
+| A-244 | F6, F29 | Consignes du journal | Année du jour imposée, aucun rappel inventé | Auto: test_A244_* | V4 |
+| A-245 | F34 | Mots des textes radio du 12 au 23/12 (IA, Bercy, Netanyahu…) | Lexique appliqué, « Louis XI » et « j'ai » inchangés | Auto: test_A245_* | V4 |
+| A-246 | F6, F29, F34 | Écouter l'édition suivante sur le téléphone | Année juste, rappels seulement pour de vraies suites, mots ajoutés bien prononcés | Manuel | V4 |

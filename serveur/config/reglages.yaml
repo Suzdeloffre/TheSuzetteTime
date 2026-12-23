@@ -131,7 +131,9 @@ balance:
 # --- V2, lot C : mémoire d'un mois et réserve (suzette/memory.py) ---
 memory:
   keep_days: 30           # jours gardés dans historique.json ; au-delà : archives/historique-AAAA-MM.json
-  follow_up_sim_low: 0.60 # similarité minimale du lien « Nous vous en parlions » (au-dessus de novelty_sim_high : redite écartée)
+  # « Nous vous en parlions » : noms propres communs obligatoires ; au-dessus de novelty_sim_high : redite écartée
+  follow_up_sim_low: 0.45 # similarité minimale avec deux noms propres communs
+  follow_up_sim_single: 0.60 # similarité minimale avec un seul nom propre commun
   follow_up_days: 30
   reserve_min_score: 0.60 # note minimale d'un article écarté pour entrer dans la réserve
   reserve_max: 10

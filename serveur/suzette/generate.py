@@ -24,6 +24,7 @@ from . import voice as vox
 from . import weekly
 from .collect import Fetcher, collect, http_fetch
 from . import memory as mem
+from . import years
 from .balance import balance_stats, load_feedback
 from .classify import apply_llm_labels, classify_articles
 from .config import OUTPUT_DIR, Feed, Settings, load_settings, load_sources, with_feed_reliability
@@ -307,6 +308,10 @@ def _build_journal(day: date, selected: list[Article], dossiers: dict[str, dict]
                 alerts += missing
         else:
             alerts.append("Journal sans IA (script modèle)")
+    sources = " ".join([f"{a.title} {a.excerpt} {' '.join((a.long_summary or {}).get('paragraphs', []))}"
+                        for a in selected] + [str(d.get("notes_radio", "")) + " " + str(d.get("analyse", ""))
+                                              for d in dossiers.values()])
+    texts = {key: years.fix_years(value, day, sources) for key, value in texts.items()}
     texts, cut = scr.fit_duration(texts)
     if cut:
         alerts.append(f"Journal raccourci pour tenir en {scr.MAX_MINUTES:.0f} minutes")
@@ -339,7 +344,8 @@ def _build_weekly(week_start: date, birth_path: Path | None, settings: Settings,
     ai = content is not None
     content = content or weekly.template_content(week_start, facts)
     doc = weekly.build_document(week_start, content, ai, datetime.now(PARIS).isoformat(timespec="seconds"))
-    return doc, weekly.spoken_text(content, doc["disclaimer"].rstrip("."))
+    spoken = weekly.spoken_text(content, doc["disclaimer"].rstrip("."))
+    return doc, years.fix_years(spoken, week_start)
 
 
 def _prepare(day: date, settings: Settings, deps: Deps, feeds: list[Feed], theme_weights: dict[str, float],

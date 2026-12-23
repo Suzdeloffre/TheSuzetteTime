@@ -7,5 +7,6 @@
 - [2026-12-14 — Retours sur les éditions du 12 au 14 décembre](2026-12-14-retours-edition.md) : écran du réveil, portrait de lectrice, sources variées, résumés et fiction écartés, définitions, prononciation.
 - [2026-12-18 — Séparer le réveil et l'intégrer à LifeQuest](2026-12-18-separation-reveil.md) : état, couplages, prononciation, trois solutions.
 - [2026-12-18 — Bilan : Suzette Réveil et horoscope hebdomadaire](2026-12-18-bilan-reveil-horoscope.md) : ce qui est fait, vérifié, à faire ; agents.
+- [2026-12-23 — Journal : suivis, années, prononciation](2026-12-23-suivis-annees-prononciation.md) : faux « Nous vous en parlions », « 1926 », 31 mots ajoutés au lexique.
 - Spécification V3 : [../evolutions-v3.md](../evolutions-v3.md) (exigences F40 à F45, 10 au 14 décembre).
 - Spécification V2 : [../evolutions-v2.md](../evolutions-v2.md) (décisions du 9 décembre).

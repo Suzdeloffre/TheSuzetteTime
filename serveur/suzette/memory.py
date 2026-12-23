@@ -11,13 +11,15 @@ from pathlib import Path
 
 from .config import Settings
 from .embed import Embedder
+from .entities import shared_names
 from .history import HistoryEntry
 from .models import Article, Duplicate
 from .scoring import article_vectors
 
 DEFAULTS = {
     "keep_days": 30,            # days kept in historique.json (older entries go to archives/)
-    "follow_up_sim_low": 0.60,  # similarity from which an article follows an earlier one (up to novelty_sim_high)
+    "follow_up_sim_low": 0.45,  # floor when two proper names are shared (up to novelty_sim_high)
+    "follow_up_sim_single": 0.60,  # floor when only one proper name is shared
     "follow_up_days": 30,       # how far back a link can go
     "reserve_min_score": 0.60,  # minimum score of a rejected article to enter the reserve
     "reserve_max": 10,          # at most this many articles in the reserve
@@ -37,26 +39,31 @@ def keep_days(settings: Settings) -> int:
 
 def link_follow_ups(articles: list[Article], history: list[HistoryEntry], day: date, settings: Settings,
                     embedder: Embedder) -> int:
-    """Set ``follow_up`` on articles covering a subject already treated in the last ``follow_up_days`` days.
+    """Set ``follow_up`` on articles continuing a subject already treated in the last ``follow_up_days`` days.
 
-    Same subject = similarity in [follow_up_sim_low, novelty_sim_high[ (above, the article is dropped as a
-    rerun), or a common tag. The most recent, then the closest entry wins. Returns the number of links."""
+    Same theme is not enough (22 December 2026): the two articles must share proper names (see entities.py) AND be
+    similar: from follow_up_sim_low with two names, from follow_up_sim_single with one; above novelty_sim_high the
+    article is dropped as a rerun. No name in common, no link: rather none than a wrong one. Labels given by the AI
+    (« intelligence artificielle », « art ») no longer link anything. The most recent, then the closest entry wins.
+    Returns the number of links."""
     cfg = memory_settings(settings)
     past = [e for e in history if day - timedelta(days=int(cfg["follow_up_days"])) <= e.date < day]
     if not articles or not past:
         return 0
     sims = article_vectors(articles, embedder) @ embedder.embed([e.text for e in past]).T
     low, high = float(cfg["follow_up_sim_low"]), settings.novelty_sim_high
+    single = max(low, float(cfg["follow_up_sim_single"]))
     count = 0
     for a, row in zip(articles, sims):
-        tags = {t.casefold() for t in (getattr(a, "tags", None) or [])}
         best = None  # (date, similarity, entry)
         for e, sim in zip(past, row):
             sim = float(sim)
             if sim >= high or (e.url and e.url == a.url):
                 continue
-            shared = bool(tags & {t.casefold() for t in e.tags})
-            if sim < low and not shared:
+            if sim < low:
+                continue
+            names = shared_names([a.title, a.excerpt], [e.title, e.summary, e.excerpt])
+            if names < 1 or (names == 1 and sim < single):
                 continue
             if best is None or (e.date, sim) > (best[0], best[1]):
                 best = (e.date, sim, e)
