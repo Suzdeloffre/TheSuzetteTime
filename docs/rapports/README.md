@@ -12,3 +12,4 @@
 - [2026-12-31 — Radio du 29/12 réduite à la clôture](2026-12-31-radio-du-29-12.md) : téléchargements simultanés, correctif, 57 mots au lexique.
 - Spécification V3 : [../evolutions-v3.md](../evolutions-v3.md) (exigences F40 à F45, 10 au 14 décembre).
 - Spécification V2 : [../evolutions-v2.md](../evolutions-v2.md) (décisions du 9 décembre).
+- [2026-12-31 — Sortie de la radio : téléphone ou enceinte](2026-12-31-sortie-de-la-radio.md)

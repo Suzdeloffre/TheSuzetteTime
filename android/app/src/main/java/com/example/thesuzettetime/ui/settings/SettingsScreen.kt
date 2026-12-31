@@ -32,6 +32,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.example.thesuzettetime.radio.RadioOutput
+import com.example.thesuzettetime.radio.speakerConfigured
 import com.example.thesuzettetime.settings.PORTRAIT_MAX
 import com.example.thesuzettetime.settings.Settings
 import com.example.thesuzettetime.ui.Steampunk
@@ -58,6 +60,7 @@ fun SettingsScreen(
     onSave: (Settings) -> Unit,
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
+    homeWifi: HomeWifiAccess = rememberHomeWifiAccess(),
 ) {
     val context = LocalContext.current
     var draft by remember(settings) { mutableStateOf(settings) }
@@ -132,6 +135,8 @@ fun SettingsScreen(
             label = { Text("Jeton") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
         )
 
+        SpeakerSettings(draft, saved = settings, homeWifi) { draft = it }
+
         Section("Météo")
         Field("Lieu de la météo", draft.weatherPlace, "weather_place") { draft = draft.copy(weatherPlace = it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,13 +186,13 @@ private fun validate(d: Settings, bLat: String, bLon: String, wLat: String, wLon
 }
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     HorizontalDivider(Modifier.padding(top = 8.dp), color = Steampunk.Brass, thickness = 2.dp)
     Text(title, style = MaterialTheme.typography.titleLarge)
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     label: String, value: String, tag: String, keyboard: KeyboardType = KeyboardType.Text,
     modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit,
 ) {

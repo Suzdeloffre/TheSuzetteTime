@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.example.thesuzettetime.R
 import com.example.thesuzettetime.edition.Edition
+import com.example.thesuzettetime.radio.RadioOutput
 import com.example.thesuzettetime.radio.RadioService
 
 /** State of the radio bar, fed by the MediaController. [loaded]: the journal radio can be paused or resumed. */
@@ -50,6 +52,9 @@ fun radioUiState(count: Int, playbackState: Int, mediaId: String?, title: String
         (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_READY)
     return RadioUiState(title.takeIf { loaded }, loaded && playWhenReady, speed, loaded)
 }
+
+/** Where the radio goes, shown under Gargouille; null while the speaker is not set up. */
+data class OutputUi(val output: RadioOutput, val problem: String? = null)
 
 /**
  * Envelope with a wax seal. Touching the seal opens the letter, then shows the front page.
@@ -64,6 +69,9 @@ fun LetterScreen(
     onToggle: () -> Unit = {},
     onNext: () -> Unit = {},
     onSpeed: () -> Unit = {},
+    output: OutputUi? = null,
+    onSwitchOutput: () -> Unit = {},
+    onPlayHere: () -> Unit = {},
 ) {
     var opened by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Steampunk.Paper)) {
@@ -76,7 +84,7 @@ fun LetterScreen(
                 }
             }
         }
-        if (opened) RadioBar(radio, onStartRadio, onToggle, onNext, onSpeed)
+        if (opened) RadioBar(radio, onStartRadio, onToggle, onNext, onSpeed, output, onSwitchOutput, onPlayHere)
     }
 }
 
@@ -103,32 +111,54 @@ private fun Envelope(onSealTouched: () -> Unit) {
 
 /** Bottom bar of the letter: Gargouille the owl starts, pauses and resumes the radio (she reads by candlelight while it plays). */
 @Composable
-fun RadioBar(state: RadioUiState, onStart: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit, onSpeed: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Steampunk.Ink).padding(8.dp).testTag("radio_bar"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val label = if (state.playing) "Gargouille : mettre la radio en pause" else "Gargouille : écouter la radio"
-        Gargouille(
-            reading = state.playing,
-            modifier = Modifier
-                .height(80.dp)
-                .testTag("owl")
-                .semantics { contentDescription = label }
-                .clickable(role = Role.Button, onClick = { if (state.loaded) onToggle() else onStart() }),
-        )
-        // Title on its own line: next to the buttons it was squeezed to a few letters per line on a phone.
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (state.loaded) state.title ?: "Radio" else "Touchez Gargouille pour écouter la radio.",
-                color = Steampunk.Paper, style = MaterialTheme.typography.titleMedium,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            if (state.loaded) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onNext) { Text("Suivante") }
-                    OutlinedButton(onClick = onSpeed) { Text("x${state.speed}") }
+fun RadioBar(
+    state: RadioUiState,
+    onStart: () -> Unit,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
+    onSpeed: () -> Unit,
+    output: OutputUi? = null,
+    onSwitchOutput: () -> Unit = {},
+    onPlayHere: () -> Unit = {},
+) {
+    Column(Modifier.fillMaxWidth().background(Steampunk.Ink).padding(8.dp).testTag("radio_bar")) {
+        output?.problem?.let { problem ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(problem, Modifier.weight(1f).testTag("output_problem"), color = Steampunk.Paper, style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = onPlayHere) { Text("Jouer ici") }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val label = if (state.playing) "Gargouille : mettre la radio en pause" else "Gargouille : écouter la radio"
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Gargouille(
+                    reading = state.playing,
+                    modifier = Modifier
+                        .height(80.dp)
+                        .testTag("owl")
+                        .semantics { contentDescription = label }
+                        .clickable(role = Role.Button, onClick = { if (state.loaded) onToggle() else onStart() }),
+                )
+                if (output != null) {
+                    TextButton(
+                        onClick = onSwitchOutput,
+                        modifier = Modifier.testTag("output").semantics { contentDescription = "${output.output.label}, toucher pour changer" },
+                    ) { Text(output.output.label + " ▾", color = Steampunk.Paper, style = MaterialTheme.typography.labelMedium) }
+                }
+            }
+            // Title on its own line: next to the buttons it was squeezed to a few letters per line on a phone.
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (state.loaded) state.title ?: "Radio" else "Touchez Gargouille pour écouter la radio.",
+                    color = Steampunk.Paper, style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                // The speaker's player has neither "next" nor speed.
+                if (state.loaded && output?.output != RadioOutput.SPEAKER) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onNext) { Text("Suivante") }
+                        OutlinedButton(onClick = onSpeed) { Text("x${state.speed}") }
+                    }
                 }
             }
         }
