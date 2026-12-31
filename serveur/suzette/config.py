@@ -84,6 +84,8 @@ class Settings:
     # Topics the reader does not want (11 December: an airline IT outage in Japan): the AI triage notes them 0.15 at
     # most, under the 0.2 that excludes an article (A-146).
     low_interest_topics: list[str] = field(default_factory=list)
+    # Kinds of articles the reader wants more of (31/12/2026: « plus de sujets de fond »), sent to the triage
+    deep_preferences: list[str] = field(default_factory=list)
     # Reader's own portrait (profile field "portrait", written in the app); empty = none
     reader_portrait: str = ""
     max_flash_calls: int = 6
