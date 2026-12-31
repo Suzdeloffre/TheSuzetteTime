@@ -16,8 +16,8 @@ class RadioController(private val player: Player) {
     val currentIndex: Int get() = player.currentMediaItemIndex
     val currentTitle: String? get() = player.currentMediaItem?.mediaMetadata?.title?.toString()
 
-    fun load(items: List<MediaItem>, autoPlay: Boolean) {
-        player.setMediaItems(items)
+    fun load(items: List<MediaItem>, autoPlay: Boolean, startIndex: Int = 0, startMs: Long = 0) {
+        if (startIndex == 0 && startMs == 0L) player.setMediaItems(items) else player.setMediaItems(items, startIndex, startMs)
         player.prepare()
         player.playWhenReady = autoPlay
     }

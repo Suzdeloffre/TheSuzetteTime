@@ -27,6 +27,7 @@ import androidx.media3.session.MediaSessionService
 import com.example.thesuzettetime.R
 import com.example.thesuzettetime.edition.EditionSources
 import com.example.thesuzettetime.settings.settingsRepository
+import com.example.thesuzettetime.ui.radioUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,7 +101,10 @@ class RadioService : MediaSessionService() {
         if (action != null && action.startsWith(PREFIX)) {
             ensureForeground()
             when (action) {
-                ACTION_START_RADIO -> startRadio(autoPlay = true)
+                // Without the extra it is "Écouter" (or the "Radio" tab): always the phone.
+                ACTION_START_RADIO ->
+                    if (intent.getStringExtra(EXTRA_OUTPUT) == OUTPUT_LOCAL) startRadio(autoPlay = true, at = position(intent))
+                    else playOnPhone()
                 ACTION_PLAY_FILE -> playFile(intent.getStringExtra(EXTRA_URI), intent.getStringExtra(EXTRA_TITLE))
                 ACTION_TOGGLE -> if (player.playWhenReady) player.pause() else player.play()
                 ACTION_STOP -> stopAll()
@@ -109,6 +113,33 @@ class RadioService : MediaSessionService() {
         }
         return super.onStartCommand(intent, flags, startId)
     }
+
+    /** Plays on the phone, whatever the default output, and stops the speaker if something is on it. */
+    private fun playOnPhone() {
+        scope.launch {
+            if (settingsRepository().current().speakerConfigured) RadioOutputs.router(this@RadioService).playHere(localRadio)
+            else startRadio(autoPlay = true)
+        }
+    }
+
+    private val localRadio = object : LocalRadio {
+        override val loaded: Boolean
+            get() = radioUiState(
+                player.mediaItemCount, player.playbackState, player.currentMediaItem?.mediaId, null, player.playWhenReady, 1f,
+            ).loaded
+        override val playing: Boolean get() = loaded && player.playWhenReady
+        override fun position(): RadioPosition? =
+            RadioController(player).currentTitle?.let { RadioPosition(it, player.currentPosition / 1000.0) }
+        override fun start(at: RadioPosition?) = startRadio(autoPlay = true, at = at)
+        override fun toggle() = RadioController(player).toggle()
+        override fun silence() {
+            radioJob?.cancel()
+            player.stop()
+        }
+    }
+
+    private fun position(intent: Intent): RadioPosition? =
+        intent.getStringExtra(EXTRA_TITLE)?.let { RadioPosition(it, intent.getDoubleExtra(EXTRA_SECONDS, 0.0)) }
 
     private fun ensureForeground() {
         val nm = getSystemService(NotificationManager::class.java)
@@ -139,7 +170,7 @@ class RadioService : MediaSessionService() {
 
     // --- Radio ----------------------------------------------------------------------------------
 
-    private fun startRadio(autoPlay: Boolean) {
+    private fun startRadio(autoPlay: Boolean, at: RadioPosition? = null) {
         radioJob?.cancel()
         radioJob = scope.launch {
             player.setAudioAttributes(
@@ -150,7 +181,7 @@ class RadioService : MediaSessionService() {
             val items = renderLeading(built)
             // Server sections start at once; sections without audio are rendered in the background and inserted when ready.
             RadioLoader(player) { item -> speech.synthesize(item.id, item.localText!!)?.let { Uri.fromFile(it) } }
-                .start(this, items, autoPlay)
+                .start(this, items, autoPlay, at)
         }
     }
 
@@ -191,6 +222,10 @@ class RadioService : MediaSessionService() {
         const val FILE_MEDIA_ID = "file"
         const val EXTRA_URI = "uri"
         const val EXTRA_TITLE = "title"
+        const val EXTRA_SECONDS = "seconds"
+        /** [OUTPUT_LOCAL]: the router asks for the phone and has handled the speaker. Absent: phone, speaker stopped. */
+        const val EXTRA_OUTPUT = "output"
+        const val OUTPUT_LOCAL = "local"
         private const val CUSTOM_STOP = PREFIX + "CUSTOM_STOP"
         private const val CHANNEL_ID = "radio"
         private const val NOTIFICATION_ID = 42
@@ -198,6 +233,13 @@ class RadioService : MediaSessionService() {
         private fun send(context: Context, intent: Intent) = ContextCompat.startForegroundService(context, intent)
 
         fun startRadio(context: Context) = send(context, Intent(context, RadioService::class.java).setAction(ACTION_START_RADIO))
+
+        /** Plays the radio on the phone, from [at] when it comes from the speaker. */
+        fun startLocal(context: Context, at: RadioPosition?) = send(
+            context,
+            Intent(context, RadioService::class.java).setAction(ACTION_START_RADIO).putExtra(EXTRA_OUTPUT, OUTPUT_LOCAL)
+                .apply { at?.let { putExtra(EXTRA_TITLE, it.title).putExtra(EXTRA_SECONDS, it.seconds) } },
+        )
 
         /** Plays one audio file [uri] (file:// or http) with the radio player, titled [title]. */
         fun playFile(context: Context, uri: String, title: String) = send(

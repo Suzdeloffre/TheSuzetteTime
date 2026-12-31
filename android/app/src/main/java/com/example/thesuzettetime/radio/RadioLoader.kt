@@ -17,10 +17,16 @@ class RadioLoader(
     private val player: Player,
     private val render: suspend (RadioItem) -> Uri?,
 ) {
-    /** Loads the ready sections right now (before returning); the returned job renders and inserts the others. */
-    fun start(scope: CoroutineScope, items: List<RadioItem>, autoPlay: Boolean): Job {
+    /**
+     * Loads the ready sections right now (before returning); the returned job renders and inserts the others.
+     * With [at] (the radio comes from the speaker), starts there; an unknown section starts from the beginning.
+     */
+    fun start(scope: CoroutineScope, items: List<RadioItem>, autoPlay: Boolean, at: RadioPosition? = null): Job {
         val (local, ready) = items.partition { it.isLocalSpeech }
-        RadioController(player).load(ready.mapNotNull { item -> item.audioUri?.let { mediaItem(item, Uri.parse(it)) } }, autoPlay)
+        val queue = ready.mapNotNull { item -> item.audioUri?.let { mediaItem(item, Uri.parse(it)) } }
+        val index = queue.indexOfFirst { it.mediaMetadata.title?.toString() == at?.title }
+        val startMs = if (at != null && index >= 0) (at.seconds * 1000).toLong() else 0L
+        RadioController(player).load(queue, autoPlay, index.coerceAtLeast(0), startMs)
         return scope.launch {
             for (item in local) {
                 val uri = try { render(item) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }

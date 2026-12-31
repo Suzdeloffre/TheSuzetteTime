@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.example.thesuzettetime.radio.RadioOutput
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -15,6 +16,9 @@ import java.time.DayOfWeek
 
 /** Maximum length of the reader portrait accepted by the server (docs/contrat-edition.md). */
 const val PORTRAIT_MAX = 4000
+
+/** The speaker's player on the home server, reached through Tailscale. */
+const val DEFAULT_SPEAKER_URL = "https://lifequest.tail06bb9b.ts.net:8444"
 
 /** User settings. Days are ISO numbers (1 = Monday ... 7 = Sunday). Shared contract of V1: see docs/contrat-edition.md. */
 data class Settings(
@@ -46,6 +50,13 @@ data class Settings(
     val letterMinute: Int = 0,
     // Reader portrait (free text, max [PORTRAIT_MAX] characters), sent to the server in PUT /v1/profil.
     val readerPortrait: String = "",
+    // Radio output: the speaker's player (token typed by the user, never built in), the output at home and away,
+    // and the Wi-Fi remembered as home.
+    val speakerUrl: String = DEFAULT_SPEAKER_URL,
+    val speakerToken: String = "",
+    val homeOutput: RadioOutput = RadioOutput.SPEAKER,
+    val awayOutput: RadioOutput = RadioOutput.PHONE,
+    val homeSsid: String? = null,
 )
 
 /**
@@ -79,6 +90,11 @@ class SettingsRepository(
         val LETTER_HOUR = intPreferencesKey("letter_hour")
         val LETTER_MINUTE = intPreferencesKey("letter_minute")
         val PORTRAIT = stringPreferencesKey("reader_portrait")
+        val SPEAKER_URL = stringPreferencesKey("speaker_url")
+        val SPEAKER_TOKEN = stringPreferencesKey("speaker_token")
+        val HOME_OUTPUT = stringPreferencesKey("home_output")
+        val AWAY_OUTPUT = stringPreferencesKey("away_output")
+        val HOME_SSID = stringPreferencesKey("home_ssid")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -104,6 +120,11 @@ class SettingsRepository(
             letterHour = p[Keys.LETTER_HOUR] ?: d.letterHour,
             letterMinute = p[Keys.LETTER_MINUTE] ?: d.letterMinute,
             readerPortrait = p[Keys.PORTRAIT] ?: d.readerPortrait,
+            speakerUrl = p[Keys.SPEAKER_URL]?.takeIf { it.isNotBlank() } ?: d.speakerUrl,
+            speakerToken = p[Keys.SPEAKER_TOKEN].orEmpty(),
+            homeOutput = output(p[Keys.HOME_OUTPUT]) ?: d.homeOutput,
+            awayOutput = output(p[Keys.AWAY_OUTPUT]) ?: d.awayOutput,
+            homeSsid = p[Keys.HOME_SSID]?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -131,8 +152,15 @@ class SettingsRepository(
             p[Keys.LETTER_HOUR] = s.letterHour.coerceIn(0, 23)
             p[Keys.LETTER_MINUTE] = s.letterMinute.coerceIn(0, 59)
             p[Keys.PORTRAIT] = s.readerPortrait.take(PORTRAIT_MAX)
+            p[Keys.SPEAKER_URL] = s.speakerUrl.trim().trimEnd('/')
+            p[Keys.SPEAKER_TOKEN] = s.speakerToken.trim()
+            p[Keys.HOME_OUTPUT] = s.homeOutput.name
+            p[Keys.AWAY_OUTPUT] = s.awayOutput.name
+            p[Keys.HOME_SSID] = s.homeSsid.orEmpty()
         }
     }
+
+    private fun output(name: String?): RadioOutput? = RadioOutput.values().firstOrNull { it.name == name }
 
     companion object {
         fun daysToMask(days: Set<DayOfWeek>): Int = days.fold(0) { acc, d -> acc or (1 shl (d.value - 1)) }

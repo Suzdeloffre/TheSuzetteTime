@@ -353,3 +353,24 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-271 | F32, F38 | Sur le téléphone : ouvrir la lettre, puis toucher la chouette | Silence à l'ouverture ; la chouette lance, met en pause et reprend ; dessin lisible et dans le style | Manuel | V4 |
 | A-272 | F32 | Sur le téléphone, écran verrouillé : « Écouter » sur la notification (puis depuis l'ordinateur, par Satanael) | La radio démarre sans ouvrir la lettre | Manuel | V4 |
 | A-275 | F32, F38 | Lettre ouverte, radio à l'arrêt puis en lecture | Gargouille (dessin validé le 31/12, commun avec Satanael) dort, yeux clos et bougie éteinte, à l'arrêt ; elle lit avec la flamme qui vacille pendant la radio ; libellés « Gargouille : écouter la radio » / « … mettre la radio en pause » | Auto: LetterFlowTest#A264_* | V4 |
+
+## V4 — Sortie du son de la radio : téléphone ou enceinte (31/12)
+
+| ID | Exigence | Scénario | Attendu | Vérification | Version |
+|---|---|---|---|---|---|
+| A-300 | F32 | Choisir la sortie par défaut selon le Wi-Fi | Wi-Fi de la maison : enceinte ; autre Wi-Fi, pas de Wi-Fi ou pas d'autorisation : téléphone ; sans jeton : toujours le téléphone | Auto: OutputRouterTest#A300_* | V4 |
+| A-301 | F32 | Premiers réglages, puis enregistrement | Adresse du lecteur préremplie, jeton vide, maison = enceinte, ailleurs = téléphone ; les choix sont conservés | Auto: SpeakerClientTest#A301_* | V4 |
+| A-302 | F32 | Réglages, section « Enceinte » : « Ce Wi-Fi est la maison » | Sans jeton, rien n'est proposé ; l'autorisation est expliquée puis demandée à ce moment-là ; le nom du Wi-Fi est enregistré | Auto: RadioOutputUiTest#A302_* | V4 |
+| A-303 | F32 | Toucher Gargouille dans la lettre à la maison, puis ailleurs | La radio part sur la sortie par défaut ; une seule sortie à la fois | Auto: OutputRouterTest#A303_* | V4 |
+| A-304 | F38 | Sortie enceinte : toucher Gargouille trois fois | Lecture, pause, reprise sur l'enceinte ; le téléphone reste muet | Auto: OutputRouterTest#A304_* | V4 |
+| A-305 | F38 | En cours d'écoute sur le téléphone, passer sur l'enceinte | Même rubrique et même seconde ; le téléphone se tait | Auto: OutputRouterTest#A305_* | V4 |
+| A-306 | F38 | En cours d'écoute sur l'enceinte, passer sur le téléphone | L'enceinte s'arrête, le téléphone reprend au même endroit | Auto: OutputRouterTest#A306_* | V4 |
+| A-307 | F38 | Changer de sortie radio en pause | Aucun son ; le prochain départ reprend au même endroit | Auto: OutputRouterTest#A307_* | V4 |
+| A-308 | F38 | Enceinte éteinte (refus, ou éteinte pendant l'écoute) | Aucun son sur le téléphone ; message et « Jouer ici », qui lance la radio sur le téléphone | Auto: OutputRouterTest#A308_* | V4 |
+| A-309 | F38 | Lecteur injoignable | Message ; le téléphone continue ou reste muet, jamais de départ surprise | Auto: OutputRouterTest#A309_* | V4 |
+| A-310 | F32 | Commandes envoyées au lecteur de l'enceinte | Jeton en en-tête, routes et corps conformes ; 409, 401 et réponse illisible signalés | Auto: SpeakerClientTest#A310_* | V4 |
+| A-311 | F38 | Reprendre sur le téléphone à une rubrique donnée | La file démarre à la rubrique et à la seconde ; rubrique inconnue : au début | Auto: SpeakerClientTest#A311_* | V4 |
+| A-312 | F38 | Ligne sous Gargouille | « Sur le téléphone » ou « Sur l'enceinte », un toucher change ; message avec « Jouer ici » | Auto: RadioOutputUiTest#A312_* | V4 |
+| A-313 | F32, F38 | Sur le téléphone et la Flip 6 : écouter, passer de l'un à l'autre, mettre en pause, éteindre l'enceinte | Son réel sur une seule sortie, reprise au bon endroit, message quand l'enceinte est éteinte | Manuel | V4 |
+| A-314 | F32 | Sur le téléphone : « Ce Wi-Fi est la maison », puis Gargouille chez soi et dehors, Tailscale actif ; enfin « Écouter » chez soi (aussi depuis Satanael) | Gargouille : enceinte à la maison, téléphone dehors ; « Écouter » : toujours le téléphone | Manuel | V4 |
+| A-315 | F32 | « Écouter » sur la notification alors que la sortie par défaut est l'enceinte | La radio joue sur le téléphone ; l'enceinte est arrêtée si elle jouait, jamais lancée | Auto: SpeakerClientTest#A315_* | V4 |
