@@ -22,7 +22,7 @@ const val DEFAULT_SPEAKER_URL = "https://lifequest.tail06bb9b.ts.net:8444"
 
 /** User settings. Days are ISO numbers (1 = Monday ... 7 = Sunday). Shared contract of V1: see docs/contrat-edition.md. */
 data class Settings(
-    // Kept only to time the edition downloads (30 min before this hour); the wake-up itself moved to "Suzette Réveil".
+    // No longer editable: only times the edition downloads (30 min before this hour).
     // The old wake_mode, music_minutes, alarm_sound and radio_enabled keys stay in the DataStore, ignored.
     val hour: Int = 7,
     val minute: Int = 0,

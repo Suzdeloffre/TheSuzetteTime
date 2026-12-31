@@ -21,7 +21,7 @@ Fichier : `edition.json` (UTF-8). Accès V1 : `GET /v1/editions/{date}` (jeton F
 Les rubriques **agenda** et **tâches** ne viennent jamais du serveur : l'application les insère après `actualites`
 et les lit avec la voix du téléphone (ordre F6 : intro, météo, actualités, agenda, tâches, horoscope, clôture).
 
-## Version 2 du contrat (réveil et journal de 10 h, F32 à F38)
+## Version 2 du contrat (journal de 10 h, F32 à F38)
 
 `schema_version` passe à **2**. Tous les champs ajoutés sont **facultatifs** : une édition version 1 reste lisible
 (champs absents = comportement V1), et l'application version 1 ignore les champs inconnus.
@@ -30,16 +30,11 @@ et les lit avec la voix du téléphone (ordre F6 : intro, météo, actualités, 
 |---|---|---|
 | `revision` | entier, défaut 1 | 1 = édition de la nuit ; 2 et plus = mise à jour de 9 h 30 (F31) |
 | `updated_at` | ISO 8601 ou absent | Fin de la dernière mise à jour |
-| `wake.segments[]` | liste ordonnée, même format que `radio.segments[]` | Réveil (F36, F37) : `id` ∈ `reveil_meteo`, `reveil_horoscope`. Pas de nouvelles. L'application intercale ses rubriques locales (voir plus bas) |
+| `wake` | objet ou absent | Ancien champ, supprimé en version 3 et ignoré par l'application |
 | `radio.segments[]` (journal) | liste ordonnée | Journal de 10 h (F32, F34), environ 10 min au total : `id` ∈ `intro`, `dossier_1`, `dossier_2`, `dossier_3`, `en_bref`, `cloture`. Chaque rubrique contient sa propre introduction (lien avec la précédente) et sa conclusion. Une édition V1 garde ses anciens `id` (`meteo`, `actualites`, `horoscope`…) |
 | `articles[].dossier` | entier 0 à 3, défaut 0 | Rang du dossier audio de l'article (1 à 3), 0 sinon |
 | `articles[].long_summary` | objet ou absent | Version longue écrite pour la une (F33) : `{ "paragraphs": ["…", "…"], "sources": ["franceinfo", …], "author": "…" }` (`author` : auteur et expertise si connus, sinon absent) ; neutre, sans balise `<en>` |
 | `articles[].follow_up` | objet ou absent | Sujet déjà traité dans le mois (F29) : `{ "date": "AAAA-MM-JJ", "title": "…", "url": "…" }` |
-
-**Réveil sur le téléphone (F36).** Ordre : salutation et date (texte local) → `reveil_meteo` → agenda (local) →
-tâches avec conseils (local, règles sur le téléphone) → `reveil_horoscope` → clôture locale (« votre journal vous
-attend à 10 heures »). Les rubriques locales ne quittent jamais le téléphone. Sans `wake` (édition V1),
-l'application garde l'ancien comportement.
 
 **Journal (F32).** À l'heure de la lettre (10 h par défaut, réglable), l'application télécharge la dernière
 révision, affiche la notification « lettre », puis la une et la radio `radio.segments[]` (sans agenda ni tâches).
@@ -93,7 +88,7 @@ Sans serveur configuré, l'édition de démonstration compte comme présente.
 
 ## Version 3 du contrat (F46, F47 — 18 décembre 2026)
 
-- `schema_version` = 3. `wake` disparaît (le réveil est l'application `android/reveil`) et `horoscope` vaut toujours `null`.
+- `schema_version` = 3. `wake` disparaît et `horoscope` vaut toujours `null`.
   Une application du journal qui reçoit une ancienne édition ignore `wake`.
 - Le dimanche, `radio.segments[]` du journal contient `horoscope_semaine` juste avant `cloture`.
 - Nouvel accès : `GET /v1/horoscope/latest` (même jeton que les éditions) renvoie la dernière semaine, ou 404 s'il n'y en a pas encore.

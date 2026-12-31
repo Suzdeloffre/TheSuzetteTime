@@ -3,8 +3,8 @@
 Joue la radio de The Suzette Time sur l'enceinte Bluetooth de la maison, depuis le petit serveur. Satanael (ordinateur) et,
 plus tard, l'application du téléphone ne font qu'envoyer « lecture », « pause » et « arrêt ».
 
-Fait partie de The Suzette Time, dans son propre conteneur : réseau et secrets séparés de LifeQuest, de Satanael et du
-réveil.
+Fait partie de The Suzette Time, dans son propre conteneur : réseau et secrets séparés de LifeQuest, de Satanael et de
+Gargouille.
 
 - `lecteur/` : le programme (Python, bibliothèque standard, et mpv pour le son).
 - `compose.yaml`, `scripts/suzette-enceinte.service` : le conteneur, lancé par la session de l'utilisateur du serveur.

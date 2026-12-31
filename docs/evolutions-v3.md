@@ -8,7 +8,7 @@ d'écoute de `rapports/` (2026-12-10 à 2026-12-14). Scénarios : `tests/ACCEPTA
 | Id | Exigence | Origine |
 |---|---|---|
 | F40 | **Secours de l'IA.** Quand Gemini est saturé ou en panne, Nemotron Ultra (NVIDIA, gratuit) rédige à sa place, sans raisonnement et avec un budget de temps. Chaque relais est noté dans le rapport de l'édition. Flash-Lite reste le dernier recours. | `2026-12-10-essai-nemotron.md` |
-| F41 | **Écran du réveil.** Quand le réveil sonne, un écran plein écran (aussi sur l'écran verrouillé) montre la rubrique en cours, avec « Pause » et « Arrêter ». La notification du réveil porte les mêmes actions. Un bouton « Rallumer le réveil », distinct de « Lancer la radio », relance la radio du réveil du jour. | `2026-12-14-retours-edition.md` |
+| F41 | Retirée (31/12/2026). |
 | F42 | **Portrait de lectrice.** Texte libre de 4 000 caractères au plus, saisi dans les réglages (« Mon portrait de lectrice ») et envoyé au serveur avec le profil (`portrait`). Il guide le tri (note d'importance), les dossiers, les versions longues et le journal, sans être cité à l'antenne. Les thèmes et les sujets sans intérêt de `reglages.yaml` suivent ce portrait. | idem |
 | F43 | **Diversité des sources.** Au plus 1 article par source et par édition (2 pour la région), sans laisser l'édition courte. Une source retenue les 3 derniers jours perd 0,05 de note par article retenu, au plus 0,15. | idem |
 | F44 | **Résumés et fiction écartés.** Les lettres d'information multi-sujets (« Daily briefing », « The Download », revues de presse, « ce qu'il faut retenir ») et les nouvelles de fiction sont écartées dès la collecte (règles dans `reglages.yaml`, `content_exclusions`). | idem |

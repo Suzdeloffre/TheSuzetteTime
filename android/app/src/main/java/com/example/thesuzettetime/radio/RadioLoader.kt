@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Starts the radio with the sections that are ready (server audio), then renders the locally spoken ones
- * (agenda, tasks) one after the other in the background and inserts each at its place in the player's queue.
+ * (audio missing) one after the other in the background and inserts each at its place in the player's queue.
  * A section whose rendering fails or throws is simply left out; the radio goes on.
  */
 class RadioLoader(

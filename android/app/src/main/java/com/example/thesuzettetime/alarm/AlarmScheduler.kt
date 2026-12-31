@@ -43,7 +43,7 @@ object AlarmScheduler {
         if (s.letterEnabled) nextTrigger(now, s.letterHour, s.letterMinute, DayOfWeek.values().toSet()) else null
 
     /**
-     * Registers the letter alarm (the only alarm of this app since V3: the wake-up is the "Suzette Réveil" app),
+     * Registers the letter alarm (the only alarm of this app since V3),
      * and cancels the wake-up alarm that an older version of this app may have registered.
      */
     fun schedule(context: Context, settings: Settings, now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())): ZonedDateTime? {

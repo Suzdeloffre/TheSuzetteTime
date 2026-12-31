@@ -3,11 +3,10 @@
 Complète `cahier-des-charges.md` (F1 à F24). Origine : `rapports/2026-12-09-analyse-editions.md`.
 Les scénarios `A-xx` correspondants seront ajoutés à `tests/ACCEPTATION.md` avec le code de chaque lot.
 
-## Deux rendez-vous par jour
+## Le rendez-vous du jour
 
 | Rendez-vous | Heure | Contenu | Où il est fabriqué |
 |---|---|---|---|
-| **Réveil** | heure réglable, musique réglable (existant : F16) | Météo, agenda, tâches avec conseils, horoscope. Pas de nouvelles. | Texte de liaison sur le téléphone (agenda et tâches ne quittent jamais le téléphone) ; météo et horoscope préparés par le serveur dans la nuit. |
 | **Journal de 10 h** | 10 h, notification « lettre » | Une papier (6 articles en version longue) et audio d'environ 10 min (3 dossiers détaillés). | Serveur : première édition la nuit, mise à jour vers 9 h 30. |
 
 ## Exigences
@@ -25,7 +24,7 @@ Les scénarios `A-xx` correspondants seront ajoutés à `tests/ACCEPTATION.md` a
 | F33 | **Une papier en version longue** : les 6 articles ont un résumé de plusieurs paragraphes ; les 3 dossiers ont aussi leur version écrite. Les résumés écrits restent neutres, sans ton radio. |
 | F34 | **Audio d'environ 10 min, par rubriques.** Chaque rubrique a une introduction qui la relie à la précédente et une conclusion qui l'annonce terminée, pour comprendre à l'oreille qu'on change de sujet. Modèle : `inspiration/radionews.txt`. |
 | F35 | **Ton TSF des années 30, pour l'audio seulement.** Diction très articulée, vocabulaire très soutenu et savant, phrases détaillées, connecteurs logiques entre les idées. L'esthétique visuelle actuelle ne change pas. |
-| F36 | **Réveil en texte suivi.** Météo avec conseil (givre, neige, parapluie), agenda dans l'ordre, puis conseils sur les tâches selon des règles sur le téléphone (échéance proche, retard, priorité de ToDoToday), puis horoscope. Modèle : `inspiration/reveil.txt`. |
+| F36 | Retirée (31/12/2026). |
 | F37 | **Horoscope plus précis et varié.** Aspects de la Lune du jour avec les points natals, phase lunaire, un domaine de vie (argent, travail, relations, santé), jour chinois (tronc, branche, élément) comparé au thème de naissance ; les horoscopes des 7 derniers jours sont fournis pour ne pas se répéter. |
 | F38 | **Écran radio** : sous-titres sous le lecteur (plus par-dessus), présentation revue dans le style actuel. |
 | F39 | **Rapport d'analyse** : chaque rapport garde les 25 candidats avec leur score détaillé ; analyse d'un mois vers le 2 janvier 2027. |

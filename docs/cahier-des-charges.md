@@ -10,7 +10,7 @@ Principes directeurs :
 
 - **Sobre** : 6 articles par jour par défaut, variés, classés par importance pondérée.
 - **Transparent** : chaque choix d'article est expliqué dans un rapport (log) consultable et exportable.
-- **Contrôlable** : sources, centres d'intérêt, liste noire, heure, voix et mode réveil se règlent dans l'application.
+- **Contrôlable** : sources, centres d'intérêt, liste noire, heure et voix se règlent dans l'application.
 - **Vérifiable** : chaque article renvoie à sa source. Les articles ne sont pas réécrits : la une affiche le titre et l'extrait officiel du flux. L'IA rédige seulement le script de la radio, qui s'appuie sur le texte complet des articles gratuits.
 
 Le nom du projet est « The Suzette Time » (anciennement « Prompt Journal »).
@@ -44,22 +44,21 @@ flowchart LR
     F --> G[Lecture article]
 ```
 
-Si l'option radio est activée, l'audio démarre automatiquement à l'ouverture de la lettre ; sinon, la radio se lance à la demande. Avec le mode réveil actif, une musique d'intro de N minutes précède la radio. La forme exacte de l'enveloppe dépend de la version d'Android (section suivante).
+Si l'option radio est activée, l'audio démarre automatiquement à l'ouverture de la lettre ; sinon, la radio se lance à la demande. La forme exacte de l'enveloppe dépend de la version d'Android (section suivante).
 
 ## Contraintes de plateforme
 
-L'enveloppe qui apparaît « au milieu de l'écran » n'est pas une fonction standard : elle est possible sous conditions sur Android, première cible du projet, et, à ma connaissance, pas telle quelle sur iOS (hors V1). Le cahier la spécifie donc comme une notification riche qui ouvre l'application, avec un affichage plein écran optionnel. Comme Retrofutur est ton lanceur, il peut aussi dessiner l'enveloppe sur l'écran d'accueil, à partir de l'état de l'édition que The Suzette Time lui fournit (voir F24).
+L'enveloppe qui apparaît « au milieu de l'écran » n'est pas une fonction standard : elle est possible sous conditions sur Android, première cible du projet, et, à ma connaissance, pas telle quelle sur iOS (hors V1). Le cahier la spécifie donc comme une notification riche qui ouvre l'application, sans affichage plein écran. Comme Retrofutur est ton lanceur, il peut aussi dessiner l'enveloppe sur l'écran d'accueil, à partir de l'état de l'édition que The Suzette Time lui fournit (voir F24).
 
-**Android.** Depuis Android 14, la permission d'intention plein écran ne peut être accordée par défaut qu'aux applications d'appel et de réveil ; le Play Store la retire aux autres au moment de l'installation ([Android Open Source Project](https://source.android.com/docs/core/permissions/fsi-limits)). Depuis Android 10, le système limite aussi le lancement d'écrans depuis l'arrière-plan ([documentation Android](https://developer.android.com/guide/components/activities/background-starts)). Une surcouche « afficher par-dessus d'autres applis » (permission SYSTEM\_ALERT\_WINDOW) reste une exception listée, mais elle est aussi un vecteur d'attaque connu ([OWASP](https://mas.owasp.org/MASTG/demos/android/MASVS-PLATFORM/MASTG-DEMO-0104/MASTG-DEMO-0104/)). Sans Play Store, la règle du magasin ne s'applique pas : à tester sur ton téléphone.
+**Android.** Depuis Android 14, la permission d'intention plein écran ne peut être accordée par défaut qu'aux applications d'appel et d'alarme ; le Play Store la retire aux autres au moment de l'installation ([Android Open Source Project](https://source.android.com/docs/core/permissions/fsi-limits)). Depuis Android 10, le système limite aussi le lancement d'écrans depuis l'arrière-plan ([documentation Android](https://developer.android.com/guide/components/activities/background-starts)). Une surcouche « afficher par-dessus d'autres applis » (permission SYSTEM\_ALERT\_WINDOW) reste une exception listée, mais elle est aussi un vecteur d'attaque connu ([OWASP](https://mas.owasp.org/MASTG/demos/android/MASVS-PLATFORM/MASTG-DEMO-0104/MASTG-DEMO-0104/)). Sans Play Store, la règle du magasin ne s'applique pas : à tester sur ton téléphone.
 
 **iOS.** Hors V1 (Android d'abord). iOS 26 introduit AlarmKit : les applications tierces peuvent programmer de vraies alarmes sur l'écran de verrouillage et la Dynamic Island ([Apple, WWDC25](https://developer.apple.com/wwdc25/230) ; [MacRumors](https://www.macrumors.com/2025/06/11/ios-26-third-party-alarm-apps/)). Un développeur signale des alarmes tardives ou manquées en cas de programmation dense ([forum Apple](https://developer.apple.com/forums/thread/825427)) : cas isolé, non officiel. Je n'ai pas trouvé de source officielle sur l'absence de surcouche personnalisée sur iOS : à vérifier avant de développer.
 
 | Comportement voulu | Android | iOS | Spécification retenue |
 | --- | --- | --- | --- |
-| Enveloppe au milieu de l'écran, hors application | Intention plein écran si l'app est classée « réveil », sinon surcouche à permission spéciale | Non, à ma connaissance | Notification riche avec visuel d'enveloppe ; plein écran seulement si le mode réveil est actif ; enveloppe aussi sur l'écran d'accueil de Retrofutur |
+| Enveloppe au milieu de l'écran, hors application | Intention plein écran réservée aux applications d'appel et d'alarme, sinon surcouche à permission spéciale | Non, à ma connaissance | Notification riche avec visuel d'enveloppe ; enveloppe aussi sur l'écran d'accueil de Retrofutur |
 | Toucher l'enveloppe ouvre le journal | Toucher une notification ouvre l'app | Idem | Lien direct vers l'écran « lettre » |
 | Toucher à côté range la lettre dans les notifications | Comportement natif d'une notification | Idem | Natif ; si surcouche, publier une notification à la fermeture |
-| Radio comme réveil | Alarme exacte (`AlarmManager.setAlarmClock`) et service audio | AlarmKit (iOS 26 ou plus) | À prototyper en V0a : enchaîner musique puis radio longue |
 
 Les cellules sans lien relèvent de ma connaissance générale, non revérifiée ici.
 
@@ -101,7 +100,7 @@ Les exigences ci-dessous reprennent ton texte et les décisions validées.
 | F13 | Sources : voir la liste, activer ou désactiver, ajouter, mettre en liste noire ; sources françaises et anglaises. |
 | F14 | Centres d'intérêt avec un niveau de priorité (poids) chacun. |
 | F15 | Heure et jours du journal. |
-| F16 | Mode réveil oui ou non ; si oui, durée de musique d'intro en minutes et choix de la musique (fichiers libres de droits, bibliothèque musicale ou sons du téléphone). |
+| F16 | Retirée (31/12/2026). |
 | F17 | Voix : choix et vitesse ; défaut = style radio années 50, diction marquée. |
 | F18 | Accès aux rapports de sélection (voir « Rapports de sélection (logs) »). |
 | F19 | Demande des permissions (agenda, tâches de ToDoToday, notifications, alarmes ; localisation seulement si la position automatique est activée) avec une explication de l'usage de chacune. |
@@ -116,7 +115,7 @@ Les exigences ci-dessous reprennent ton texte et les décisions validées.
 | F23 | **Données de naissance.** Date, heure et lieu de naissance se saisissent dans les réglages de l'application. Elles sont stockées sur le téléphone et sur le serveur privé, jamais dans le dépôt Git. |
 | F24 | **Enveloppe sur Retrofutur (V1).** The Suzette Time expose l'état de l'édition du jour par un ContentProvider. Retrofutur lit cet état et affiche l'enveloppe sur son écran d'accueil. |
 
-Les exigences suivantes sont dans [evolutions-v2.md](evolutions-v2.md) (F25 à F39 : thèmes, équilibre, dossiers, réveil en texte suivi) et [evolutions-v3.md](evolutions-v3.md) (F40 à F45 : secours de l'IA, écran du réveil, portrait de lectrice, diversité des sources, rédaction) et [evolutions-v4.md](evolutions-v4.md) (F46 : réveil dans l'application Suzette Réveil, reliée à LifeQuest ; F47 : horoscope hebdomadaire du dimanche, qui remplace l'horoscope quotidien de F22).
+Les exigences suivantes sont dans [evolutions-v2.md](evolutions-v2.md) (F25 à F39 : thèmes, équilibre, dossiers) et [evolutions-v3.md](evolutions-v3.md) (F40 à F45 : secours de l'IA, portrait de lectrice, diversité des sources, rédaction) et [evolutions-v4.md](evolutions-v4.md) (F46 : The Suzette Time ne garde que le journal et sa radio ; F47 : horoscope hebdomadaire du dimanche, qui remplace l'horoscope quotidien de F22).
 
 ## Moteur éditorial
 
@@ -183,15 +182,14 @@ Formats : Markdown pour la lecture, JSON pour l'exploitation. Accès : écran «
 
 Boucle d'affinage : tu lis le rapport, tu ajustes poids, sources et liste noire dans les réglages ; les avis par article (F12) servent de signal. En version ultérieure, l'IA peut proposer des réglages à partir de ces avis, que tu valides un par un.
 
-## Audio : radio, voix et mode réveil
+## Audio : radio et voix
 
-L'émission est générée la nuit sur le serveur, puis mise en cache sur le téléphone : au réveil, aucune attente réseau n'est nécessaire.
+L'émission est générée la nuit sur le serveur, puis mise en cache sur le téléphone : à l'ouverture, aucune attente réseau n'est nécessaire.
 
 - **Script** : la radio est la seule partie rédigée par l'IA (Gemini Flash). Elle écrit le script en français, y compris pour les articles anglais, à partir de données structurées (météo, horoscope, et pour chaque article retenu : titre, extrait et, s'il est gratuit, texte complet, récupéré après la sélection, au plus 6 pages, environ 6 000 caractères par article ; échec = repli sur l'extrait, avec alerte). Les articles payants ne sont jamais récupérés. Le script est un résumé fidèle, sans rien ajouter d'absent du texte. Structure : générique, météo, actualités, agenda, tâches, horoscope, clôture. Durée : celle que demande le contenu, sans minimum ni objectif fixe. Le texte complet sert à la radio seulement : il n'est ni affiché, ni écrit dans l'édition ou les rapports.
 - **Voix** : synthèse vocale gratuite sur le serveur (Kokoro, licence Apache 2.0, ou Piper), puis un filtre ffmpeg « radio années 50 » : passe-bande de 300 à 3 400 Hz, compression, léger souffle. Voix de secours : voix système du téléphone. Vigilance : ne pas imiter la voix d'une personne réelle identifiable.
 - **Confidentialité** : l'agenda et les tâches sont lus localement par la voix du téléphone (Android TextToSpeech). Ils ne sont jamais envoyés au cloud.
-- **Mode réveil** : réglage oui ou non. Si oui, la musique d'intro dure N minutes (réglable), avec fondu d'entrée, puis la radio démarre ; boutons arrêt et report. Si non, seule l'enveloppe est envoyée, et la radio démarre à l'ouverture de la lettre si l'option radio est activée. La faisabilité est testée en V0a.
-- **Musique** : fichiers libres de droits, bibliothèque musicale de l'utilisatrice ou sons du téléphone (par exemple l'alarme par défaut d'un Samsung).
+- **Lancement** : seule l'enveloppe est envoyée ; la radio se lance d'un toucher.
 - **Repli** : si l'audio manque, le journal s'ouvre avec la voix système lisant le texte.
 
 ## Intégrations
@@ -280,7 +278,7 @@ Le critère de passage d'une version à l'autre est un test réel.
 
 | Version | Contenu | Critère d'acceptation |
 | --- | --- | --- |
-| V0a : faisabilité sur le téléphone | Alarme exacte ; notification enveloppe ; mode réveil (musique puis radio) ; lecture des tâches de ToDoToday et de l'agenda ; lecture d'une émission d'exemple | La notification arrive 7 matins de suite à l'heure, y compris écran verrouillé ; le mode réveil enchaîne musique puis voix ; les 3 premières tâches et l'agenda sont lus ; l'émission d'exemple se lit en entier ; ou l'impossibilité de l'un de ces points est documentée |
+| V0a : faisabilité sur le téléphone | Alarme exacte ; notification enveloppe ; lecture des tâches de ToDoToday et de l'agenda ; lecture d'une émission d'exemple | La notification arrive 7 matins de suite à l'heure, y compris écran verrouillé ; les 3 premières tâches et l'agenda sont lus ; l'émission d'exemple se lit en entier ; ou l'impossibilité de l'un de ces points est documentée |
 | V0b : faisabilité serveur | Collecte des 72 flux ; sélection ; script Gemini ; voix ; rapport JSON et Markdown ; une édition complète générée en local | Une édition complète (6 articles, script, audio, rapport) est produite en local sans erreur, avec la formule à 7 termes appliquée |
 | V1 : cœur du produit | Enveloppe, option radio, journal papier de 6 articles, sources françaises et anglaises, agenda, ToDoToday, horoscope et données de naissance (F22, F23), enveloppe sur Retrofutur (F24), réglages de base, rapports Markdown | Chaque matin : 6 articles, au moins 3 thèmes différents chaque jour, chaque article avec source et lien ; tout thème de poids supérieur à 0 apparu au moins une fois en 14 jours (cible indicative) ; un rapport lisible pour chaque journée |
 | V2 : affinage | Poids réglables, avis par article, export JSON, suggestions de réglages par l'IA | Tu modifies un poids, et le rapport du lendemain montre l'effet sur le classement |
@@ -300,8 +298,7 @@ Le code vit dans le dépôt GitHub `TheSuzetteTime`. Les scénarios d'acceptatio
 - [x] Budget : gratuit (Gemini Flash gratuit, Cloud Run, voix sur le serveur), alerte à 1 €.
 - [x] Agenda et tâches : lus localement par la voix du téléphone, jamais envoyés au cloud.
 - [x] Mode de développement : Android natif (Kotlin, Compose), développé avec un assistant IA.
-- [x] Version d'Android : Samsung Galaxy A13 (SM-A137F), Android 14 (API 34). La permission plein écran est accordée à l'installation hors Play Store (vérifié le 2026-12-02).
+- [x] Version d'Android : Samsung Galaxy A13 (SM-A137F), Android 14 (API 34).
 - [ ] Données de naissance (date, heure, lieu) : à saisir dans l'application (F23).
-- [ ] Quelle durée par défaut pour la musique d'intro (durée de la radio variable selon le contenu) ?
 - [ ] L'API réutilisable pour un autre projet : quel projet, et quelles contraintes (utilisateurs, droits, authentification) ?
 - [ ] Comportement en voyage : fuseau horaire et lieu de la météo ?

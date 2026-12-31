@@ -24,4 +24,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "TheSuzetteTime"
 include(":app")
-include(":reveil")
