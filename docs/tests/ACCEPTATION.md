@@ -350,3 +350,4 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-270 | F32 | Lire des réglages enregistrés avec l'ancienne option radio | La clé est ignorée et laissée en place | Auto: SettingsRepositoryTest#A270_* | V4 |
 | A-271 | F32, F38 | Sur le téléphone : ouvrir la lettre, puis toucher la chouette | Silence à l'ouverture ; la chouette lance, met en pause et reprend ; dessin lisible et dans le style | Manuel | V4 |
 | A-272 | F32 | Sur le téléphone, écran verrouillé : « Écouter » sur la notification (puis depuis l'ordinateur, par Satanael) | La radio démarre sans ouvrir la lettre | Manuel | V4 |
+| A-275 | F32, F38 | Lettre ouverte, radio à l'arrêt puis en lecture | Gargouille (dessin validé le 31/12, commun avec Satanael) dort, yeux clos et bougie éteinte, à l'arrêt ; elle lit avec la flamme qui vacille pendant la radio ; libellés « Gargouille : écouter la radio » / « … mettre la radio en pause » | Auto: LetterFlowTest#A264_* | V4 |

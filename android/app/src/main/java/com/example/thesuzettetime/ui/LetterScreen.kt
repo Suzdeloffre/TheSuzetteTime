@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,7 +101,7 @@ private fun Envelope(onSealTouched: () -> Unit) {
     }
 }
 
-/** Bottom bar of the letter: the owl starts, pauses and resumes the radio (eyes open while it plays). */
+/** Bottom bar of the letter: Gargouille the owl starts, pauses and resumes the radio (she reads by candlelight while it plays). */
 @Composable
 fun RadioBar(state: RadioUiState, onStart: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit, onSpeed: () -> Unit) {
     Row(
@@ -108,12 +109,11 @@ fun RadioBar(state: RadioUiState, onStart: () -> Unit, onToggle: () -> Unit, onN
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val label = if (state.playing) "Mettre la radio en pause" else "Écouter la radio"
-        Image(
-            painterResource(if (state.playing) R.drawable.owl_awake else R.drawable.owl_asleep),
-            contentDescription = null,
+        val label = if (state.playing) "Gargouille : mettre la radio en pause" else "Gargouille : écouter la radio"
+        Gargouille(
+            reading = state.playing,
             modifier = Modifier
-                .size(72.dp)
+                .height(80.dp)
                 .testTag("owl")
                 .semantics { contentDescription = label }
                 .clickable(role = Role.Button, onClick = { if (state.loaded) onToggle() else onStart() }),
@@ -121,7 +121,7 @@ fun RadioBar(state: RadioUiState, onStart: () -> Unit, onToggle: () -> Unit, onN
         // Title on its own line: next to the buttons it was squeezed to a few letters per line on a phone.
         Column(Modifier.weight(1f)) {
             Text(
-                if (state.loaded) state.title ?: "Radio" else "Touchez la chouette pour écouter la radio.",
+                if (state.loaded) state.title ?: "Radio" else "Touchez Gargouille pour écouter la radio.",
                 color = Steampunk.Paper, style = MaterialTheme.typography.titleMedium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )

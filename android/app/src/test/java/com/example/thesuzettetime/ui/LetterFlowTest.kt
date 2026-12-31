@@ -52,10 +52,16 @@ class LetterFlowTest {
         rule.waitForIdle()
         assertEquals(0, starts) // opening the letter alone plays nothing
         val owl = rule.onNodeWithTag("owl")
-        owl.assertContentDescriptionEquals("Écouter la radio").performClick()
-        owl.assertContentDescriptionEquals("Mettre la radio en pause").performClick()
-        owl.assertContentDescriptionEquals("Écouter la radio").performClick()
-        owl.assertContentDescriptionEquals("Mettre la radio en pause")
+        // 31/12: the owl is named Gargouille; asleep (eyelids, candle out) until the radio plays (A-275).
+        val flame = rule.onNodeWithTag("gargouille_flame", useUnmergedTree = true)
+        val eyelids = rule.onNodeWithTag("gargouille_eyelids", useUnmergedTree = true)
+        eyelids.assertExists(); flame.assertDoesNotExist()
+        owl.assertContentDescriptionEquals("Gargouille : écouter la radio").performClick()
+        flame.assertExists(); eyelids.assertDoesNotExist()
+        owl.assertContentDescriptionEquals("Gargouille : mettre la radio en pause").performClick()
+        eyelids.assertExists(); flame.assertDoesNotExist()
+        owl.assertContentDescriptionEquals("Gargouille : écouter la radio").performClick()
+        owl.assertContentDescriptionEquals("Gargouille : mettre la radio en pause")
         assertEquals(1, starts)
         assertEquals(2, toggles)
     }
