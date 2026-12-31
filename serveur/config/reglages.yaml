@@ -61,6 +61,15 @@ low_interest_topics:
   - "énergie (production d'électricité, pétrole, gaz, nucléaire, renouvelables), sauf enjeu de société majeur"
   - "faits divers nationaux ou étrangers sans enjeu de société (crimes, accidents, procès) ; en Bourgogne-Franche-Comté, un fait divers marquant reste possible"
   - "résultats trimestriels d'entreprise et mouvements de bourse ordinaires, sauf évolution économique ou financière nette et expliquée"
+  # 31/12/2026 : votes 👎 sur « 10 beaux hôtels à réserver », « 10 great UK winter walks », travaux d'ADP
+  - "listes et guides de consommation (« 10 hôtels à réserver », « les meilleures balades », bons plans, sélections d'adresses ou de produits), sauf vraie découverte d'un lieu ou d'une culture"
+  - "annonces de travaux, de modernisation ou d'aménagement d'aéroports, de gares ou de stations, sans enjeu de fond"
+# 31/12/2026 : la lectrice veut plus de sujets de fond (note d'importance plus haute)
+deep_preferences:
+  - "analyses et enquêtes qui expliquent les causes et les conséquences"
+  - "chiffres et tendances expliqués (par exemple l'évolution du tourisme international)"
+  - "reportages de découverte d'un lieu, d'une culture ou d'un savoir-faire"
+  - "portraits et entretiens qui apportent une vraie compréhension"
 # Articles écartés dès la collecte (A-163). Expressions régulières (majuscules ignorées) sur le titre, l'adresse, le
 # début de l'extrait ; categories : étiquettes du flux (ex. « The Download » chez MIT Technology Review).
 content_exclusions:

@@ -335,6 +335,8 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-260 | F32 | Même cas, serveur en erreur | « Radio incomplète » annoncée, puis les rubriques présentes | Auto: EditionConcurrencyTest#A260_* | V4 |
 | A-261 | F31 | Restes d'un téléchargement interrompu | Supprimés au téléchargement suivant | Auto: EditionConcurrencyTest#A261_* | V4 |
 | A-262 | F31 | Effacer l'historique pendant un téléchargement | L'effacement attend la fin, rien ne reste | Auto: EditionConcurrencyTest#A262_* | V4 |
+| A-273 | F25, F28 | Tri d'un « 10 hôtels à réserver » et de travaux d'aéroport, puis de chiffres du tourisme | Listes de consommation et travaux d'aéroport en sujets sans intérêt (0,15 au plus), sauf vraie découverte ; les analyses du tourisme restent bienvenues | Auto: test_sujets_de_fond_31_12.py::test_A273_* | V4 |
+| A-274 | F25 | Demande de tri à l'IA | Contient les sujets de fond voulus (analyses, chiffres expliqués, découverte, portraits) ; absente si la liste est vide | Auto: test_sujets_de_fond_31_12.py::test_A274_* | V4 |
 
 ## V4 — La radio ne se lance que sur un geste : la chouette (31/12)
 

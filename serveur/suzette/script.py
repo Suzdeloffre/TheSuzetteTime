@@ -31,7 +31,8 @@ def date_fr(day: date) -> str:
 
 
 def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = None,
-                  low_interest: list[str] | None = None, *, portrait: str = "") -> str:
+                  low_interest: list[str] | None = None, *, portrait: str = "",
+                  deep: list[str] | None = None) -> str:
     """One call for the shortlist: importance notes (unchanged key ``notes``), plus theme and labels per id (V2, F25/F26)."""
     allowed = list(allowed_themes) if allowed_themes else sorted({t for a in candidates for t in [a.theme, *a.themes]})
     items = [{"id": a.id, "titre": a.title, "extrait": a.excerpt[:160], "theme": a.theme, "source": a.source,
@@ -46,6 +47,8 @@ def triage_prompt(candidates: list[Article], allowed_themes: list[str] | None = 
             "(ex. « présidentielle 2027 »). "
             + (("Sujets qui n'intéressent pas la lectrice (note 0,15 au plus) : " + " ; ".join(low_interest) + ". ")
                if low_interest else "")
+            + (("Sujets de fond que la lectrice veut davantage (note d'importance plus haute, à valeur égale) : "
+                + " ; ".join(deep) + ". ") if deep else "")
             + (("Portrait de la lectrice (ses goûts et attentes, à respecter pour la note d'importance) : "
                 + " ".join(portrait.split()) + ". ") if portrait and portrait.strip() else "")
             + "Réponds uniquement en JSON : {\"notes\": {\"<id>\": <note>}, "
