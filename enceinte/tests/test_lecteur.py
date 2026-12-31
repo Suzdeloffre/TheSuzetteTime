@@ -65,11 +65,13 @@ class FakeMpv:
     def stop(self):
         self.alive = False
 
-    def ask(self, verb, name=None, value=None):
+    def ask(self, verb, name=None, value=None, index=None, options=None):
         if not self.alive:
             return None
         if verb == "loadfile":
             self.files.append(Path(name).name)
+            if options:
+                self.start_at = options["start"]
         elif verb == "ao-reload":
             self.reloads += 1
         elif verb == "set_property":
@@ -142,7 +144,7 @@ class RadioTest(Base):
         self.wait(lambda: len(self.mpv.files) == 2)
         self.assertEqual(self.mpv.files, ["00.ogg", "01.ogg"])
         self.assertEqual(self.radio.state(), {"etat": "lecture", "rubrique": "Rubrique 0", "edition": "2026-12-31",
-                                              "enceinte": True})
+                                              "enceinte": True, "secondes": 0})
         self.radio.pause()
         self.assertEqual((self.radio.state()["etat"], self.mpv.props["pause"]), ("pause", True))
         self.radio.play()
@@ -171,6 +173,17 @@ class RadioTest(Base):
         self.radio.play()
         self.assertEqual((self.mpv.reloads, self.mpv.props["pause"]), (1, False))
 
+    def test_goes_on_where_another_device_was(self):
+        self.suzette.edition = edition(audios=("audio/a.ogg", "audio/b.ogg", "audio/c.ogg"))
+        self.radio.play("Rubrique 1", 42.25)
+        self.wait(lambda: not self.radio._loading)
+        self.assertEqual((self.mpv.files, self.mpv.start_at), (["01.ogg", "02.ogg"], "42.2"))
+        self.mpv.props.update({"playlist-pos": 1, "time-pos": 7.04})
+        self.assertEqual(self.radio.leave(), {"rubrique": "Rubrique 2", "secondes": 7.0})
+        self.assertEqual((self.radio.state()["etat"], self.radio.leave()), ("arret", None))
+        self.radio.play("Inconnue", 42)
+        self.assertEqual((self.mpv.files[0], self.mpv.start_at), ("00.ogg", "0.0"))
+
     def test_end_of_the_broadcast(self):
         self.radio.play()
         self.wait(lambda: not self.radio._loading)
@@ -195,8 +208,8 @@ class ApiTest(Base):
         self.addCleanup(self.api.server_close)
         self.addCleanup(self.api.shutdown)
 
-    def ask(self, method, path, token=TOKEN):
-        request = urllib.request.Request(f"http://127.0.0.1:{self.api.server_port}{path}", method=method)
+    def ask(self, method, path, token=TOKEN, data=None):
+        request = urllib.request.Request(f"http://127.0.0.1:{self.api.server_port}{path}", method=method, data=data)
         if token:
             request.add_header("Authorization", f"Bearer {token}")
         try:
@@ -223,6 +236,17 @@ class ApiTest(Base):
             status, body = self.ask("POST", path)
             self.assertEqual((status, json.loads(body)["etat"]), (200, state))
         self.assertEqual(self.ask("GET", "/v1/lecture")[0], 404)
+
+    def test_start_somewhere_and_stop_with_the_place(self):
+        body = json.dumps({"rubrique": "Rubrique 1", "secondes": 12}).encode()
+        self.assertEqual(self.ask("POST", "/v1/lecture", data=body)[0], 200)
+        self.mpv.props["time-pos"] = 13.5
+        self.assertEqual(json.loads(self.ask("POST", "/v1/arret")[1])["reprise"],
+                         {"rubrique": "Rubrique 1", "secondes": 13.5})
+        for wrong in (b"{", b"[]", b'{"secondes": -1}', b'{"secondes": true}', b'{"secondes": NaN}',
+                      b'{"rubrique": 3}', b"x" * 5000):
+            self.assertEqual(self.ask("POST", "/v1/lecture", data=wrong)[0], 400, wrong[:20])
+        self.assertFalse(self.mpv.alive)
 
     def test_speaker_off(self):
         self.speaker.on = False

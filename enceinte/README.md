@@ -17,9 +17,11 @@ Toutes demandent `Authorization: Bearer <jeton du lecteur>`.
 
 | Route | Effet |
 |---|---|
-| `GET /v1/etat` | `etat` (`lecture`, `pause`, `arret`), `rubrique`, `edition`, `enceinte` (allumée ou non) |
+| `GET /v1/etat` | `etat` (`lecture`, `pause`, `arret`), `rubrique`, `secondes`, `edition`, `enceinte` (allumée ou non) |
 | `POST /v1/lecture` | lance la radio du jour, ou reprend ; 409 `enceinte_eteinte` si l'enceinte est éteinte |
-| `POST /v1/pause`, `POST /v1/arret` | met en pause, arrête |
+| `POST /v1/lecture` avec `{"rubrique": titre, "secondes": n}` | commence à cet endroit : la radio vient d'un autre appareil |
+| `POST /v1/pause` | met en pause |
+| `POST /v1/arret` | arrête ; `reprise` donne la rubrique et les secondes où elle en était |
 | `GET /v1/emission` | liste des rubriques et de leurs fichiers, pour écouter sur un autre appareil |
 
 L'enceinte éteinte pendant l'écoute met la radio en pause. Rien ne sort jamais des haut-parleurs du serveur.

@@ -359,3 +359,4 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-293 | F32 | Appeler le lecteur sans jeton | Tout est refusé | Auto: enceinte/tests test_everything_needs_the_token | V4 |
 | A-294 | F32 | En vrai : écouter dix minutes dans la chambre | Aucune coupure | Manuel | V4 |
 | A-295 | F32 | En vrai : redémarrer le serveur | Le lecteur et l'enceinte reviennent seuls | Manuel | V4 |
+| A-296 | F32 | Changer d'appareil pendant l'écoute | La radio continue à la même rubrique et à la même seconde | Auto: enceinte/tests test_goes_on_where_another_device_was | V4 |

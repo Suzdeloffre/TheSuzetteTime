@@ -25,13 +25,16 @@ class Radio:
         self._run = 0            # grows at each start or stop: an old loader sees it is out of date
         self._loading = False
 
-    def play(self) -> None:
-        """Start the broadcast of the day, or go on where it was paused."""
+    def play(self, title: str | None = None, seconds: float = 0) -> None:
+        """Start the broadcast of the day, or go on where it was paused. With the title of a section, start
+        there: the radio was being heard on another device."""
         sink = self._speaker.sink()
         if sink is None:
             raise SpeakerOff
         with self._lock:
             self._refresh()
+            if title is not None:
+                self.stop()
             if self._state == PLAYING:
                 return
             if self._state == PAUSED:
@@ -44,6 +47,10 @@ class Radio:
             self._run += 1
             run = self._run
         day, segments = self._editions.latest()
+        at = next((n for n, s in enumerate(segments) if s.title == title), None)
+        if at is None:
+            seconds = 0          # unknown section: from the beginning
+        segments = segments[at or 0:]
         first = self._editions.fetch(segments[0])
         with self._lock:
             if run != self._run:
@@ -51,7 +58,7 @@ class Radio:
             self._mpv.start(sink)
             if not self._mpv.alive:
                 raise EditionError("Le lecteur n'a pas démarré")
-            self._mpv.ask("loadfile", str(first), "append-play")
+            self._mpv.ask("loadfile", str(first), "append-play", -1, {"start": f"{seconds:.1f}"})
             self._day, self._queue, self._state = day, [segments[0]], PLAYING
             self._loading = len(segments) > 1
         if self._loading:
@@ -107,4 +114,13 @@ class Radio:
             self._refresh()
             at = self._mpv.ask("get_property", "playlist-pos") if self._state != STOPPED else None
             title = self._queue[at].title if isinstance(at, int) and 0 <= at < len(self._queue) else ""
-            return {"etat": self._state, "rubrique": title, "edition": self._day, "enceinte": connected}
+            time = self._mpv.ask("get_property", "time-pos") if title else None
+            return {"etat": self._state, "rubrique": title, "edition": self._day, "enceinte": connected,
+                    "secondes": round(time, 1) if isinstance(time, (int, float)) else 0}
+
+    def leave(self) -> dict | None:
+        """Stop, and tell where it was, so that another device can go on."""
+        with self._lock:
+            before = self.state()
+            self.stop()
+        return {k: before[k] for k in ("rubrique", "secondes")} if before["rubrique"] else None

@@ -79,16 +79,39 @@ def make_server(address: tuple[str, int], token: str, radio: Radio, editions: Ed
                     return self._send(200, path.read_bytes(), mimetypes.guess_type(path.name)[0] or "audio/ogg")
             self._json(404, {"erreur": "Introuvable"})
 
+        def _start_at(self) -> tuple[str | None, float]:
+            """Optional body of "lecture": {"rubrique": title, "secondes": number}."""
+            size = int(self.headers.get("Content-Length") or 0)
+            if not 0 <= size <= 4096:
+                raise ValueError
+            body = json.loads(self.rfile.read(size)) if size else {}
+            title, seconds = body.get("rubrique"), body.get("secondes", 0)
+            if not (title is None or isinstance(title, str)) or type(seconds) not in (int, float):
+                raise ValueError
+            if not 0 <= seconds <= 7200:
+                raise ValueError
+            return title, seconds
+
         def do_POST(self) -> None:
             if not self._allowed():
                 return
-            action = {"/v1/lecture": radio.play, "/v1/pause": radio.pause, "/v1/arret": radio.stop}.get(self.path)
-            if action is None:
+            if self.path not in ("/v1/lecture", "/v1/pause", "/v1/arret"):
                 return self._json(404, {"erreur": "Introuvable"})
+            try:
+                at = self._start_at()
+            except (ValueError, AttributeError, RecursionError):
+                self.close_connection = True
+                return self._json(400, {"erreur": "Demande illisible"})
 
             def run():
-                action()
-                self._json(200, radio.state())
+                extra = {}
+                if self.path == "/v1/lecture":
+                    radio.play(*at)
+                elif self.path == "/v1/pause":
+                    radio.pause()
+                else:
+                    extra = {"reprise": radio.leave()}
+                self._json(200, radio.state() | extra)
             self._guarded(run)
 
     return ThreadingHTTPServer(address, Handler)
