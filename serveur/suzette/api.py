@@ -11,8 +11,9 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from .balance import REASONS
 from .storage import DATE_RE, Storage, UnsafePath, load_profile, open_storage, safe_relpath, save_profile
 
 TOKEN_ENV = "SUZETTE_API_TOKEN"
@@ -47,6 +48,18 @@ class Vote(BaseModel):
     date: Date
     theme: str = Field(default="", max_length=80)
     source: str = Field(default="", max_length=120)
+    raison: str | None = None  # identifier of balance.REASONS
+    titre: str | None = Field(default=None, max_length=200)  # title of the article
+
+    @model_validator(mode="after")
+    def check_reason(self) -> Vote:
+        if self.raison is None:
+            return self
+        if self.raison not in REASONS:
+            raise ValueError("Raison inconnue")
+        if self.vote and REASONS[self.raison][0] != self.vote:
+            raise ValueError("Raison incompatible avec le vote")
+        return self
 
 
 FEEDBACK_PATH = "retours.json"
@@ -152,7 +165,8 @@ def create_app(storage: Storage | None = None) -> FastAPI:
             data["votes"].pop(article_id, None)
         else:
             data["votes"][article_id] = {"article_id": article_id, "vote": body.vote, "date": body.date.isoformat(),
-                                         "theme": body.theme, "source": body.source}
+                                         "theme": body.theme, "source": body.source,
+                                         **body.model_dump(include={"raison", "titre"}, exclude_none=True)}
         store.write(FEEDBACK_PATH, json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"))
         return {"ok": True}
 

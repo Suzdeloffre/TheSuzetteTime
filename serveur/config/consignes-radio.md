@@ -61,7 +61,7 @@ rappel de ce qui a été dit, remerciements). On l'élève ici en style, et chaq
   d'un sujet.
 - Les sujets sont liés entre eux quand ils se touchent (même pays, même cause, même question) ; sinon la transition
   annonce franchement le changement de domaine. Les transitions ne se répètent pas.
-- Ne parle ni de météo, ni d'horoscope, ni d'agenda, ni de tâches : l'application du réveil et le téléphone s'en chargent.
+- Ne parle ni de météo, ni d'horoscope, ni d'agenda, ni de tâches : ils ne relèvent pas de ce texte.
 
 ## Le « en bref » : une brève à la fois
 

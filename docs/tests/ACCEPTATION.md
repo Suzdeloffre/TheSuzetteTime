@@ -338,3 +338,26 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-313 | F32, F38 | Sur le téléphone et la Flip 6 : écouter, passer de l'un à l'autre, mettre en pause, éteindre l'enceinte | Son réel sur une seule sortie, reprise au bon endroit, message quand l'enceinte est éteinte | Manuel | V4 |
 | A-314 | F32 | Sur le téléphone : « Ce Wi-Fi est la maison », puis Gargouille chez soi et dehors, Tailscale actif ; enfin « Écouter » chez soi (aussi depuis Satanael) | Gargouille : enceinte à la maison, téléphone dehors ; « Écouter » : toujours le téléphone | Manuel | V4 |
 | A-315 | F32 | « Écouter » sur la notification alors que la sortie par défaut est l'enceinte | La radio joue sur le téléphone ; l'enceinte est arrêtée si elle jouait, jamais lancée | Auto: SpeakerClientTest#A315_* | V4 |
+
+## V4 — Raisons du vote (31/12)
+
+| ID | Exigence | Scénario | Attendu | Vérification | Version |
+|---|---|---|---|---|---|
+| A-320 | F28 | Envoyer un vote avec `raison` et `titre`, un autre sans, avec un ancien vote déjà enregistré ; revoter puis annuler | Champs gardés dans `retours.json` ; les votes sans ces champs restent valides ; le nouveau vote remplace la raison | Auto: test_api.py::test_A320_feedback_stores_reason_and_title | V4 |
+| A-321 | F28 | Envoyer une raison inconnue, une raison 👍 sur un 👎 (et l'inverse), un titre de plus de 200 caractères | Refus 422, rien n'est enregistré | Auto: test_api.py::test_A321_feedback_rejects_bad_reason_or_title | V4 |
+| A-322 | F28 | Comparer la table des raisons du serveur au contrat | Mêmes identifiants, sens du vote, effets et libellés | Auto: test_balance.py::test_A322_reason_table_matches_the_contract | V4 |
+| A-323 | F27, F28 | 👎 « liste » puis 👎 « pas mon sujet » sur des articles de voyage | « liste » : la famille Voyage ne baisse pas ; « pas mon sujet » : elle baisse comme un vote sans raison | Auto: test_balance.py::test_A323_a_list_does_not_lower_travel_but_wrong_subject_does | V4 |
+| A-324 | F28 | Voter avec chacune des raisons et comparer le bonus de la source | « source seulement » : seule la source bouge ; « déjà vu » et « trop loin de moi » : rien ne bouge | Auto: test_balance.py::test_A324_each_effect_on_the_source | V4 |
+| A-325 | F28 | Votes sans raison, ou avec une raison illisible dans `retours.json` | Effet inchangé : famille et source | Auto: test_balance.py::test_A325_votes_without_a_known_reason_act_as_before | V4 |
+| A-326 | F27, F28 | Générer le rapport avec des votes à raisons | Raisons comptées par famille et par source (`balance.reasons`, section « Raisons des votes ») | Auto: test_balance.py::test_A326_report_counts_reasons_by_family_and_source | V4 |
+| A-327 | F32 | Lire les consignes de la radio | Plus de mention du réveil ; l'interdiction de parler de météo, d'horoscope, d'agenda et de tâches reste | Auto: test_horoscope.py::test_A327_radio_instructions_no_longer_mention_the_wake_up_app | V4 |
+| A-328 | F46, F47 | Écrire l'horoscope de la semaine avec et sans IA | La mention « rédigé par l'IA » n'apparaît qu'avec l'IA ; l'ancienne section quotidienne n'existe plus | Auto: test_horoscope.py::test_A328_template_disclaimer_does_not_claim_ai | V4 |
+| A-330 | F28 | Toucher 👍, puis 👎, sur la fiche | Le vote est enregistré tout de suite ; la liste déroulante de ce sens s'ouvre : 8 raisons (👍) ou 10 (👎), libellés et ordre du contrat, plus « Sans raison » | Auto: FeedbackReasonTest#A330_* | V4 |
+| A-331 | F28 | Choisir une raison puis « Valider » ; fermer la liste sans valider | Une seule raison, gardée seulement après « Valider » et rappelée (« 👎 · liste ») ; sinon le vote reste, sans raison | Auto: FeedbackReasonTest#A331_* | V4 |
+| A-332 | F28 | Retaper le même pouce ; changer de pouce | Le même pouce annule, sans ouvrir de liste ; changer de pouce ou annuler efface la raison | Auto: FeedbackReasonTest#A332_* | V4 |
+| A-333 | F28 | Valider une raison de chaque effet | « source seulement » : « Noté : la forme, pas le sujet. La rubrique ne baisse (ou ne monte) pas. » ; « déjà vu », « trop loin de moi » : « Noté, sans effet sur les rubriques. » ; sinon aucune ligne | Auto: FeedbackReasonTest#A333_noteTellsWhatTheReasonChanges | V4 |
+| A-334 | F28 | Envoyer un vote, puis lui ajouter une raison | `raison` (absente sans raison) et `titre` (200 caractères au plus) partent au serveur | Auto: FeedbackReasonTest#A334_reasonAndShortTitleAreSent | V4 |
+| A-335 | F28 | Choisir une raison pendant l'envoi du vote (non-régression) | La raison reste en attente et part au prochain envoi | Auto: FeedbackReasonTest#A335_reasonAddedDuringAnUploadIsNotLost | V4 |
+| A-336 | F28 | Relire des votes enregistrés avant les raisons | Toujours lus et envoyés, sans `raison` ni `titre` | Auto: FeedbackReasonTest#A336_votesStoredBeforeTheReasonsAreStillRead | V4 |
+| A-337 | F28 | Toucher 👎 sur un article de la une et valider une raison | Même liste et même rappel qu'à la fiche | Auto: FeedbackReasonTest#A337_frontPageOpensTheSameList | V4 |
+| A-338 | F28 | Sur le téléphone : voter à la une et sur la fiche, choisir des raisons (gros texte compris), puis lire `GET /v1/retours` | Liste lisible, défilante jusqu'à « Valider », style steampunk ; `raison` et `titre` arrivent sur le serveur | Manuel | V4 |

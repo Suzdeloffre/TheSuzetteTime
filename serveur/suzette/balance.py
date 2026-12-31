@@ -71,6 +71,61 @@ def family_of(theme: str, cfg: dict[str, Any]) -> str:
 
 # --- feedback (F28) ---------------------------------------------------------------------------------------
 
+# What a vote moves, according to its reason
+BOTH = "family_and_source"  # also the case of a vote without a reason
+SOURCE_ONLY = "source_only"
+NO_EFFECT = "none"          # only counted in the report
+
+# Reasons of a vote, table "Raisons du vote" of docs/contrat-edition.md (read by the API, the weights and the report):
+# identifier -> (vote it goes with, effect on the weights, label shown to the user)
+REASONS: dict[str, tuple[int, str, str]] = {
+    "pas_mon_sujet": (-1, BOTH, "pas mon sujet"),
+    "trop_court": (-1, SOURCE_ONLY, "trop court"),
+    "manque_contexte": (-1, SOURCE_ONLY, "pas assez de contexte"),
+    "superficiel": (-1, SOURCE_ONLY, "superficiel"),
+    "confus": (-1, SOURCE_ONLY, "confus ou mal expliqué"),
+    "partial": (-1, SOURCE_ONLY, "partial"),
+    "liste": (-1, SOURCE_ONLY, "liste"),
+    "pub": (-1, SOURCE_ONLY, "pub"),
+    "deja_vu": (-1, NO_EFFECT, "déjà vu"),
+    "trop_loin": (-1, NO_EFFECT, "trop loin de moi"),
+    "bon_sujet": (1, BOTH, "bon sujet"),
+    "interessant": (1, BOTH, "intéressant"),
+    "complet": (1, SOURCE_ONLY, "complet"),
+    "original": (1, SOURCE_ONLY, "original"),
+    "instructif": (1, SOURCE_ONLY, "instructif"),
+    "bien_raconte": (1, SOURCE_ONLY, "bien raconté"),
+    "utile": (1, SOURCE_ONLY, "utile au quotidien"),
+    "leger": (1, SOURCE_ONLY, "léger"),
+}
+
+
+def _reason(vote: dict) -> str | None:
+    """Known reason of a stored vote, else None."""
+    reason = vote.get("raison")
+    return reason if isinstance(reason, str) and reason in REASONS else None
+
+
+def vote_effect(vote: dict) -> str:
+    reason = _reason(vote)
+    return REASONS[reason][1] if reason else BOTH
+
+
+def reason_counts(feedback: Iterable[dict] | None, cfg: dict[str, Any]) -> dict[str, dict]:
+    """Number of votes per reason, by family of themes and by source; votes without a reason are left out."""
+    families: dict[str, Counter[str]] = {}
+    sources: dict[str, Counter[str]] = {}
+    for v in feedback or []:
+        reason = _reason(v)
+        if not reason:
+            continue
+        families.setdefault(family_of(v.get("theme", ""), cfg), Counter())[reason] += 1
+        if v.get("source"):
+            sources.setdefault(v["source"], Counter())[reason] += 1
+    return {"families": {k: dict(c) for k, c in families.items()},
+            "sources": {k: dict(c) for k, c in sources.items()}}
+
+
 def load_feedback(path: Path) -> list[dict]:
     """Votes read from retours.json (``{"votes": {article_id: {...}}}``); missing or broken file gives []."""
     try:
@@ -111,7 +166,7 @@ def adjusted_shares(settings, feedback: Iterable[dict] | None, day: date) -> dic
     delta: Counter[str] = Counter()
     for v in feedback or []:
         fam = family_of(v.get("theme", ""), cfg)
-        if fam in base:
+        if fam in base and vote_effect(v) == BOTH:
             delta[fam] += fb["step"] * v["vote"] * _decay(v.get("date", ""), day, fb["half_life_days"])
     lo = {k: base[k] * fb["min_ratio"] for k in base}
     hi = {k: base[k] * fb["max_ratio"] for k in base}
@@ -139,7 +194,7 @@ def source_bias(feedback: Iterable[dict] | None, source: str, day: date, cfg: di
     """Small bonus/malus for a source from its votes, decaying, capped."""
     fb = cfg["feedback"]
     total = sum(fb["source_step"] * v["vote"] * _decay(v.get("date", ""), day, fb["half_life_days"])
-                for v in feedback or [] if v.get("source") == source)
+                for v in feedback or [] if v.get("source") == source and vote_effect(v) != NO_EFFECT)
     return max(-fb["source_cap"], min(fb["source_cap"], total))
 
 
@@ -198,4 +253,5 @@ def balance_stats(settings, history, selected, day: date | None = None, feedback
     for a in selected:
         state.add(a.theme)
     return {"window_days": state.cfg["window_days"], "total": sum(state.counts.values()),
-            "families": state.stats(), "votes": len(state.feedback)}
+            "families": state.stats(), "votes": len(state.feedback),
+            "reasons": reason_counts(state.feedback, state.cfg)}

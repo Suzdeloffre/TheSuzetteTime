@@ -184,7 +184,7 @@ def journal_prompt(day: date, articles: list[Article], dossiers: dict[str, dict]
                    portrait: str = "") -> str:
     """One Flash call writing all the audio of the journal. ``articles`` are in rank order (the first three are the
     dossiers, described by ``dossiers`` = {id: {"analyse", "notes_radio"}}); ``brief`` maps the other articles to their
-    long-version paragraphs. No agenda, no tasks, no weather, no horoscope (the wake-up app and the weekly horoscope have their own texts)."""
+    long-version paragraphs. No agenda, no tasks, no weather, no horoscope (they are not part of this text; the weekly horoscope has its own)."""
     brief = brief or {}
     dossier_items = []
     for rank, a in enumerate(articles[:DOSSIERS], 1):

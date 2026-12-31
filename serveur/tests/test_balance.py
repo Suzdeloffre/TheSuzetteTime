@@ -1,14 +1,17 @@
 """A-90 to A-93: balance over 7 days (F27), relative importance, thumbs feedback (F28)."""
 import json
 import random
+import re
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from conftest import make_article
-from suzette.balance import (BalanceState, adjusted_shares, balance_config, balance_stats, family_of,
-                             load_feedback)
+from suzette.balance import (BOTH, NO_EFFECT, REASONS, SOURCE_ONLY, BalanceState, adjusted_shares, balance_config,
+                             balance_stats, family_of, load_feedback, source_bias)
 from suzette.config import Settings, load_settings, load_sources
 from suzette.generate import shortlist
 from suzette.history import HistoryEntry
+from suzette.report import build_report, render_markdown
 from suzette.scoring import coverage, coverage_references, score_articles
 from suzette.selection import select
 
@@ -159,3 +162,63 @@ def test_A93_balance_stats_lists_every_family(settings):
     stats = balance_stats(settings, [HistoryEntry(DAY - timedelta(days=1), "z", "art")], arts, DAY)
     assert stats["total"] == 3 and set(stats["families"]) == set(TARGETS)
     assert stats["families"]["art_culture"]["count"] == 2 and stats["families"]["art_culture"]["target"] == 20
+
+
+# --- reasons of the votes (docs/contrat-edition.md, "Raisons du vote") ------------------------------------
+
+def _reasoned(reason, vote=-1, n=3, theme="voyage", source="The Guardian Travel"):
+    return [{**v, "raison": reason} for v in _votes(DAY, theme, vote, n, source)]
+
+
+def test_A322_reason_table_matches_the_contract():
+    contract = (Path(__file__).parents[2] / "docs" / "contrat-edition.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| (👍|👎) \| `(\w+)` \| ([^|]+?) \| ([^|]+?) \|$", contract, re.M)
+    table = {}
+    for thumb, reason, label, effect in rows:
+        kind = NO_EFFECT if effect.startswith("aucun") else SOURCE_ONLY if effect == "source seulement" else BOTH
+        table[reason] = (1 if thumb == "👍" else -1, kind, label)
+    assert table == REASONS
+
+
+def test_A323_a_list_does_not_lower_travel_but_wrong_subject_does(settings):
+    base = adjusted_shares(settings, [], DAY)["travel_lifestyle"]
+    plain = adjusted_shares(settings, _votes(DAY, "voyage", -1, 3), DAY)
+    assert adjusted_shares(settings, _reasoned("liste"), DAY)["travel_lifestyle"] == base
+    assert adjusted_shares(settings, _reasoned("pas_mon_sujet"), DAY) == plain
+    assert plain["travel_lifestyle"] < base
+    for reason in ("bon_sujet", "interessant"):
+        assert adjusted_shares(settings, _reasoned(reason, 1), DAY)["travel_lifestyle"] > base
+    assert adjusted_shares(settings, _reasoned("complet", 1), DAY)["travel_lifestyle"] == base
+
+
+def test_A324_each_effect_on_the_source(settings):
+    cfg = balance_config(settings)
+    plain = source_bias(_votes(DAY, "voyage", -1, 2, "G"), "G", DAY, cfg)
+    assert plain < 0
+    for reason, (vote, effect, _) in REASONS.items():
+        votes = _reasoned(reason, vote, 2, source="G")
+        bias = source_bias(votes, "G", DAY, cfg)
+        assert bias == (0 if effect == NO_EFFECT else -vote * plain), reason
+        if effect != BOTH:
+            assert adjusted_shares(settings, votes, DAY) == adjusted_shares(settings, [], DAY), reason
+
+
+def test_A325_votes_without_a_known_reason_act_as_before(settings):
+    plain = adjusted_shares(settings, _votes(DAY, "voyage", -1, 3), DAY)
+    for reason in (None, "", "inconnue", ["liste"]):
+        assert adjusted_shares(settings, _reasoned(reason), DAY) == plain
+
+
+def test_A326_report_counts_reasons_by_family_and_source(settings):
+    votes = (_reasoned("liste", n=2) + _reasoned("deja_vu", n=1, theme="hotellerie_luxe", source="Autre")
+             + _reasoned("complet", 1, 1, theme="art", source="Beaux-Arts") + _votes(DAY, "france", -1, 4))
+    stats = balance_stats(settings, [], [], DAY, votes)
+    assert stats["reasons"] == {
+        "families": {"travel_lifestyle": {"liste": 2, "deja_vu": 1}, "art_culture": {"complet": 1}},
+        "sources": {"The Guardian Travel": {"liste": 2}, "Autre": {"deja_vu": 1}, "Beaux-Arts": {"complet": 1}}}
+    md = render_markdown(build_report(DAY, settings, {}, [], [], [], 0, 1.0, balance_stats=stats))
+    assert "## Raisons des votes" in md
+    assert "- Voyage et art de vivre : 👎 liste : 2, 👎 déjà vu : 1" in md
+    assert "- Beaux-Arts : 👍 complet : 1" in md
+    empty = balance_stats(settings, [], [], DAY, _votes(DAY, "art", 1, 1))
+    assert "Raisons" not in render_markdown(build_report(DAY, settings, {}, [], [], [], 0, 1.0, balance_stats=empty))

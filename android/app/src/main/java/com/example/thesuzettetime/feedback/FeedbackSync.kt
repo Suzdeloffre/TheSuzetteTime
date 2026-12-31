@@ -27,6 +27,8 @@ object FeedbackSync {
         put("date", v.date)
         put("theme", v.theme)
         put("source", v.source)
+        v.raison?.let { put("raison", it) }
+        if (v.titre.isNotBlank()) put("titre", v.titre)
     }
 
     /** Sends every pending vote (blocking). Stops at the first failure and throws, so the rest stays pending. */

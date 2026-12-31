@@ -5,6 +5,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+from .balance import LABELS, REASONS
 from .config import Settings
 from .models import Article
 
@@ -95,6 +96,23 @@ def _ai_md(usage: list[dict] | None) -> list[str]:
     return out
 
 
+def _reasons_md(reasons: dict | None) -> list[str]:
+    """Reasons of all the recorded votes (F28), by family of themes and by source."""
+    if not reasons or not (reasons["families"] or reasons["sources"]):
+        return []
+    out = ["", "## Raisons des votes", ""]
+    for heading, groups, names in (("Par famille", reasons["families"], LABELS), ("Par source", reasons["sources"], {})):
+        if not groups:
+            continue
+        out += [f"### {heading}", ""]
+        for key, counts in sorted(groups.items()):
+            detail = ", ".join(f"{'👍' if REASONS[k][0] > 0 else '👎'} {REASONS[k][2]} : {n}"
+                               for k, n in sorted(counts.items(), key=lambda x: (-x[1], x[0])))
+            out.append(f"- {names.get(key, key)} : {detail}")
+        out.append("")
+    return out[:-1]
+
+
 def render_markdown(r: dict) -> str:
     f = r["funnel"]
     out = [f"# Rapport de sélection du {r['date']}", "",
@@ -118,6 +136,7 @@ def render_markdown(r: dict) -> str:
                 "| Famille | Articles | Part | Cible | Cible ajustée |", "|---|---|---|---|---|"]
         out += [f"| {f['label']} | {f['count']} | {f['share']} % | {f['target']} % | {f['adjusted_target']} % |"
                 for f in b["families"].values()]
+        out += _reasons_md(b.get("reasons"))
     if r.get("candidates"):
         out += ["", "## Candidats de la liste restreinte", ""]
         for a in r["candidates"]:

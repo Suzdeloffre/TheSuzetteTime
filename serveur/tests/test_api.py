@@ -157,3 +157,28 @@ def test_A92_feedback_rejects_bad_input(client):
     assert client.put("/v1/retours/abc", json={**ok, "date": "hier"}, headers=AUTH).status_code == 422
     assert client.put("/v1/retours/a.b", json=ok, headers=AUTH).status_code == 404
     assert client.get("/v1/retours", headers=AUTH).json() == {"votes": {}}
+
+
+def test_A320_feedback_stores_reason_and_title(client, storage):
+    body = {"vote": -1, "date": "2026-12-31", "theme": "voyage", "source": "The Guardian Travel"}
+    old = {"article_id": "ancien", **body}
+    storage.write("retours.json", json.dumps({"votes": {"ancien": old}}).encode("utf-8"))  # vote of before the reasons
+    full = {**body, "raison": "liste", "titre": "t" * 200}
+    assert client.put("/v1/retours/abc", json=full, headers=AUTH).status_code == 200
+    assert client.put("/v1/retours/def", json=body, headers=AUTH).status_code == 200
+    votes = client.get("/v1/retours", headers=AUTH).json()["votes"]
+    assert votes["abc"] == {"article_id": "abc", **full}
+    assert votes["def"] == {"article_id": "def", **body} and votes["ancien"] == old
+    # a new vote replaces the reason too; 0 cancels
+    client.put("/v1/retours/abc", json={**body, "vote": 1, "raison": "leger"}, headers=AUTH)
+    assert client.get("/v1/retours", headers=AUTH).json()["votes"]["abc"]["raison"] == "leger"
+    assert client.put("/v1/retours/abc", json={**body, "vote": 0}, headers=AUTH).status_code == 200
+    assert "abc" not in client.get("/v1/retours", headers=AUTH).json()["votes"]
+
+
+def test_A321_feedback_rejects_bad_reason_or_title(client):
+    ok = {"vote": 1, "date": "2026-12-31"}
+    for bad in ({"raison": "trop_long"}, {"raison": ""}, {"raison": "liste"}, {"vote": -1, "raison": "complet"},
+                {"titre": "t" * 201}):
+        assert client.put("/v1/retours/abc", json={**ok, **bad}, headers=AUTH).status_code == 422, bad
+    assert client.get("/v1/retours", headers=AUTH).json() == {"votes": {}}

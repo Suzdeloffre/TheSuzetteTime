@@ -56,14 +56,10 @@ def test_transits_against_natal_chart():
         {"transit": "Mars", "natal": "Soleil", "aspect": "trigone", "orb": 0.0}]
 
 
-def test_disclaimer_and_omitted_without_birth_data(tmp_path):
+def test_no_birth_file_and_no_raw_birth_data_in_facts(tmp_path):
     assert h.load_birth(tmp_path / "absent.yaml") is None
-    assert h.build_section(None) is None
     facts = h.compute_facts(date(2026, 12, 3), FICTIONAL)
-    section = h.build_section(facts, {"western": "w", "chinese": "c"})  # texts written by Gemini
-    assert section["disclaimer"] == "Divertissement, rédigé par l'IA"
-    assert h.build_section(facts)["disclaimer"] == "Divertissement, calculé d'après les astres"
-    assert h.build_section(facts)["western"] and h.build_section(facts)["chinese"]
+    assert h.template_texts(facts)["western"] and h.template_texts(facts)["chinese"]
     assert "1990" not in str(facts) and "Lieu fictif" not in str(facts)  # no raw birth data in the facts
 
 
@@ -74,15 +70,20 @@ def test_example_birth_file_is_loadable_and_fictional():
     assert h.load_birth(path).place == yaml.safe_load(text)["place"]
 
 
-def test_template_disclaimer_does_not_claim_ai():
+def test_A328_template_disclaimer_does_not_claim_ai():
     """Regression: without Gemini, the horoscope must not say it was written by the AI."""
-    from suzette.horoscope import build_section, DISCLAIMER, DISCLAIMER_TEMPLATE
-    facts = {"western": {"today_sun_sign": "Sagittaire", "today_moon_sign": "Taureau", "natal_sun_sign": "Lion",
-                         "natal_moon_sign": "Bélier", "natal_ascendant_sign": "Vierge", "transits": []},
-             "chinese": {"day": "Jia-Zi", "birth_animal": "Rat", "birth_element": "bois",
-                         "animal_relation": "neutre", "element_relation": "neutre"}}
-    assert build_section(facts)["disclaimer"] == DISCLAIMER_TEMPLATE
-    assert build_section(facts, {"western": "w", "chinese": "c"})["disclaimer"] == DISCLAIMER
+    from suzette import weekly
+
+    content = {"title": "t", "chronicle": {"western": "w", "chinese": "c"}, "days": []}
+    for ai, expected in ((False, "Divertissement, calculé d'après les astres"), (True, "Divertissement, rédigé par l'IA")):
+        assert weekly.build_document(date(2026, 12, 6), content, ai, "2026-12-06T05:00:00+01:00")["disclaimer"] == expected
+    assert not hasattr(h, "build_section")  # the daily section left with the wake-up app
+
+
+def test_A327_radio_instructions_no_longer_mention_the_wake_up_app():
+    text = (CONFIG_DIR / "consignes-radio.md").read_text(encoding="utf-8")
+    assert "réveil" not in text
+    assert "Ne parle ni de météo, ni d'horoscope, ni d'agenda, ni de tâches" in text
 
 
 def test_birth_file_accepts_decimal_comma(tmp_path):

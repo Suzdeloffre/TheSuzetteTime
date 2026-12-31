@@ -58,6 +58,8 @@ class FeedbackTest {
         val calls = mutableListOf<Pair<String, Int>>()
         override fun voteOf(articleId: String) = votes[articleId] ?: 0
         override fun toggle(article: Article, vote: Int) { calls += article.id to vote }
+        override fun reasonOf(articleId: String): Reason? = null
+        override fun setReason(article: Article, vote: Int, reason: Reason?) = Unit
     }
 
     @Test fun A94_voteIsKeptAndTogglesOff() = runBlocking {

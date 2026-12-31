@@ -250,12 +250,3 @@ def template_texts(facts: dict) -> dict[str, str]:
     chinese = (f"Jour {c['day']}. Votre animal de naissance est le {c['birth_animal']} de {c['birth_element']} : "
                f"relation avec l'animal du jour, {c['animal_relation']} ; {c['element_relation']}.")
     return {"western": western, "chinese": chinese}
-
-
-def build_section(facts: dict | None, texts: dict[str, str] | None = None) -> dict | None:
-    """The ``horoscope`` object of the contract; None without birth data."""
-    if facts is None:
-        return None
-    disclaimer = DISCLAIMER if texts else DISCLAIMER_TEMPLATE
-    texts = texts or template_texts(facts)
-    return {"western": texts["western"], "chinese": texts["chinese"], "disclaimer": disclaimer}
