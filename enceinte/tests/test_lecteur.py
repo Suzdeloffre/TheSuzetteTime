@@ -1,0 +1,246 @@
+import json
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from lecteur.api import make_server
+from lecteur.edition import EditionError, Editions
+from lecteur.radio import Radio, SpeakerOff
+
+TOKEN, SUZETTE = "x" * 40, "jeton-suzette"
+
+
+def edition(day="2026-12-31", audios=("audio/a.ogg", "audio/b.ogg", "")):
+    return {"date": day, "radio": {"segments": [
+        {"id": f"s{n}", "title": f"Rubrique {n}", "audio": audio} for n, audio in enumerate(audios)]}}
+
+
+class FakeSuzette:
+    def __init__(self):
+        outer = self
+        self.edition, self.asked, self.redirect, self.refused = edition(), [], None, set()
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args): pass
+
+            def do_GET(self):
+                outer.asked.append((self.path, self.headers.get("Authorization")))
+                if outer.redirect:
+                    self.send_response(302)
+                    self.send_header("Location", outer.redirect)
+                    return self.end_headers()
+                body = (json.dumps(outer.edition).encode() if self.path.endswith("latest")
+                        else b"son " + self.path.encode())
+                self.send_response(404 if self.path in outer.refused else 200)
+                self.end_headers()
+                self.wfile.write(body)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class FakeSpeaker:
+    on = True
+
+    def sink(self):
+        return "bluez_output.X.1" if self.on else None
+
+
+class FakeMpv:
+    def __init__(self):
+        self.alive, self.files, self.props, self.reloads = False, [], {}, 0
+
+    def start(self, sink):
+        self.alive, self.files, self.props = True, [], {"idle-active": False, "playlist-pos": 0, "sink": sink}
+
+    def stop(self):
+        self.alive = False
+
+    def ask(self, verb, name=None, value=None):
+        if not self.alive:
+            return None
+        if verb == "loadfile":
+            self.files.append(Path(name).name)
+        elif verb == "ao-reload":
+            self.reloads += 1
+        elif verb == "set_property":
+            self.props[name] = value
+        else:
+            return self.props.get(name)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.cache = Path(folder.name) / "cache"
+        self.suzette = FakeSuzette()
+        self.addCleanup(self.suzette.close)
+        self.editions = Editions(self.suzette.url, SUZETTE, self.cache, timeout=3)
+        self.speaker, self.mpv = FakeSpeaker(), FakeMpv()
+        self.radio = Radio(self.editions, self.speaker, self.mpv)
+
+    def wait(self, condition):
+        for _ in range(200):
+            if condition():
+                return
+            time.sleep(0.01)
+        self.fail("attente dépassée")
+
+
+class EditionTest(Base):
+    def test_sections_without_a_file_of_the_edition_are_left_out(self):
+        self.suzette.edition = edition(audios=("audio/a.ogg", "", "https://ailleurs.example/x.ogg", "../../secret", "/etc/x"))
+        _, segments = self.editions.latest()
+        self.assertEqual([s.id for s in segments], ["s0"])
+        self.assertTrue(self.editions.fetch(segments[0]).is_relative_to(self.cache))
+
+    def test_cache_is_used_when_the_server_is_away(self):
+        first = self.editions.latest()
+        path = self.editions.fetch(first[1][0])
+        self.suzette.close()
+        self.assertEqual(self.editions.latest(), first)
+        self.assertEqual(self.editions.fetch(first[1][0]), path)
+
+    def test_nothing_at_all(self):
+        self.suzette.close()
+        with self.assertRaises(EditionError):
+            self.editions.latest()
+
+    def test_yesterday_is_forgotten(self):
+        self.editions.fetch(self.editions.latest()[1][0])
+        self.suzette.edition = edition("2027-01-01")
+        self.editions.latest()
+        self.assertFalse((self.cache / "2026-12-31").exists())
+
+    def test_a_strange_date_cannot_leave_the_cache(self):
+        self.suzette.edition = edition("../../..")
+        with self.assertRaises(EditionError):
+            self.editions.latest()
+
+    def test_the_token_never_goes_to_another_machine(self):
+        other = FakeSuzette()
+        self.addCleanup(other.close)
+        self.suzette.redirect = other.url + "/v1/editions/latest"
+        with self.assertRaises(EditionError):
+            self.editions.latest()
+        self.assertEqual(other.asked, [])
+
+
+class RadioTest(Base):
+    def test_play_pause_resume_stop(self):
+        self.radio.play()
+        self.wait(lambda: len(self.mpv.files) == 2)
+        self.assertEqual(self.mpv.files, ["00.ogg", "01.ogg"])
+        self.assertEqual(self.radio.state(), {"etat": "lecture", "rubrique": "Rubrique 0", "edition": "2026-12-31",
+                                              "enceinte": True})
+        self.radio.pause()
+        self.assertEqual((self.radio.state()["etat"], self.mpv.props["pause"]), ("pause", True))
+        self.radio.play()
+        self.assertEqual((self.radio.state()["etat"], self.mpv.props["pause"]), ("lecture", False))
+        self.assertEqual(len(self.mpv.files), 2)  # it went on, it did not start again
+        self.radio.stop()
+        self.assertEqual((self.radio.state()["etat"], self.mpv.alive), ("arret", False))
+
+    def test_nothing_plays_without_the_speaker(self):
+        self.speaker.on = False
+        with self.assertRaises(SpeakerOff):
+            self.radio.play()
+        self.assertFalse(self.mpv.alive)
+
+    def test_speaker_switched_off_pauses(self):
+        self.radio.play()
+        self.speaker.on = False
+        self.radio.watch()
+        self.assertEqual((self.radio.state()["etat"], self.mpv.props["pause"]), ("pause", True))
+
+    def test_speaker_back_is_opened_again(self):
+        self.radio.play()
+        self.speaker.on = False
+        self.radio.watch()
+        self.speaker.on = True
+        self.radio.play()
+        self.assertEqual((self.mpv.reloads, self.mpv.props["pause"]), (1, False))
+
+    def test_end_of_the_broadcast(self):
+        self.radio.play()
+        self.wait(lambda: not self.radio._loading)
+        self.mpv.props["idle-active"] = True
+        self.assertEqual(self.radio.state()["etat"], "arret")
+
+    def test_a_missing_section_is_skipped(self):
+        self.suzette.edition = edition(audios=("audio/a.ogg", "audio/b.ogg", "audio/c.ogg"))
+        self.suzette.refused = {"/v1/editions/2026-12-31/fichiers/audio/b.ogg"}
+        self.radio.play()
+        self.wait(lambda: not self.radio._loading)
+        self.assertEqual(self.mpv.files, ["00.ogg", "02.ogg"])
+        self.mpv.props["playlist-pos"] = 1
+        self.assertEqual(self.radio.state()["rubrique"], "Rubrique 2")
+
+
+class ApiTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.api = make_server(("127.0.0.1", 0), TOKEN, self.radio, self.editions)
+        threading.Thread(target=self.api.serve_forever, daemon=True).start()
+        self.addCleanup(self.api.server_close)
+        self.addCleanup(self.api.shutdown)
+
+    def ask(self, method, path, token=TOKEN):
+        request = urllib.request.Request(f"http://127.0.0.1:{self.api.server_port}{path}", method=method)
+        if token:
+            request.add_header("Authorization", f"Bearer {token}")
+        try:
+            with urllib.request.urlopen(request, timeout=5) as answer:
+                return answer.status, answer.read()
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, error.read()
+
+    def test_everything_needs_the_token(self):
+        for method, path in (("GET", "/v1/etat"), ("GET", "/v1/emission"), ("GET", "/v1/emission/2026-12-31/0"),
+                             ("POST", "/v1/lecture"), ("POST", "/v1/pause"), ("POST", "/v1/arret")):
+            for token in (None, "faux", TOKEN + "x"):
+                self.assertEqual(self.ask(method, path, token)[0], 401, path)
+        self.assertEqual(self.ask("GET", "/v1/sante", None)[0], 200)
+        self.assertFalse(self.mpv.alive)
+
+    def test_a_short_token_is_refused_at_start(self):
+        with self.assertRaises(ValueError):
+            make_server(("127.0.0.1", 0), "court", self.radio, self.editions)
+
+    def test_commands(self):
+        for path, state in (("/v1/lecture", "lecture"), ("/v1/pause", "pause"), ("/v1/arret", "arret")):
+            status, body = self.ask("POST", path)
+            self.assertEqual((status, json.loads(body)["etat"]), (200, state))
+        self.assertEqual(self.ask("GET", "/v1/lecture")[0], 404)
+
+    def test_speaker_off(self):
+        self.speaker.on = False
+        status, body = self.ask("POST", "/v1/lecture")
+        self.assertEqual((status, json.loads(body)), (409, {"erreur": "enceinte_eteinte"}))
+
+    def test_suzette_away(self):
+        self.suzette.close()
+        self.assertEqual(self.ask("POST", "/v1/lecture")[0], 503)
+
+    def test_files_for_listening_on_the_computer(self):
+        status, body = self.ask("GET", "/v1/emission")
+        first = json.loads(body)["rubriques"][0]
+        self.assertEqual((status, first["titre"]), (200, "Rubrique 0"))
+        self.assertTrue(self.ask("GET", first["fichier"])[1].startswith(b"son "))
+        for path in ("/v1/emission/2026-12-31/9", "/v1/emission/2020-01-01/0", "/v1/emission/../x"):
+            self.assertEqual(self.ask("GET", path)[0], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

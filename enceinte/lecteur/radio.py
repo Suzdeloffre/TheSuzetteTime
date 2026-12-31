@@ -1,0 +1,110 @@
+"""The radio itself: start, pause, resume, stop. Never plays without the speaker."""
+from __future__ import annotations
+
+import logging
+import threading
+
+from .edition import EditionError, Editions, Segment
+
+log = logging.getLogger("lecteur")
+
+PLAYING, PAUSED, STOPPED = "lecture", "pause", "arret"
+
+
+class SpeakerOff(Exception):
+    pass
+
+
+class Radio:
+    def __init__(self, editions: Editions, speaker, mpv):
+        self._editions, self._speaker, self._mpv = editions, speaker, mpv
+        self._lock = threading.RLock()
+        self._state = STOPPED
+        self._day = ""
+        self._queue: list[Segment] = []
+        self._run = 0            # grows at each start or stop: an old loader sees it is out of date
+        self._loading = False
+
+    def play(self) -> None:
+        """Start the broadcast of the day, or go on where it was paused."""
+        sink = self._speaker.sink()
+        if sink is None:
+            raise SpeakerOff
+        with self._lock:
+            self._refresh()
+            if self._state == PLAYING:
+                return
+            if self._state == PAUSED:
+                # The sound server moved the stream elsewhere when the speaker left: open it again on the speaker.
+                self._mpv.ask("set_property", "audio-device", f"pulse/{sink}")
+                self._mpv.ask("ao-reload")
+                self._mpv.ask("set_property", "pause", False)
+                self._state = PLAYING
+                return
+            self._run += 1
+            run = self._run
+        day, segments = self._editions.latest()
+        first = self._editions.fetch(segments[0])
+        with self._lock:
+            if run != self._run:
+                return           # stopped, or started again, meanwhile
+            self._mpv.start(sink)
+            if not self._mpv.alive:
+                raise EditionError("Le lecteur n'a pas démarré")
+            self._mpv.ask("loadfile", str(first), "append-play")
+            self._day, self._queue, self._state = day, [segments[0]], PLAYING
+            self._loading = len(segments) > 1
+        if self._loading:
+            threading.Thread(target=self._load_rest, args=(run, segments[1:]), daemon=True).start()
+
+    def _load_rest(self, run: int, segments: list[Segment]) -> None:
+        for segment in segments:
+            try:
+                path = self._editions.fetch(segment)
+            except EditionError as error:
+                log.warning("rubrique sautée : %s", error)
+                continue
+            with self._lock:
+                if run != self._run:
+                    return
+                self._mpv.ask("loadfile", str(path), "append-play")
+                self._queue.append(segment)
+        with self._lock:
+            if run == self._run:
+                self._loading = False
+
+    def pause(self) -> None:
+        with self._lock:
+            self._refresh()
+            if self._state == PLAYING:
+                self._mpv.ask("set_property", "pause", True)
+                self._state = PAUSED
+
+    def stop(self) -> None:
+        with self._lock:
+            self._run += 1
+            self._mpv.stop()
+            self._state, self._queue, self._loading = STOPPED, [], False
+
+    def _refresh(self) -> None:
+        """Notice the end of the broadcast."""
+        if self._state == STOPPED:
+            return
+        if not self._mpv.alive or (self._mpv.ask("get_property", "idle-active") is True and not self._loading):
+            self.stop()
+
+    def watch(self) -> None:
+        """Called every few seconds: a speaker switched off pauses the radio, like headphones pulled out."""
+        with self._lock:
+            self._refresh()
+            playing = self._state == PLAYING
+        if playing and self._speaker.sink() is None:
+            self.pause()
+
+    def state(self) -> dict:
+        connected = self._speaker.sink() is not None
+        with self._lock:
+            self._refresh()
+            at = self._mpv.ask("get_property", "playlist-pos") if self._state != STOPPED else None
+            title = self._queue[at].title if isinstance(at, int) and 0 <= at < len(self._queue) else ""
+            return {"etat": self._state, "rubrique": title, "edition": self._day, "enceinte": connected}

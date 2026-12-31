@@ -1,0 +1,30 @@
+# Séparé de LifeQuest, de Satanael et du réveil : aucun réseau, volume ni secret partagé.
+name: suzette-enceinte
+services:
+  lecteur:
+    build: .
+    image: suzette/enceinte:local
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 96
+    tmpfs: ["/tmp:size=16m,uid=1000,gid=1000,mode=700"]
+    environment:
+      ENCEINTE: ${ENCEINTE:?adresse Bluetooth de l'enceinte}
+      PULSE_SERVER: unix:/run/pulse/native
+    volumes:
+      - { type: bind, source: "${PULSE_DIR:-/run/user/1000/pulse}", target: /run/pulse, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: ./secrets, target: /run/secrets, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: ./cache, target: /cache, bind: { create_host_path: false } }
+    ports: ["127.0.0.1:${PORT_LOCAL:-8100}:8100"]
+    networks: [radio]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8100/v1/sante', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+    logging: { driver: json-file, options: { max-size: 1m, max-file: "2" } }
+networks:
+  radio: {}

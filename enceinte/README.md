@@ -1,0 +1,25 @@
+# La radio sur l'enceinte
+
+Joue la radio de The Suzette Time sur l'enceinte Bluetooth de la maison, depuis le petit serveur. Satanael (ordinateur) et,
+plus tard, l'application du téléphone ne font qu'envoyer « lecture », « pause » et « arrêt ».
+
+Fait partie de The Suzette Time, dans son propre conteneur : réseau et secrets séparés de LifeQuest, de Satanael et du
+réveil.
+
+- `lecteur/` : le programme (Python, bibliothèque standard, et mpv pour le son).
+- `compose.yaml`, `scripts/suzette-enceinte.service` : le conteneur, lancé par la session de l'utilisateur du serveur.
+- [INSTALLATION.md](INSTALLATION.md), [SECURITE.md](SECURITE.md).
+
+Tests : `python3 -m unittest discover -s tests -t .` (lancés aussi par `scripts/tests.sh` du projet).
+
+## Commandes
+Toutes demandent `Authorization: Bearer <jeton du lecteur>`.
+
+| Route | Effet |
+|---|---|
+| `GET /v1/etat` | `etat` (`lecture`, `pause`, `arret`), `rubrique`, `edition`, `enceinte` (allumée ou non) |
+| `POST /v1/lecture` | lance la radio du jour, ou reprend ; 409 `enceinte_eteinte` si l'enceinte est éteinte |
+| `POST /v1/pause`, `POST /v1/arret` | met en pause, arrête |
+| `GET /v1/emission` | liste des rubriques et de leurs fichiers, pour écouter sur un autre appareil |
+
+L'enceinte éteinte pendant l'écoute met la radio en pause. Rien ne sort jamais des haut-parleurs du serveur.

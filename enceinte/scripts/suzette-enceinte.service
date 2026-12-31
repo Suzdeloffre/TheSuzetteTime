@@ -1,0 +1,14 @@
+[Unit]
+Description=Lecteur de la radio de The Suzette Time
+After=pipewire-pulse.service
+Wants=pipewire-pulse.service
+
+[Service]
+WorkingDirectory=%h/suzette-enceinte
+ExecStart=/usr/bin/docker compose up --no-build --abort-on-container-exit
+ExecStop=/usr/bin/docker compose stop
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

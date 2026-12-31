@@ -8,6 +8,9 @@ status=0
 echo "== Serveur (pytest) =="
 ( cd serveur && .venv/bin/python -m pytest -q ) || status=1
 
+echo; echo "== Radio sur l'enceinte (unittest) =="
+( cd enceinte && python3 -m unittest discover -s tests -t . ) || status=1
+
 echo; echo "== Application (Robolectric) =="
 ( cd android && ./gradlew -q :app:testDebugUnitTest ) || status=1
 
