@@ -1,12 +1,20 @@
 package com.example.thesuzettetime.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.media3.common.Player
 import com.example.thesuzettetime.TestEdition
+import com.example.thesuzettetime.radio.RadioService
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,34 +26,49 @@ import org.robolectric.annotation.Config
 class LetterFlowTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun show(radioEnabled: Boolean, onRadio: () -> Unit) = rule.setContent {
-        SuzetteTheme {
-            LetterScreen(TestEdition.sample(), 6, radioEnabled, onStartRadio = onRadio)
-        }
-    }
-
     @Test fun openingLetter_showsJournal() { // A-06
-        show(true) {}
+        rule.setContent { SuzetteTheme { LetterScreen(TestEdition.sample(), 6, onStartRadio = {}) } }
         rule.onNodeWithTag("seal").assertIsDisplayed()
         rule.onNodeWithTag("seal").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Un train de nuit relie Paris à Berlin").assertIsDisplayed()
     }
 
-    @Test fun radioStartsOnlyWhenOptionEnabled() { // A-06
-        var started = 0
-        show(true) { started++ }
+    @Test fun A264_owlStartsThenPausesThenResumesTheRadio() {
+        var state by mutableStateOf(RadioUiState())
+        var starts = 0
+        var toggles = 0
+        rule.setContent {
+            SuzetteTheme {
+                LetterScreen(
+                    TestEdition.sample(), 6,
+                    onStartRadio = { starts++; state = RadioUiState("Titre", playing = true, loaded = true) },
+                    radio = state,
+                    onToggle = { toggles++; state = state.copy(playing = !state.playing) },
+                )
+            }
+        }
         rule.onNodeWithTag("seal").performClick()
         rule.waitForIdle()
-        assertEquals(1, started)
+        assertEquals(0, starts) // opening the letter alone plays nothing
+        val owl = rule.onNodeWithTag("owl")
+        owl.assertContentDescriptionEquals("Écouter la radio").performClick()
+        owl.assertContentDescriptionEquals("Mettre la radio en pause").performClick()
+        owl.assertContentDescriptionEquals("Écouter la radio").performClick()
+        owl.assertContentDescriptionEquals("Mettre la radio en pause")
+        assertEquals(1, starts)
+        assertEquals(2, toggles)
     }
 
-    @Test fun radioStaysOffWhenOptionDisabled() { // A-06
-        var started = 0
-        show(false) { started++ }
-        rule.onNodeWithTag("seal").performClick()
-        rule.waitForIdle()
-        assertEquals(0, started)
-        rule.onNodeWithText("Un train de nuit relie Paris à Berlin").assertIsDisplayed()
+    @Test fun A265_finishedStoppedOrOtherAudioIsNotARadioInProgress() {
+        fun state(playback: Int, id: String = "intro", count: Int = 3, play: Boolean = true) =
+            radioUiState(count, playback, id, "Titre", play, 1f)
+        assertTrue(state(Player.STATE_READY).playing)
+        assertTrue(state(Player.STATE_BUFFERING).loaded)
+        assertTrue(state(Player.STATE_READY, play = false).loaded) // paused: the owl resumes
+        assertFalse(state(Player.STATE_ENDED).loaded) // finished: the owl starts again
+        assertFalse(state(Player.STATE_IDLE).loaded) // stopped
+        assertFalse(state(Player.STATE_READY, count = 0).loaded)
+        assertFalse(state(Player.STATE_READY, id = RadioService.FILE_MEDIA_ID).loaded) // horoscope
     }
 }

@@ -130,7 +130,7 @@ class RadioService : MediaSessionService() {
         )
         RadioController(player).load(
             listOf(
-                MediaItem.Builder().setUri(Uri.parse(uri)).setMediaId("file")
+                MediaItem.Builder().setUri(Uri.parse(uri)).setMediaId(FILE_MEDIA_ID)
                     .setMediaMetadata(MediaMetadata.Builder().setTitle(title ?: "Écoute").build()).build()
             ),
             autoPlay = true,
@@ -188,6 +188,7 @@ class RadioService : MediaSessionService() {
         const val ACTION_PLAY_FILE = PREFIX + "PLAY_FILE"
         const val ACTION_STOP = PREFIX + "STOP"
         const val ACTION_TOGGLE = PREFIX + "TOGGLE"
+        const val FILE_MEDIA_ID = "file"
         const val EXTRA_URI = "uri"
         const val EXTRA_TITLE = "title"
         private const val CUSTOM_STOP = PREFIX + "CUSTOM_STOP"

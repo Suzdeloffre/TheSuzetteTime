@@ -74,9 +74,6 @@ fun SettingsScreen(
         Text("Réglages", style = MaterialTheme.typography.headlineMedium)
         header()
 
-        Section("Radio")
-        SwitchRow("Radio à l'ouverture de la lettre", draft.radioEnabled) { draft = draft.copy(radioEnabled = it) }
-
         Section("Journal")
         SwitchRow("Lettre du journal", draft.letterEnabled) { draft = draft.copy(letterEnabled = it) }
         if (draft.letterEnabled) {

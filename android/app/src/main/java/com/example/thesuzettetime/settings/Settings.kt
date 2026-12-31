@@ -19,11 +19,10 @@ const val PORTRAIT_MAX = 4000
 /** User settings. Days are ISO numbers (1 = Monday ... 7 = Sunday). Shared contract of V1: see docs/contrat-edition.md. */
 data class Settings(
     // Kept only to time the edition downloads (30 min before this hour); the wake-up itself moved to "Suzette Réveil".
-    // The old wake_mode, music_minutes and alarm_sound keys stay in the DataStore, ignored.
+    // The old wake_mode, music_minutes, alarm_sound and radio_enabled keys stay in the DataStore, ignored.
     val hour: Int = 7,
     val minute: Int = 0,
     val days: Set<DayOfWeek> = DayOfWeek.values().toSet(),
-    val radioEnabled: Boolean = true,
     val articleCount: Int = 6,
     // V1: phone voice for local sections (null = system default) and speech rate (0.5 to 2.0).
     val voiceName: String? = null,
@@ -63,7 +62,6 @@ class SettingsRepository(
         val HOUR = intPreferencesKey("hour")
         val MINUTE = intPreferencesKey("minute")
         val DAYS = intPreferencesKey("days_mask")
-        val RADIO = booleanPreferencesKey("radio_enabled")
         val ARTICLES = intPreferencesKey("article_count")
         val VOICE = stringPreferencesKey("voice_name")
         val RATE = floatPreferencesKey("speech_rate")
@@ -89,7 +87,6 @@ class SettingsRepository(
             hour = p[Keys.HOUR] ?: d.hour,
             minute = p[Keys.MINUTE] ?: d.minute,
             days = p[Keys.DAYS]?.let(::maskToDays) ?: d.days,
-            radioEnabled = p[Keys.RADIO] ?: d.radioEnabled,
             articleCount = p[Keys.ARTICLES] ?: d.articleCount,
             voiceName = p[Keys.VOICE]?.takeIf { it.isNotBlank() },
             speechRate = p[Keys.RATE] ?: d.speechRate,
@@ -117,7 +114,6 @@ class SettingsRepository(
             p[Keys.HOUR] = s.hour.coerceIn(0, 23)
             p[Keys.MINUTE] = s.minute.coerceIn(0, 59)
             p[Keys.DAYS] = daysToMask(s.days)
-            p[Keys.RADIO] = s.radioEnabled
             p[Keys.ARTICLES] = s.articleCount.coerceIn(5, 10)
             p[Keys.VOICE] = s.voiceName.orEmpty()
             p[Keys.RATE] = s.speechRate.coerceIn(0.5f, 2.0f)

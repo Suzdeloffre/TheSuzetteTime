@@ -41,7 +41,7 @@ class JournalSummaryTest {
 
     @Test fun A70_summaryIsShownInTheLetterToo() {
         val e = withSummary(ArticleSummary("Résumé du train.", listOf("franceinfo")))
-        rule.setContent { SuzetteTheme { LetterScreen(e, 6, false, {}) } }
+        rule.setContent { SuzetteTheme { LetterScreen(e, 6, {}) } }
         rule.onNodeWithTag("seal").performClickAndWait(rule)
         rule.onNodeWithText("Résumé du train.").assertIsDisplayed()
     }
