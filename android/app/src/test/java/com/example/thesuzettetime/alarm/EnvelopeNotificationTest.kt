@@ -6,10 +6,12 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import com.example.thesuzettetime.radio.RadioService
 import androidx.test.core.app.ApplicationProvider
 import com.example.thesuzettetime.ui.LetterActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -48,5 +50,26 @@ class EnvelopeNotificationTest {
         val next = shadowOf(am).nextScheduledAlarm
         assertNotNull(next)
         assertTrue(next!!.triggerAtMs > before)
+    }
+
+    @Test fun A267_listenActionStartsTheRadioService() {
+        fire()
+        val n = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single()
+        val action = n.actions.single()
+        assertEquals("Écouter", action.title.toString()) // Satanael triggers it by this exact name
+        assertEquals(com.example.thesuzettetime.R.drawable.ic_stat_owl, action.getIcon().resId)
+        val pending = shadowOf(action.actionIntent)
+        assertTrue(pending.isForegroundService)
+        assertEquals(RadioService::class.java.name, pending.savedIntent.component!!.className)
+        assertEquals(RadioService.ACTION_START_RADIO, pending.savedIntent.action)
+    }
+
+    @Test fun A268_touchingTheNotificationOpensTheLetterWithoutRadio() {
+        fire()
+        val n = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single()
+        assertTrue(shadowOf(n.contentIntent).isActivity)
+        assertEquals(LetterActivity::class.java.name, shadowOf(n.contentIntent).savedIntent.component!!.className)
+        n.contentIntent.send()
+        assertNull(shadowOf(app as android.app.Application).nextStartedService)
     }
 }

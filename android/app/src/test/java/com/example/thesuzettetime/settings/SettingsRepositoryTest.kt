@@ -32,7 +32,6 @@ class SettingsRepositoryTest {
         val s = repo.current()
         assertEquals(7, s.hour); assertEquals(0, s.minute)
         assertEquals(DayOfWeek.values().toSet(), s.days)
-        assertEquals(true, s.radioEnabled)
         assertEquals(6, s.articleCount)
     }
 
@@ -49,7 +48,7 @@ class SettingsRepositoryTest {
     @Test fun savesAndReadsBackSettings() = runBlocking { // A-02
         val wanted = Settings(
             hour = 6, minute = 45, days = setOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY),
-            radioEnabled = false, articleCount = 8,
+            articleCount = 8,
         )
         repo.save(wanted)
         assertEquals(wanted, repo.current())
@@ -79,7 +78,7 @@ class SettingsRepositoryTest {
         assertEquals("https://exemple.run.app", prefilled.current().serverUrl)
         assertEquals("jeton-long", prefilled.current().apiToken)
         // Saving other settings (blank server fields) keeps the prefilled values.
-        prefilled.save(prefilled.current().copy(radioEnabled = false, serverUrl = "", apiToken = ""))
+        prefilled.save(prefilled.current().copy(articleCount = 7, serverUrl = "", apiToken = ""))
         assertEquals("jeton-long", prefilled.current().apiToken)
         // A value typed in Settings wins.
         prefilled.save(prefilled.current().copy(serverUrl = "https://autre.run.app"))
@@ -110,5 +109,16 @@ class SettingsRepositoryTest {
         old.save(old.current())
         assertEquals(8, old.current().articleCount)
         assertEquals(true, store.data.first()[androidx.datastore.preferences.core.booleanPreferencesKey("wake_mode")])
+    }
+
+    @Test fun A270_radioOptionIsGoneAndOldKeyIsIgnored() = runBlocking {
+        assertEquals(false, "radioEnabled" in Settings::class.java.declaredFields.map { it.name })
+        val key = androidx.datastore.preferences.core.booleanPreferencesKey("radio_enabled")
+        val store = PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("radio.preferences_pb").also { it.delete() } }
+        store.edit { it[key] = false }
+        val old = SettingsRepository(store, defaultServerUrl = "", defaultApiToken = "")
+        old.save(old.current().copy(articleCount = 8))
+        assertEquals(8, old.current().articleCount)
+        assertEquals(false, store.data.first()[key]) // left alone: no destructive migration
     }
 }

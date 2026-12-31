@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,25 +30,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
 import com.example.thesuzettetime.R
 import com.example.thesuzettetime.edition.Edition
+import com.example.thesuzettetime.radio.RadioService
 
-/** State of the radio bar, fed by the MediaController. */
-data class RadioUiState(val title: String? = null, val playing: Boolean = false, val speed: Float = 1f)
+/** State of the radio bar, fed by the MediaController. [loaded]: the journal radio can be paused or resumed. */
+data class RadioUiState(val title: String? = null, val playing: Boolean = false, val speed: Float = 1f, val loaded: Boolean = false)
+
+/** A finished or stopped queue, or a single file (horoscope), is not a radio in progress: the owl then starts the radio. */
+fun radioUiState(count: Int, playbackState: Int, mediaId: String?, title: String?, playWhenReady: Boolean, speed: Float): RadioUiState {
+    val loaded = count > 0 && mediaId != RadioService.FILE_MEDIA_ID &&
+        (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_READY)
+    return RadioUiState(title.takeIf { loaded }, loaded && playWhenReady, speed, loaded)
+}
 
 /**
  * Envelope with a wax seal. Touching the seal opens the letter, then shows the front page.
- * The radio starts (via [onStartRadio]) only when [radioEnabled] is true.
+ * Nothing starts the radio but the owl of the opened letter (via [onStartRadio]); it then pauses and resumes it.
  */
 @Composable
 fun LetterScreen(
     edition: Edition,
     maxArticles: Int,
-    radioEnabled: Boolean,
     onStartRadio: () -> Unit,
     radio: RadioUiState = RadioUiState(),
     onToggle: () -> Unit = {},
@@ -58,17 +69,14 @@ fun LetterScreen(
     Column(Modifier.fillMaxSize().background(Steampunk.Paper)) {
         Crossfade(opened, modifier = Modifier.weight(1f), label = "letter") { isOpen ->
             if (!isOpen) {
-                Envelope(onSealTouched = {
-                    opened = true
-                    if (radioEnabled) onStartRadio()
-                })
+                Envelope(onSealTouched = { opened = true })
             } else {
                 AnimatedVisibility(visible = true, enter = fadeIn()) {
                     JournalScreen(edition, maxArticles)
                 }
             }
         }
-        if (opened && radioEnabled) RadioBar(radio, onToggle, onNext, onSpeed)
+        if (opened) RadioBar(radio, onStartRadio, onToggle, onNext, onSpeed)
     }
 }
 
@@ -93,23 +101,36 @@ private fun Envelope(onSealTouched: () -> Unit) {
     }
 }
 
+/** Bottom bar of the letter: Gargouille the owl starts, pauses and resumes the radio (she reads by candlelight while it plays). */
 @Composable
-fun RadioBar(state: RadioUiState, onToggle: () -> Unit, onNext: () -> Unit, onSpeed: () -> Unit) {
-    // Title on its own line: next to three buttons it was squeezed to a few letters per line on a phone.
-    Column(Modifier.fillMaxWidth().background(Steampunk.Ink).padding(8.dp).testTag("radio_bar")) {
-        Text(
-            state.title ?: "Radio", color = Steampunk.Paper, style = MaterialTheme.typography.titleMedium,
-            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+fun RadioBar(state: RadioUiState, onStart: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit, onSpeed: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Steampunk.Ink).padding(8.dp).testTag("radio_bar"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val label = if (state.playing) "Gargouille : mettre la radio en pause" else "Gargouille : écouter la radio"
+        Gargouille(
+            reading = state.playing,
+            modifier = Modifier
+                .height(80.dp)
+                .testTag("owl")
+                .semantics { contentDescription = label }
+                .clickable(role = Role.Button, onClick = { if (state.loaded) onToggle() else onStart() }),
         )
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(onClick = onToggle, modifier = Modifier.weight(1f)) { Text(if (state.playing) "Pause" else "Reprendre") }
-            Button(onClick = onNext, modifier = Modifier.weight(1f)) { Text("Suivante") }
-            OutlinedButton(onClick = onSpeed) { Text("x${state.speed}") }
+        // Title on its own line: next to the buttons it was squeezed to a few letters per line on a phone.
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (state.loaded) state.title ?: "Radio" else "Touchez Gargouille pour écouter la radio.",
+                color = Steampunk.Paper, style = MaterialTheme.typography.titleMedium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (state.loaded) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onNext) { Text("Suivante") }
+                    OutlinedButton(onClick = onSpeed) { Text("x${state.speed}") }
+                }
+            }
         }
     }
 }

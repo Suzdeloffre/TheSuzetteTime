@@ -56,4 +56,9 @@ class SettingsScreenTest {
         rule.onNodeWithTag("save_settings").performScrollTo().performClick()
         assertEquals("J'aime la nature.", saved?.readerPortrait)
     }
+
+    @Test fun A269_noRadioOptionOnScreen() {
+        rule.setContent { SuzetteTheme { SettingsScreen(Settings(), emptyList(), {}) } }
+        rule.onNodeWithText("Radio à l'ouverture", substring = true).assertDoesNotExist()
+    }
 }
