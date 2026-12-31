@@ -53,7 +53,7 @@ réglages de l'application. Choix V1 : plus simple et gratuit que Firebase Authe
 | `GET /v1/editions/{date}/fichiers/{chemin}` | Fichier de l'édition : audio (`audio/…`), `rapport.md`, `rapport.json` |
 | `GET /v1/rapports?jours=90` | Liste des dates disponibles avec le résumé de l'entonnoir |
 | `PUT /v1/profil` | Corps JSON : `naissance` (`date`, `heure`, `lieu`, `latitude`, `longitude`, `fuseau`) ou `null`, `meteo` (`lieu`, `latitude`, `longitude`), `nombre_articles`, `portrait` (texte libre de la lectrice, 4 000 caractères au plus : goûts, attentes, sources ; guide le tri et la rédaction). Stocké côté serveur hors du dépôt Git ; remplace `config/naissance.yaml` |
-| `PUT /v1/retours/{article_id}` | Vote 👍 / 👎 sur un article (F28). Corps JSON : `{"vote": 1 \| -1 \| 0, "date": "AAAA-MM-JJ", "theme": "...", "source": "..."}` ; `0` annule le vote. `article_id` est l'`id` de l'article dans `edition.json` (lettres, chiffres, `-`, `_`, 64 caractères au plus). Réponse `{"ok": true}` ; 422 si le corps est invalide. Un nouveau vote sur le même article remplace le précédent. Stocké dans `retours.json` (`{"votes": {id: {article_id, vote, date, theme, source}}}`) |
+| `PUT /v1/retours/{article_id}` | Vote 👍 / 👎 sur un article (F28). Corps JSON : `{"vote": 1 \| -1 \| 0, "date": "AAAA-MM-JJ", "theme": "...", "source": "...", "raison": "...", "titre": "..."}` (`raison` et `titre` facultatifs, voir « Raisons du vote ») ; `0` annule le vote. `article_id` est l'`id` de l'article dans `edition.json` (lettres, chiffres, `-`, `_`, 64 caractères au plus). Réponse `{"ok": true}` ; 422 si le corps est invalide. Un nouveau vote sur le même article remplace le précédent. Stocké dans `retours.json` (`{"votes": {id: {article_id, vote, date, theme, source, raison, titre}}}`) |
 | `GET /v1/retours` | Relit `retours.json` : `{"votes": {...}}` (vide : `{"votes": {}}`) |
 
 Dans `edition.json` servi par l'API, `radio.segments[].audio` et `report.*` restent des chemins relatifs :
@@ -105,3 +105,35 @@ Sans serveur configuré, l'édition de démonstration compte comme présente.
 | `audio` | objet ou `null` | Même format qu'un segment radio : `audio`, `duration_s`, `subtitles[]` |
 | `disclaimer` | texte | « Divertissement, rédigé par l'IA » (ou « … calculé d'après les astres » sans IA) |
 | `ai` | booléen | `false` si la chronique a été écrite par modèle (quota épuisé) |
+
+
+## Raisons du vote (31/12/2026)
+
+Après un 👍 ou un 👎, l'application ouvre une liste déroulante facultative : on choisit **une** raison puis on valide
+(« Sans raison » est possible). La raison voyage dans `raison` (identifiant ci-dessous, ou absente) ; `titre` est le titre
+de l'article (200 caractères au plus), gardé pour les évolutions suivantes. Le serveur refuse (422) un identifiant inconnu
+ou une raison 👍 sur un vote 👎 (et l'inverse).
+
+| Vote | `raison` | Libellé affiché | Effet sur les poids |
+|---|---|---|---|
+| 👎 | `pas_mon_sujet` | pas mon sujet | famille **et** source, comme un vote sans raison |
+| 👎 | `trop_court` | trop court | source seulement |
+| 👎 | `manque_contexte` | pas assez de contexte | source seulement |
+| 👎 | `superficiel` | superficiel | source seulement |
+| 👎 | `confus` | confus ou mal expliqué | source seulement |
+| 👎 | `partial` | partial | source seulement |
+| 👎 | `liste` | liste | source seulement |
+| 👎 | `pub` | pub | source seulement |
+| 👎 | `deja_vu` | déjà vu | aucun (compté seulement) |
+| 👎 | `trop_loin` | trop loin de moi | aucun (compté seulement) |
+| 👍 | `bon_sujet` | bon sujet | famille **et** source, comme un vote sans raison |
+| 👍 | `interessant` | intéressant | famille **et** source |
+| 👍 | `complet` | complet | source seulement |
+| 👍 | `original` | original | source seulement |
+| 👍 | `instructif` | instructif | source seulement |
+| 👍 | `bien_raconte` | bien raconté | source seulement |
+| 👍 | `utile` | utile au quotidien | source seulement |
+| 👍 | `leger` | léger | source seulement |
+
+Sans raison, un vote agit comme avant (famille et source). Les votes déjà enregistrés n'ont pas de raison.
+Le rapport de génération compte les raisons par famille et par source.
