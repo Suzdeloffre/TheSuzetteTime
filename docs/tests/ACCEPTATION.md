@@ -320,3 +320,18 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-245 | F34 | Mots des textes radio du 12 au 23/12 (IA, Bercy, Netanyahu…) | Lexique appliqué, « Louis XI » et « j'ai » inchangés | Auto: test_A245_* | V4 |
 | A-246 | F6, F29, F34 | Écouter l'édition suivante sur le téléphone | Année juste, rappels seulement pour de vraies suites, mots ajoutés bien prononcés | Manuel | V4 |
 | A-252 | F31, F29 | Mise à jour de 9 h 30 : un nouvel article partage seulement une étiquette avec un article du jour, puis un autre partage des noms propres | Le premier ne rejoint pas le dossier (avant : une étiquette suffisait) ; le second le complète ; un texte quasi identique (≥ 0,90) le complète aussi | Auto: test_suivis_annees_23_12.py::test_A252_* | V4 |
+
+## V4 — Téléchargements simultanés et radio incomplète (bug du 29/12, `EditionConcurrencyTest`)
+
+| ID | Exigence | Étapes | Résultat attendu | Type | Version |
+|---|---|---|---|---|---|
+| A-253 | F31, F32 | Deux téléchargements lancés en même temps | Édition complète, chaque fichier demandé une seule fois | Auto: EditionConcurrencyTest#A253_* | V4 |
+| A-254 | F31, F32 | La radio se charge pendant un téléchargement | Elle attend et reçoit toutes les rubriques | Auto: EditionConcurrencyTest#A254_* | V4 |
+| A-255 | F31 | Nouvelle révision avec un fichier audio vide | Rangement refusé, ancienne édition conservée | Auto: EditionConcurrencyTest#A255_* | V4 |
+| A-256 | F32 | Premier téléchargement avec un fichier audio vide | Rien n'est rangé, aucun dossier temporaire ne reste | Auto: EditionConcurrencyTest#A256_* | V4 |
+| A-257 | F31, F32 | Édition du 29/12 (clôture et `intro.part` seuls), même révision sur le serveur | Retéléchargée et complète | Auto: EditionConcurrencyTest#A257_* | V4 |
+| A-258 | F32 | Fichier audio local vide | Édition jugée incomplète et retéléchargée | Auto: EditionConcurrencyTest#A258_* | V4 |
+| A-259 | F32 | Lancer la radio avec une édition locale incomplète | Réparée avant le début de la radio | Auto: EditionConcurrencyTest#A259_* | V4 |
+| A-260 | F32 | Même cas, serveur en erreur | « Radio incomplète » annoncée, puis les rubriques présentes | Auto: EditionConcurrencyTest#A260_* | V4 |
+| A-261 | F31 | Restes d'un téléchargement interrompu | Supprimés au téléchargement suivant | Auto: EditionConcurrencyTest#A261_* | V4 |
+| A-262 | F31 | Effacer l'historique pendant un téléchargement | L'effacement attend la fin, rien ne reste | Auto: EditionConcurrencyTest#A262_* | V4 |

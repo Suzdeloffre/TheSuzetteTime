@@ -8,5 +8,7 @@
 - [2026-12-18 — Séparer le réveil et l'intégrer à LifeQuest](2026-12-18-separation-reveil.md) : état, couplages, prononciation, trois solutions.
 - [2026-12-18 — Bilan : Suzette Réveil et horoscope hebdomadaire](2026-12-18-bilan-reveil-horoscope.md) : ce qui est fait, vérifié, à faire ; agents.
 - [2026-12-23 — Journal : suivis, années, prononciation](2026-12-23-suivis-annees-prononciation.md) : faux « Nous vous en parlions », « 1926 », 31 mots ajoutés au lexique.
+- [2026-12-31 — Poids et votes 👍/👎](2026-12-31-poids-et-votes.md) : effet des 93 votes sur les familles de thèmes, plafonds, anomalies, recommandations.
+- [2026-12-31 — Radio du 29/12 réduite à la clôture](2026-12-31-radio-du-29-12.md) : téléchargements simultanés, correctif, 57 mots au lexique.
 - Spécification V3 : [../evolutions-v3.md](../evolutions-v3.md) (exigences F40 à F45, 10 au 14 décembre).
 - Spécification V2 : [../evolutions-v2.md](../evolutions-v2.md) (décisions du 9 décembre).
