@@ -19,7 +19,7 @@ object RadioPlaylist {
      * V1 ids and V2/V3 ids never mix in one edition, so a single list is consistent with both.
      */
     private val INSERT_ORDER = listOf(
-        "intro", "meteo", "actualites", "dossier_1", "dossier_2", "dossier_3", "en_bref",
+        "radio_incomplete", "intro", "meteo", "actualites", "dossier_1", "dossier_2", "dossier_3", "en_bref",
         "horoscope", "horoscope_semaine", "cloture",
     )
 

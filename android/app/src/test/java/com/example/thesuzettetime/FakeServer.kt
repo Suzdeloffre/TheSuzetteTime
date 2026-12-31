@@ -8,7 +8,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 data class SeenRequest(val method: String, val path: String, val authorization: String?, val headers: Map<String, List<String>>, val body: String)
 
 /** Local HTTP server standing in for the Suzette server (JDK only, no extra dependency). */
-class FakeServer(private val routes: (SeenRequest) -> Pair<Int, ByteArray>) {
+class FakeServer(
+    /** Serves requests in parallel when set; by default they are served one at a time. */
+    executor: java.util.concurrent.Executor? = null,
+    private val routes: (SeenRequest) -> Pair<Int, ByteArray>,
+) {
     val requests = CopyOnWriteArrayList<SeenRequest>()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { ex ->
@@ -21,6 +25,7 @@ class FakeServer(private val routes: (SeenRequest) -> Pair<Int, ByteArray>) {
             ex.sendResponseHeaders(code, if (body.isEmpty()) -1 else body.size.toLong())
             if (body.isNotEmpty()) ex.responseBody.use { it.write(body) } else ex.close()
         }
+        this.executor = executor
         start()
     }
     val url: String get() = "http://127.0.0.1:${server.address.port}"
