@@ -7,6 +7,7 @@ Fait partie de The Suzette Time, dans son propre conteneur : réseau et secrets 
 Gargouille.
 
 - `lecteur/` : le programme (Python, bibliothèque standard, et mpv pour le son).
+- `hote/` : hors Docker, lit le bouton de l'enceinte (`touches.py`) ; un appui met en pause ou reprend, deux arrêtent.
 - `compose.yaml`, `scripts/suzette-enceinte.service` : le conteneur, lancé par la session de l'utilisateur du serveur.
 - [INSTALLATION.md](INSTALLATION.md), [SECURITE.md](SECURITE.md).
 
@@ -22,6 +23,8 @@ Toutes demandent `Authorization: Bearer <jeton du lecteur>`.
 | `POST /v1/lecture` avec `{"rubrique": titre, "secondes": n}` | commence à cet endroit : la radio vient d'un autre appareil |
 | `POST /v1/pause` | met en pause |
 | `POST /v1/arret` | arrête ; `reprise` donne la rubrique et les secondes où elle en était |
+| `POST /v1/touche` | bouton de l'enceinte : pause ou reprise ; ne démarre jamais la radio |
+| `POST /v1/touche/double` | deux appuis : arrêt complet |
 | `GET /v1/emission` | liste des rubriques et de leurs fichiers, pour écouter sur un autre appareil |
 
 L'enceinte éteinte pendant l'écoute met la radio en pause. Rien ne sort jamais des haut-parleurs du serveur.

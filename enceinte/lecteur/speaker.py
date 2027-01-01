@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import socket
 import subprocess
 import threading
 import time
 from pathlib import Path
+
+CLIENT = "The Suzette Time"   # Gargouille recognises the radio by this name
 
 
 class Speaker:
@@ -26,6 +30,16 @@ class Speaker:
                 return fields[1]
         return None
 
+    def busy(self) -> bool:
+        """True while another program sends sound to the speaker (the alarm of Gargouille)."""
+        try:
+            out = subprocess.run(["pactl", "list", "sink-inputs"], capture_output=True, text=True, timeout=5,
+                                 env={**os.environ, "LC_ALL": "C.UTF-8"})
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return any("Corked: no" in block and f'application.name = "{CLIENT}"' not in block
+                   for block in re.split(r"^Sink Input #", out.stdout, flags=re.MULTILINE)[1:])
+
 
 class Mpv:
     """One mpv process, driven through its JSON socket."""
@@ -40,7 +54,7 @@ class Mpv:
         self._path.unlink(missing_ok=True)
         self._process = subprocess.Popen(
             [self._command, "--no-config", "--idle=yes", "--no-video", "--no-terminal", "--ytdl=no",
-             "--load-scripts=no", "--ao=pulse", f"--audio-device=pulse/{sink}", "--audio-client-name=The Suzette Time",
+             "--load-scripts=no", "--ao=pulse", f"--audio-device=pulse/{sink}", f"--audio-client-name={CLIENT}",
              f"--input-ipc-server={self._path}"], stdin=subprocess.DEVNULL)
         for _ in range(100):
             if self._path.exists() or self._process.poll() is not None:

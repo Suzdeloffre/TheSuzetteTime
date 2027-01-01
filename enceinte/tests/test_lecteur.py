@@ -55,6 +55,9 @@ class FakeSpeaker:
     def sink(self):
         return "bluez_output.X.1" if self.on else None
 
+    def busy(self):
+        return False
+
 
 class FakeMpv:
     def __init__(self):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from datetime import date
 
 from .edition import EditionError, Editions, Segment
@@ -10,6 +11,7 @@ from .edition import EditionError, Editions, Segment
 log = logging.getLogger("lecteur")
 
 PLAYING, PAUSED, STOPPED = "lecture", "pause", "arret"
+BUTTON_RESUME = 30 * 60   # seconds: later, the key was certainly pressed for something else
 
 
 class SpeakerOff(Exception):
@@ -17,8 +19,9 @@ class SpeakerOff(Exception):
 
 
 class Radio:
-    def __init__(self, editions: Editions, speaker, mpv, today=date.today):
+    def __init__(self, editions: Editions, speaker, mpv, today=date.today, clock=time.monotonic):
         self._editions, self._speaker, self._mpv, self._today = editions, speaker, mpv, today
+        self._clock, self._paused_at = clock, 0.0
         self._lock = threading.RLock()
         self._state = STOPPED
         self._day = ""
@@ -105,7 +108,7 @@ class Radio:
             self._refresh()
             if self._state == PLAYING:
                 self._mpv.ask("set_property", "pause", True)
-                self._state = PAUSED
+                self._state, self._paused_at = PAUSED, self._clock()
                 log.info("pause")
 
     def stop(self) -> None:
@@ -115,6 +118,21 @@ class Radio:
             self._run += 1
             self._mpv.stop()
             self._state, self._queue, self._loading = STOPPED, [], False
+
+    def button(self, twice: bool = False) -> None:
+        """The play/pause key of the speaker: once pauses or resumes, twice stops. It never starts a radio, and never
+        resumes one under the alarm of Gargouille, which the same key stops."""
+        with self._lock:
+            self._refresh()
+            state, since = self._state, self._clock() - self._paused_at
+        if state == STOPPED:
+            return
+        if twice:
+            self.stop()
+        elif state == PLAYING:
+            self.pause()
+        elif since < BUTTON_RESUME and not self._speaker.busy():
+            self.play()
 
     def _refresh(self) -> None:
         """Notice the end of the broadcast."""

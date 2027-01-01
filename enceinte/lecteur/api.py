@@ -95,7 +95,7 @@ def make_server(address: tuple[str, int], token: str, radio: Radio, editions: Ed
         def do_POST(self) -> None:
             if not self._allowed():
                 return
-            if self.path not in ("/v1/lecture", "/v1/pause", "/v1/arret"):
+            if self.path not in ("/v1/lecture", "/v1/pause", "/v1/arret", "/v1/touche", "/v1/touche/double"):
                 return self._json(404, {"erreur": "Introuvable"})
             try:
                 at = self._start_at()
@@ -109,6 +109,8 @@ def make_server(address: tuple[str, int], token: str, radio: Radio, editions: Ed
                     radio.play(*at)
                 elif self.path == "/v1/pause":
                     radio.pause()
+                elif self.path.startswith("/v1/touche"):
+                    radio.button(twice=self.path.endswith("/double"))
                 else:
                     extra = {"reprise": radio.leave()}
                 self._json(200, radio.state() | extra)

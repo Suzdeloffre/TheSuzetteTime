@@ -11,3 +11,5 @@ même résultat. Le lecteur interne du téléphone et celui de Satanael avaient 
   début de celle-ci. Identique ou serveur injoignable : il reprend la pause. Il journalise lecture, pause, reprise et arrêt (A-339).
 - Téléphone : la radio en pause et sa notification disparaissent quand une édition plus récente arrive (A-340).
 - Conséquence : mettre en pause la radio de la veille alors que celle du jour est déjà là y met fin.
+
+**Ajout du même jour : le bouton de l'enceinte.** Un appui met la radio en pause ou la reprend, deux appuis l'arrêtent (A-341 à A-344).

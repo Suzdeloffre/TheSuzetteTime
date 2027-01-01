@@ -1,0 +1,11 @@
+[Unit]
+Description=Bouton de l'enceinte : pause et arrêt de la radio de The Suzette Time
+
+[Service]
+ExecStart=/usr/bin/python3 %h/suzette-enceinte/hote/touches.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
