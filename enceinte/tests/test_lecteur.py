@@ -3,6 +3,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import date
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -89,7 +90,8 @@ class Base(unittest.TestCase):
         self.addCleanup(self.suzette.close)
         self.editions = Editions(self.suzette.url, SUZETTE, self.cache, timeout=3)
         self.speaker, self.mpv = FakeSpeaker(), FakeMpv()
-        self.radio = Radio(self.editions, self.speaker, self.mpv)
+        self.today = date(2026, 12, 31)
+        self.radio = Radio(self.editions, self.speaker, self.mpv, lambda: self.today)
 
     def wait(self, condition):
         for _ in range(200):
@@ -164,6 +166,29 @@ class RadioTest(Base):
         self.speaker.on = False
         self.radio.watch()
         self.assertEqual((self.radio.state()["etat"], self.mpv.props["pause"]), ("pause", True))
+
+    def test_A339_paused_yesterday_gives_way_to_the_new_edition(self):
+        self.radio.play()
+        self.wait(lambda: not self.radio._loading)
+        self.radio.pause()
+        self.today, self.suzette.edition = date(2027, 1, 1), edition("2027-01-01")
+        self.radio.play()
+        self.wait(lambda: not self.radio._loading)
+        state = self.radio.state()
+        self.assertEqual((state["etat"], state["edition"]), ("lecture", "2027-01-01"))
+        self.assertNotIn("pause", self.mpv.props)  # a new player, started from the beginning
+
+    def test_A339_paused_yesterday_goes_on_without_a_newer_edition(self):
+        self.radio.play()
+        self.wait(lambda: not self.radio._loading)
+        self.radio.pause()
+        self.today = date(2027, 1, 1)
+        self.radio.play()                     # past midnight, nothing new yet
+        self.assertEqual((self.mpv.reloads, self.mpv.props["pause"]), (1, False))
+        self.radio.pause()
+        self.suzette.close()
+        self.radio.play()                     # server away
+        self.assertEqual((self.mpv.reloads, self.radio.state()["edition"]), (2, "2026-12-31"))
 
     def test_speaker_back_is_opened_again(self):
         self.radio.play()

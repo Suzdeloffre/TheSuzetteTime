@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from datetime import date
 
 from .edition import EditionError, Editions, Segment
 
@@ -16,8 +17,8 @@ class SpeakerOff(Exception):
 
 
 class Radio:
-    def __init__(self, editions: Editions, speaker, mpv):
-        self._editions, self._speaker, self._mpv = editions, speaker, mpv
+    def __init__(self, editions: Editions, speaker, mpv, today=date.today):
+        self._editions, self._speaker, self._mpv, self._today = editions, speaker, mpv, today
         self._lock = threading.RLock()
         self._state = STOPPED
         self._day = ""
@@ -26,11 +27,13 @@ class Radio:
         self._loading = False
 
     def play(self, title: str | None = None, seconds: float = 0) -> None:
-        """Start the broadcast of the day, or go on where it was paused. With the title of a section, start
-        there: the radio was being heard on another device."""
+        """Start the broadcast of the day, or go on where it was paused, unless a newer edition came out
+        meanwhile. With the title of a section, start there: the radio was being heard on another device."""
         sink = self._speaker.sink()
         if sink is None:
             raise SpeakerOff
+        if title is None:
+            self._drop_outdated()
         with self._lock:
             self._refresh()
             if title is not None:
@@ -43,6 +46,7 @@ class Radio:
                 self._mpv.ask("ao-reload")
                 self._mpv.ask("set_property", "pause", False)
                 self._state = PLAYING
+                log.info("reprise de l'édition du %s", self._day)
                 return
             self._run += 1
             run = self._run
@@ -61,8 +65,24 @@ class Radio:
             self._mpv.ask("loadfile", str(first), "append-play", -1, {"start": f"{seconds:.1f}"})
             self._day, self._queue, self._state = day, [segments[0]], PLAYING
             self._loading = len(segments) > 1
+            log.info("lecture de l'édition du %s", day)
         if self._loading:
             threading.Thread(target=self._load_rest, args=(run, segments[1:]), daemon=True).start()
+
+    def _drop_outdated(self) -> None:
+        """A radio left paused yesterday must not come back once today's edition is out."""
+        with self._lock:
+            run, day = self._run, self._day
+            if self._state != PAUSED or day >= self._today().isoformat():
+                return
+        try:
+            latest, _ = self._editions.latest()   # network: outside the lock
+        except EditionError:
+            return                                # better the old one than nothing
+        with self._lock:
+            if latest > day and run == self._run and self._state == PAUSED:
+                log.info("édition du %s abandonnée : celle du %s est parue", day, latest)
+                self.stop()
 
     def _load_rest(self, run: int, segments: list[Segment]) -> None:
         for segment in segments:
@@ -86,9 +106,12 @@ class Radio:
             if self._state == PLAYING:
                 self._mpv.ask("set_property", "pause", True)
                 self._state = PAUSED
+                log.info("pause")
 
     def stop(self) -> None:
         with self._lock:
+            if self._state != STOPPED:
+                log.info("arrêt")
             self._run += 1
             self._mpv.stop()
             self._state, self._queue, self._loading = STOPPED, [], False

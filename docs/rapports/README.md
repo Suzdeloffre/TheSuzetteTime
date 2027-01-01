@@ -16,3 +16,4 @@ Le réveil (Suzette Réveil) est devenu le projet Gargouille le 31/12/2026 ; les
 - Spécification V2 : [../evolutions-v2.md](../evolutions-v2.md) (décisions du 9 décembre).
 - [2026-12-31 — Sortie de la radio : téléphone ou enceinte](2026-12-31-sortie-de-la-radio.md)
 - [2026-12-31 — Raisons du vote](2026-12-31-raisons-du-vote.md)
+- [01/01/2027 : la radio de la veille revenait](2027-01-01-radio-de-la-veille.md)

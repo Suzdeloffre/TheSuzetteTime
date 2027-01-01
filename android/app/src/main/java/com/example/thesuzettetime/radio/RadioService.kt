@@ -25,6 +25,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.thesuzettetime.R
+import com.example.thesuzettetime.edition.EditionEvents
+import com.example.thesuzettetime.edition.EditionOrigin
 import com.example.thesuzettetime.edition.EditionSources
 import com.example.thesuzettetime.settings.settingsRepository
 import com.example.thesuzettetime.ui.radioUiState
@@ -47,6 +49,8 @@ class RadioService : MediaSessionService() {
     private lateinit var speech: SpeechRenderer
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var radioJob: Job? = null
+    /** Date of the edition in the queue; null for a single file or an empty queue. */
+    private var queuedDate: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -66,10 +70,29 @@ class RadioService : MediaSessionService() {
             PiperSpeech(cacheDir, { SherpaVoice.load(this) }, { settingsRepository().current() }),
             LocalSpeech(this),
         )
+        player.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) scope.launch { dropOutdated() }
+            }
+        })
+        scope.launch { EditionEvents.version.collect { dropOutdated() } }
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this)
                 .setNotificationId(NOTIFICATION_ID).setChannelId(CHANNEL_ID).setChannelName(R.string.app_name).build()
         )
+    }
+
+    /**
+     * A radio left paused must not come back once a newer edition is on the phone: the notification, the letter and
+     * the computer (KDE Connect) would all resume yesterday's. Nothing is cut while it plays.
+     */
+    private suspend fun dropOutdated() {
+        val queued = queuedDate ?: return
+        if (player.playWhenReady) return
+        val latest = EditionSources.get(this).loadLocal()
+        if (latest.origin != EditionOrigin.CACHE || latest.edition.date <= queued) return
+        // Things may have changed while the edition was being read.
+        if (queuedDate == queued && !player.playWhenReady) stopAll()
     }
 
     private fun stopButton(): CommandButton =
@@ -156,6 +179,7 @@ class RadioService : MediaSessionService() {
     private fun playFile(uri: String?, title: String?) {
         if (uri.isNullOrBlank()) return
         radioJob?.cancel()
+        queuedDate = null
         player.setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true
         )
@@ -176,9 +200,11 @@ class RadioService : MediaSessionService() {
             player.setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true
             )
-            val built = withContext(Dispatchers.IO) { RadioPlaylist.build(EditionSources.get(this@RadioService).loadToday().edition) }
+            val edition = EditionSources.get(this@RadioService).loadToday().edition
+            val built = withContext(Dispatchers.IO) { RadioPlaylist.build(edition) }
             // The first sections must come first: render the leading local ones before starting.
             val items = renderLeading(built)
+            queuedDate = edition.date
             // Server sections start at once; sections without audio are rendered in the background and inserted when ready.
             RadioLoader(player) { item -> speech.synthesize(item.id, item.localText!!)?.let { Uri.fromFile(it) } }
                 .start(this, items, autoPlay, at)
@@ -200,6 +226,7 @@ class RadioService : MediaSessionService() {
 
     private fun stopAll() {
         radioJob?.cancel()
+        queuedDate = null
         player.stop()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
