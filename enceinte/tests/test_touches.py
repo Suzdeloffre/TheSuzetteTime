@@ -3,9 +3,11 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from hote import touches
 from lecteur.radio import Radio
+from lecteur.speaker import Speaker
 from tests.test_lecteur import ApiTest as _Api, Base
 
 
@@ -80,6 +82,17 @@ class ButtonTest(Base):
         self.assertEqual(self.state(), "pause")
         self.radio.play()                          # asked from a device: always
         self.assertEqual(self.state(), "lecture")
+
+
+class BusyTest(unittest.TestCase):
+    def busy(self, *names):
+        out = "".join(f'Sink Input #{i}\n\tCorked: no\n\t\tapplication.name = "{n}"\n' for i, n in enumerate(names))
+        with mock.patch("lecteur.speaker.subprocess.run", return_value=mock.Mock(stdout=out)):
+            return Speaker("AA:BB:CC:DD:EE:FF").busy()
+
+    def test_A345_the_inaudible_sound_of_the_night_is_not_the_alarm(self):
+        self.assertFalse(self.busy("Gargouille veille", "The Suzette Time"))
+        self.assertTrue(self.busy("Gargouille veille", "Gargouille"))
 
 
 class ButtonApiTest(_Api):

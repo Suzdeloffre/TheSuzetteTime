@@ -367,3 +367,4 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-342 | F38 | Un appui pendant la radio, encore un, puis deux ; un appui sans radio | Pause, reprise, arrêt complet ; sans radio, rien ne démarre | Auto: enceinte/tests/test_touches.py::test_A342_* | V4 |
 | A-343 | F38 | Un appui pendant que Gargouille sonne, ou plus de 30 min après la pause | La radio en pause ne repart pas | Auto: enceinte/tests/test_touches.py::test_A343_* | V4 |
 | A-344 | F38 | Avec la Flip 6 : un appui, encore un, puis deux appuis rapprochés | Pause, reprise, arrêt | Manuel | V4 |
+| A-345 | F38 | Radio en pause pendant que Gargouille joue son son inaudible de la nuit, puis son réveil | Le bouton reprend la radio dans le premier cas, pas dans le second | Auto: enceinte/tests/test_touches.py::test_A345_* | V4 |

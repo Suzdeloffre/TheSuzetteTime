@@ -27,4 +27,7 @@ Toutes demandent `Authorization: Bearer <jeton du lecteur>`.
 | `POST /v1/touche/double` | deux appuis : arrêt complet |
 | `GET /v1/emission` | liste des rubriques et de leurs fichiers, pour écouter sur un autre appareil |
 
+Le son inaudible de Gargouille (« Gargouille veille »), qui garde l'enceinte allumée la nuit, ne compte pas comme une
+enceinte occupée.
+
 L'enceinte éteinte pendant l'écoute met la radio en pause. Rien ne sort jamais des haut-parleurs du serveur.
