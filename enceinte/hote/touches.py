@@ -17,6 +17,7 @@ from pathlib import Path
 log = logging.getLogger("touches")
 EVENT = struct.Struct("llHHi")   # struct input_event: timeval, type, code, value
 EV_KEY = 1
+RESCAN = 10      # seconds between two searches of the speaker; its keys are read at once
 # KEY_PAUSE, KEY_PLAYPAUSE, KEY_PLAYCD, KEY_PAUSECD, KEY_PLAY
 TOGGLE = {119, 164, 200, 201, 207}
 # The speaker itself turns two quick presses into "next track": KEY_NEXTSONG
@@ -120,10 +121,10 @@ def main() -> None:
     listener = Listener(Keys(player.press))
     scanned = 0.0
     while True:
-        if time.monotonic() - scanned >= 2:
+        if time.monotonic() - scanned >= RESCAN:
             listener.rescan()
             scanned = time.monotonic()
-        listener.step(2)
+        listener.step(RESCAN)
 
 
 if __name__ == "__main__":
