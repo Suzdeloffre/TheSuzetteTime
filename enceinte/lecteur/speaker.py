@@ -11,7 +11,6 @@ import time
 from pathlib import Path
 
 CLIENT = "The Suzette Time"   # Gargouille recognises the radio by this name
-KEEP_AWAKE = "Gargouille veille"   # inaudible sound of Gargouille at night: the speaker is not busy
 
 
 class Speaker:
@@ -38,8 +37,7 @@ class Speaker:
                                  env={**os.environ, "LC_ALL": "C.UTF-8"})
         except (OSError, subprocess.TimeoutExpired):
             return False
-        ours = [f'application.name = "{name}"' for name in (CLIENT, KEEP_AWAKE)]
-        return any("Corked: no" in block and not any(name in block for name in ours)
+        return any("Corked: no" in block and f'application.name = "{CLIENT}"' not in block
                    for block in re.split(r"^Sink Input #", out.stdout, flags=re.MULTILINE)[1:])
 
 
