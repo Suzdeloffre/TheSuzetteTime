@@ -102,7 +102,12 @@ object EditionDownloadScheduler {
      * phone off at download time). Does nothing without a server.
      */
     fun downloadNowIfMissing(context: Context, s: Settings, localDate: String?, today: LocalDate = LocalDate.now()) {
-        if (s.serverUrl.isBlank() || localDate == today.toString()) return
+        if (localDate != today.toString()) downloadNow(context, s)
+    }
+
+    /** Asks the server now for the latest revision; queued only once. Does nothing without a server. */
+    fun downloadNow(context: Context, s: Settings) {
+        if (s.serverUrl.isBlank()) return
         val request = OneTimeWorkRequestBuilder<EditionDownloadWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)

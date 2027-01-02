@@ -5,10 +5,14 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.example.thesuzettetime.edition.EditionDownloadScheduler
 import com.example.thesuzettetime.settings.Settings
 import com.example.thesuzettetime.settings.settingsRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -49,7 +53,9 @@ class LetterAlarmTest {
         assertEquals(1, posted().size)
     }
 
-    @Test fun A131_letterAlarmDownloadsThenPostsEvenIfDownloadFails() {
+    /** On 2 January 2027 the letter never came: the receiver was downloading the 9:30 update before posting it. */
+    @Test fun A131_letterIsPostedWithoutWaitingForTheDownload() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app) // network constraint not met: the download waits
         val worker = com.example.thesuzettetime.edition.EditionDownloadWorker
         val saved = worker.repositoryFactory
         var called = false
@@ -59,8 +65,10 @@ class LetterAlarmTest {
                 app.settingsRepository().save(Settings(serverUrl = "http://serveur.test", apiToken = "t"))
                 LetterAlarmReceiver.handle(app)
             }
-            assertTrue("download attempted", called)
-            assertEquals(1, posted().size) // the letter comes anyway, from the cached edition
+            assertEquals(1, posted().size)
+            assertFalse("no download inside the receiver", called)
+            val queued = WorkManager.getInstance(app).getWorkInfosForUniqueWork(EditionDownloadScheduler.NOW_WORK).get()
+            assertEquals(1, queued.size)
         } finally {
             worker.repositoryFactory = saved
         }

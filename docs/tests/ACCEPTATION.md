@@ -189,7 +189,7 @@ Détail : `docs/evolutions-v2.md` (F25 à F39).
 | A-144 | F31 | Après déploiement : regarder Cloud Scheduler | La tâche `suzette-maj` existe, à 9 h 30 heure de Paris | Manuel | V2 |
 | A-126 | F32 | Jouer le journal d'une édition V2 | Seulement `radio.segments`, sans agenda ni tâches | Auto: RadioPlaylistTest#segmentsInBroadcastOrder | V2 |
 | A-129 | F32 | Calculer la prochaine alarme de la lettre ; redémarrer le téléphone | 10 h, le lendemain si l'heure est passée, aucune si désactivée  ; lettre replanifiée au démarrage | Auto: LetterAlarmTest#A129_* | V2 |
-| A-131 | F32 | Heure de la lettre, réseau présent puis coupé | La dernière révision est téléchargée, puis la notification « lettre » est postée dans tous les cas | Auto: LetterAlarmTest#A131_* | V2 |
+| A-131 | F32 | Heure de la lettre, réseau présent puis coupé | La notification « lettre » est postée tout de suite, puis la dernière révision est téléchargée à part | Auto: LetterAlarmTest#A131_* | V2 |
 | A-132 | F16 | Relire les réglages V2 | Lettre 10:00 activée ; anciennes clés lues | Auto: SettingsRepositoryTest#A132_v2SettingsHaveDefaultsAndAreReadBack | V2 |
 | A-142 | F32 | Sur le téléphone, à 10 h, écran verrouillé | La notification « lettre » arrive et ouvre le journal | Manuel | V2 |
 | A-133 | F33 | Ouvrir la une V2 et une page d'article | Les 6 articles affichent plusieurs paragraphes, la ligne d'auteur et « D'après … » ; 👍/👎 conservés | Auto: JournalLongVersionTest#A133_* | V2 |
